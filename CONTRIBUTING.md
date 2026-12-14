@@ -1,4 +1,4 @@
-# Contributing to Voidweld
+# Contributing to OpenWeld
 
 Start with a small scene that demonstrates the behavior you want to change. Describe the expected result and include a command, operation list or reproducible set of editor steps. Use original examples that can be shared.
 
@@ -22,8 +22,8 @@ Start with a small scene that demonstrates the behavior you want to change. Desc
 
 ## Stable builds
 
-Run `npm run verify` and inspect the examples before packaging. Use `VOIDWELD_AUTO_UPDATE=0` while testing a local development server to suppress network checks. A build from source requires no release credentials.
+Run `npm run verify` and inspect the examples before packaging. Use `OPENWELD_AUTO_UPDATE=0` while testing a local development server to suppress network checks. A build from source requires no release credentials.
 
-The official distribution uses a pinned Ed25519 public key in `scripts/release-public.pem`. A maintainer increments the package version and the runtime VERSION together, then runs `npm run release:pack` with the matching private key file outside the checkout. The default is `~/.config/voidweld/release-signing.pem`. Set `VOIDWELD_SIGNING_KEY` to use another file. Commit the two files under `releases` together with the corresponding source. Never commit the private key.
+The official distribution uses a pinned Ed25519 public key in `scripts/release-public.pem`. A maintainer increments the package version and the runtime VERSION together, then runs `npm run release:pack` with the matching private key file outside the checkout. The default is `~/.config/openweld/release-signing.pem` with a fallback to the existing `~/.config/voidweld/release-signing.pem`. Set `OPENWELD_SIGNING_KEY` to use another file. Commit both signed archive and manifest pairs under `releases` together with the corresponding source. OpenWeld uses `openweld.json` and `OpenWeld-App.zip`. The 2.1 launcher still uses `stable.json` and `Voidweld-App.zip`. Never commit the private key.
 
 Forks distributing independent updates should set their own HTTPS origin in `src/updates.js` and replace the public key before building. Only a new app download changes the trusted launcher, its origin and verification key. Changes to the launcher itself require a fresh installation.

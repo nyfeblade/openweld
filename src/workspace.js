@@ -1,10 +1,10 @@
 // The layout is a preference of this editor, independent of the shared scene.
 export function panels() {
-  const key = 'voidweld-panels-v1',
+  const key = 'openweld-panels-v1',
     root = document.documentElement
   let values = {}
   try {
-    const stored = JSON.parse(localStorage.getItem(key))
+    const stored = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem('voidweld-panels-v1'))
     if (stored && typeof stored === 'object') values = stored
   } catch {}
   const handles = [...document.querySelectorAll('.split')]
@@ -54,6 +54,7 @@ const entries = [
   ['studio', 'Studio lighting', 'Sun', 'theme background'],
   ['production', 'Sound studio', 'AudioWaveform', 'DAW music record midi audio'],
   ['film', 'Product film', 'Video', 'movie video mp4 exploded'],
+  ['sprites', 'Sprite sheet', 'Grid3x3', 'pixel orthographic banded flat export game'],
   ['render', 'Render image', 'Aperture', 'export png'],
   ['fit', 'Frame selection', 'Scan', 'camera'],
   ['focus', 'Maximize viewport', 'Maximize', 'fullscreen'],

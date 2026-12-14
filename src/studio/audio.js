@@ -19,6 +19,36 @@ export function meter(a, bins = 500) {
   }
   return { peakDB: db(peak), rmsDB: db(Math.sqrt(sq / a.length)), clipped, wave }
 }
+// Separate sample-domain measurements from judgements about content.
+function stereo(audio) {
+  let ll = 0,
+    rr = 0,
+    lr = 0,
+    left = 0,
+    right = 0,
+    start = -1,
+    end = -1
+  for (let j = 0; j < audio.length; j += 2) {
+    const a = audio[j],
+      b = audio[j + 1]
+    ll += a * a
+    rr += b * b
+    lr += a * b
+    left += a
+    right += b
+    if (Math.abs(a) > 0.001 || Math.abs(b) > 0.001) {
+      if (start < 0) start = j
+      end = j
+    }
+  }
+  const len = audio.length / 2
+  return {
+    correlation: round(lr / (Math.sqrt(ll * rr) || 1)),
+    dcDB: db(Math.max(Math.abs(left), Math.abs(right)) / len),
+    balanceDB: round(db(Math.sqrt(rr / len)) - db(Math.sqrt(ll / len))),
+    audible: start < 0 ? null : [round(start / 2 / rate), round((end + 2) / 2 / rate)],
+  }
+}
 export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
   const n = Math.round(plan.seconds * rate),
     audio = new Float32Array(n * 2),
@@ -71,7 +101,14 @@ export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
     audio,
     tracks,
     layers,
-    report: { ...meter(audio, 1320), trimDB: db(trim / master), seconds: n / rate, rate, frames: n },
+    report: {
+      ...meter(audio, 1320),
+      ...stereo(audio),
+      trimDB: db(trim / master),
+      seconds: n / rate,
+      rate,
+      frames: n,
+    },
   }
 }
 export function wav(audio, { float = false } = {}) {
@@ -111,6 +148,10 @@ export function audioReport(plan, result) {
     tracks: result.tracks.map(({ wave, ...x }) => x),
     issues: [
       ...plan.issues,
+      ...(r.clipped ? ['Lower the master ceiling below 0 dB'] : []),
+      ...(r.correlation < -0.1 ? ['Check mono playback for cancellation'] : []),
+      ...(r.dcDB > -40 ? ['Check the input for DC offset'] : []),
+      ...(Math.abs(r.balanceDB) > 6 ? ['Check whether the stereo imbalance is intentional'] : []),
       ...(r.peakDB <= -90 ? ['Master is silent'] : []),
       ...(r.trimDB < -6 ? ['Reduce master gain to avoid heavy peak reduction'] : []),
       ...result.tracks.filter((t) => t.active && t.peakDB <= -90).map((t) => t.id + ' has no audible content'),

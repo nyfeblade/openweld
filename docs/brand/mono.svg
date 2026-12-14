@@ -1,3 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112" fill="currentColor" role="img" aria-label="Voidweld">
-  <path d="M1 2 30 9Q36 10.5 38.5 16L64 74 89.5 16Q92 10.5 98 9L127 2 117 31 64 110 11 31ZM49 25 64 37 79 25 64 56Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="currentColor" role="img" aria-label="OpenWeld">
+ <path d="M64 1 122 33 102 44 64 24 26 44 6 33Z M6 43 26 54 42 92 64 50 86 92 102 54 122 43 106 103 82 117 64 84 46 117 22 103Z M64 105 76 120 64 127 52 120Z"/>
 </svg>

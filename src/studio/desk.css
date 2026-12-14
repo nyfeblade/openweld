@@ -776,3 +776,29 @@ dialog.psDesk {
     display: none;
   }
 }
+.psRecipes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.psRecipes button {
+  justify-content: start;
+  font-size: 11px;
+  padding-block: 5px;
+}
+.psPatch {
+  margin-top: 12px;
+}
+@media (max-width: 1280px) {
+  .psNavTabs button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 750px) {
+  .psRecipes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .psBrand span {
+    display: none;
+  }
+}

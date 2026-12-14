@@ -2,7 +2,7 @@
 cd "$(dirname "$0")" || exit 1
 export PATH="$PATH:$HOME/.local/node/bin:/opt/homebrew/bin:/usr/local/bin"
 if ! command -v node >/dev/null; then
-  echo "Install Node.js 22 or newer to serve a live scene. Voidweld.html works offline."
+  echo "Install Node.js 22 or newer to serve a live scene. OpenWeld.html works offline."
   exit 1
 fi
 entry=agent.mjs

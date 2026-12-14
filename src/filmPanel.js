@@ -186,7 +186,7 @@ export function filmPanel({ s, modal, field, dropdown, line, saveFile, current, 
         })
         if (!cancelled)
           saveFile(
-            (settings.title || 'Voidweld').replace(/[^a-zA-Z0-9_-]+/g, '-') + '-' + settings.mode + '.mp4',
+            (settings.title || 'OpenWeld').replace(/[^a-zA-Z0-9_-]+/g, '-') + '-' + settings.mode + '.mp4',
             movie,
             'video/mp4',
           )

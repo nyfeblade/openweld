@@ -71,7 +71,7 @@ test('procedural geometry and custom mesh modifiers produce finite triangles', (
       resolution: 36,
       strokes: [{ radius: 0.6 }, { op: 'subtract', p: [0.5, 0, 0], radius: 0.33 }],
     },
-    { type: 'text', text: 'VOIDWELD', bevel: 0.004 },
+    { type: 'text', text: 'OPENWELD', bevel: 0.004 },
     {
       type: 'lathe',
       points: [
@@ -1251,13 +1251,20 @@ import { readAsset } from './src/imports.js'
 test('current and previous native scenes open with their original node IDs', async () => {
   const doc = examples.orbit()
   const text = JSON.stringify(doc)
-  for (const name of ['Orbit.voidweld.json', 'Orbit.voidweld', 'Orbit.astra.json', 'Orbit.astra']) {
+  for (const name of [
+    'Orbit.openweld.json',
+    'Orbit.openweld',
+    'Orbit.voidweld.json',
+    'Orbit.voidweld',
+    'Orbit.astra.json',
+    'Orbit.astra',
+  ]) {
     const loaded = await readAsset(new File([text], name))
     assert.deepEqual(loaded, JSON.parse(text))
   }
 })
 
-test('GLB exports use the Voidweld keys and legacy rig metadata still imports', async () => {
+test('GLB exports use the OpenWeld keys and legacy rig metadata still imports', async () => {
   const doc = e.blank()
   doc.nodes.push({ id: 'Joint', kind: 'bone' })
   doc.follow = 'Joint'
@@ -1277,11 +1284,11 @@ test('GLB exports use the Voidweld keys and legacy rig metadata still imports', 
   const glb = Buffer.from(await writeAsset(doc, 'glb'))
   const end = 20 + glb.readUInt32LE(12)
   const header = glb.toString('utf8', 20, end)
-  assert.match(header, /voidweldTiming/)
-  assert.match(header, /voidweldBone/)
+  assert.match(header, /openweldTiming/)
+  assert.match(header, /openweldBone/)
   assert.doesNotMatch(header, /astra(Bone|Timing|Follow)/)
-  for (const legacy of [false, true]) {
-    const chunk = legacy ? header.replaceAll('voidweld', 'astra').padEnd(header.length) : header
+  for (const legacy of [null, 'voidweld', 'astra']) {
+    const chunk = legacy ? header.replaceAll('openweld', legacy).padEnd(header.length) : header
     const f = new File([glb.subarray(0, 20), chunk, glb.subarray(end)], 'Test.glb')
     const loaded = await readAsset(f)
     assert.equal(loaded.follow, 'Joint')

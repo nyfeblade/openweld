@@ -125,7 +125,7 @@ function mux(options, samples, keys, config, audio) {
         )
         const duration = delta * data.length
         const mdhd = full('mdhd', 0, empty(8), u32(clock), u32(duration), u16(0x55c4), empty(2))
-        const hdlr = full('hdlr', 0, empty(4), text(i ? 'soun' : 'vide'), empty(12), text('Voidweld\0'))
+        const hdlr = full('hdlr', 0, empty(4), text(i ? 'soun' : 'vide'), empty(12), text('OpenWeld\0'))
         const header = i ? full('smhd', 0, empty(4)) : full('vmhd', 1, empty(8))
         const stsd = full('stsd', 0, u32(1), entry)
         const stts = full('stts', 0, u32(1), u32(data.length), u32(delta))

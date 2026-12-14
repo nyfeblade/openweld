@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { WebGLPathTracer } from 'three-gpu-pathtracer'
+import { stylize } from './sprites.js'
 import { V, stats, pose, staticMeshes, dispose, build, readTransform } from './engine.js'
 export const presets = {
   Studio: ['#3c485b', '#141922', '#ffeed9', '#c7ddff'],
@@ -387,6 +388,9 @@ export class View {
     lookAt,
     position,
     zoom = 1,
+    projection = 'perspective',
+    shading = 'studio',
+    bands = 4,
     denoise = true,
     balanced = true,
     tileSize = 1536,
@@ -397,7 +401,12 @@ export class View {
       cam = (this.model.objects[camera] || this.camera).clone(),
       pt,
       group = staticMeshes(this.model.root)
+    const materials = new Map()
     try {
+      if (!['orthographic', 'perspective'].includes(projection))
+        throw Error('Choose perspective or orthographic')
+      if (samples && shading !== 'studio') throw Error('Choose raster for flat or banded shading')
+      stylize(group, shading, bands, materials)
       const tiled = !samples && Math.max(width, height) > tileSize
       r.setSize(tiled ? 1 : width, tiled ? 1 : height)
       r.toneMapping = this.renderer.toneMapping
@@ -420,6 +429,15 @@ export class View {
           .multiplyScalar(Math.max(1, height / width))
           .add(this.controls.target)
       cam.aspect = width / height
+      if (projection === 'orthographic') {
+        const target = lookAt ? V(lookAt) : dir || position || camera ? this.center : this.controls.target
+        const h = Math.max(0.00001, cam.position.distanceTo(target) * Math.tan((cam.fov * Math.PI) / 360)),
+          w = h * cam.aspect
+        const ortho = new T.OrthographicCamera(-w, w, h, -h, cam.near, cam.far)
+        ortho.position.copy(cam.position)
+        ortho.quaternion.copy(cam.quaternion)
+        cam = ortho
+      }
       cam.zoom = zoom
       cam.updateProjectionMatrix()
       cam.updateMatrixWorld()
@@ -549,6 +567,7 @@ export class View {
       return r.domElement.toDataURL('image/png')
     } finally {
       this.displayPass?.(this.frame || 0, this.camera)
+      for (const mat of materials.values()) mat.dispose()
       pt?.dispose()
       group.children.forEach((o) => o.geometry.dispose())
       r.dispose()

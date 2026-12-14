@@ -1,4 +1,6 @@
-import { clamp, assert } from './plan.js'
+import { playPatch } from './patch.js'
+import { perform } from './perform.js'
+import { clamp, assert, melodic, performers } from './plan.js'
 export const rate = 48000
 const tau = Math.PI * 2,
   sin = Math.sin,
@@ -8,7 +10,9 @@ export function random(seed) {
   let x = seed >>> 0
   return () => {
     x = (Math.imul(1664525, x) + 1013904223) >>> 0
-    return x / 2147483648 - 0.5
+    // Map the unsigned 32-bit state to [-0.5, 0.5). A nonzero noise mean
+    // accumulates in low-pass filters, especially in a feedback reverb.
+    return x / 4294967296 - 0.5
   }
 }
 function hash(id, seed) {
@@ -55,7 +59,7 @@ export function renderTrack(plan, track, variant = 0) {
       vol = (velocity / (1 + 0.31 * distance)) * (1 - 0.68 * occlusion)
     const def = modes[material] ?? modes.steel
     const pcm = kind === 'sample' ? fromPCM(cue.pcm) : null
-    function voice(at, dur, level, offset, osc, attack = 0.001, release = 0.018) {
+    function voice(at, dur, level, offset, osc, attack = 0.001, release = 0.018, travel = null) {
       const begin = Math.round(at * rate),
         n = Math.round(dur * rate)
       if (n <= 0 || begin >= len || begin + n < 0) return
@@ -76,13 +80,20 @@ export function renderTrack(plan, track, variant = 0) {
       for (let i = 0; i < end; i++) {
         const v = osc(i / rate, i / n, i) * Math.min(1, i * a, (n - i) * b)
         low += factor * (v - low)
+        let left = l,
+          right = r
+        if (travel) {
+          const angle = ((1 + clamp(pan + travel(i / n), -1, 1)) * Math.PI) / 4
+          left = Math.cos(angle) * level * vol
+          right = Math.sin(angle) * level * vol
+        }
         const j = i + begin
         if (plan.loop) {
-          sum[2 * ((j + dl + len) % len)] += low * l
-          sum[2 * ((j + dr + len) % len) + 1] += low * r
+          sum[2 * ((j + dl + len) % len)] += low * left
+          sum[2 * ((j + dr + len) % len) + 1] += low * right
         } else if (j >= 0) {
-          if (j + dl < len) sum[2 * (j + dl)] += low * l
-          if (j + dr < len) sum[2 * (j + dr) + 1] += low * r
+          if (j + dl < len) sum[2 * (j + dl)] += low * left
+          if (j + dr < len) sum[2 * (j + dr) + 1] += low * right
         }
       }
     }
@@ -139,6 +150,9 @@ export function renderTrack(plan, track, variant = 0) {
     function play(at, dur, j) {
       const jitter = 1 + rand() * 0.11
       switch (kind) {
+        case 'patch':
+          playPatch(cue.layers, at, dur, tune, rand, voice, rate)
+          break
         case 'impact':
           resonator(at, dur, 0.45 * jitter, 1)
           voice(
@@ -260,7 +274,7 @@ export function renderTrack(plan, track, variant = 0) {
         }
       }
     }
-    if (['keys', 'pad', 'bass', 'pluck', 'drums'].includes(kind)) {
+    if (melodic.includes(kind)) {
       const step = (60 / plan.bpm) * (cue.beats ?? (kind === 'pad' ? 4 : 1))
       const notes =
         cue.notes ?? (kind === 'pad' || kind === 'bass' ? [38, 34, 41, 36] : [62, 69, 65, 69, 60, 65, 64, 57])
@@ -272,7 +286,9 @@ export function renderTrack(plan, track, variant = 0) {
           w = tau * 440 * tune * 2 ** ((key - 69) / 12),
           accent = j % 4 ? 0.81 : 1
         const dur = Math.min(end - at, step * 1.4)
-        if (kind === 'pad') {
+        if (performers.includes(kind)) {
+          perform(kind, key, at, Math.min(step, end - at), w, tune, velocity, voice, rand)
+        } else if (kind === 'pad') {
           const intervals =
             cue.chord === 'minor' ? [0, 7, 15, 22] : cue.chord === 'major' ? [0, 7, 16, 23] : [0, 7, 14, 19]
           for (let k of intervals)
@@ -360,8 +376,12 @@ function processTrack(sum, t, p) {
   const pl = Math.cos(((pan + 1) * Math.PI) / 4) * 1.41421356,
     pr = Math.sin(((pan + 1) * Math.PI) / 4) * 1.41421356
   const aut = t.automation ?? [],
-    fb = 0.26 + 0.59 * (p.room ?? 0.42)
+    fb = 0.26 + 0.59 * (p.room ?? 0.42) + 0.099 * clamp(((p.room ?? 0.42) - 0.6) * 3)
   const delay = [1423, 1789, 2081, 2477].map((n) => new Float32Array(Math.round(n * (0.64 + (p.room ?? 0.42)))))
+  const echo = t.echo || 0,
+    tape = echo ? new Float32Array(2 * Math.round((((t.delayBeats ?? 0.75) * 60) / p.bpm) * rate)) : null
+  let tapeL = 0,
+    tapeR = 0
   let loL = 0,
     loR = 0,
     hiL = 0,
@@ -391,10 +411,22 @@ function processTrack(sum, t, p) {
       while (k < aut.length - 1 && sec > aut[k + 1][0]) k++
       const a = aut[k],
         b = aut[k + 1]
-      f *= gain(!b ? a[1] : a[1] + (b[1] - a[1]) * clamp((sec - a[0]) / (b[0] - a[0])))
+      f *=
+        b && sec <= a[0] && a[1] === 0
+          ? 1
+          : gain(!b ? a[1] : a[1] + (b[1] - a[1]) * clamp((sec - a[0]) / (b[0] - a[0])))
     }
     l *= pl * f
     r *= pr * f
+    if (tape) {
+      const pos = i % tape.length
+      tapeL += 0.26 * (tape[pos] - tapeL)
+      tapeR += 0.26 * (tape[pos + 1] - tapeR)
+      tape[pos] = r + 0.39 * tapeR
+      tape[pos + 1] = l + 0.39 * tapeL
+      l += echo * tapeL
+      r += echo * tapeR
+    }
     if (send) {
       const [a, b, c, d] = delay,
         i0 = j % a.length,
@@ -411,6 +443,12 @@ function processTrack(sum, t, p) {
       d[i3] = 0.64 * r + fb * (r0 - r1 - r2 + r3) * 0.5
       l += send * (r0 + r3) * 0.63
       r += send * (r1 + r2) * 0.63
+    }
+    if (t.duck) {
+      const phase = ((j * p.bpm) / (60 * rate)) % 1
+      const shape = 1 - t.duck * (exp(-phase * 7) + Math.max(0, (phase - 0.98) * 50))
+      l *= shape
+      r *= shape
     }
     sum[i] = l
     sum[i + 1] = r

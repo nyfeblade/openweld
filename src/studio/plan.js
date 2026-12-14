@@ -1,7 +1,12 @@
 // Shared clock for the camera, particle systems and the offline audio renderer.
+import { validatePatch } from './patch.js'
 import { Vector3, Matrix4, Euler, Quaternion } from 'three'
 export const modes = ['assembly', 'product', 'explainer', 'orbit']
+export const performers = ['tines', 'bow', 'sub', 'halo', 'kit', 'harp']
+export const melodic = ['keys', 'bass', 'pluck', 'drums', 'pad', ...performers]
 export const voices = [
+  'patch',
+  ...performers,
   'impact',
   'latch',
   'tick',
@@ -227,6 +232,7 @@ export function validateProduction(p) {
   for (const t of p.tracks) {
     group(t.cues, 512, 'cue')
     limits(t, { gain: [-90, 24], pan: [-1, 1], send: [0, 1], comp: [0, 1], low: [-24, 24], high: [-24, 24] })
+    limits(t, { echo: [0, 0.8], delayBeats: [0.0625, 4], duck: [0, 1] })
     if (t.automation) {
       let last = -1
       assert(Array.isArray(t.automation) && t.automation.length <= 512, 'Check automation')
@@ -270,6 +276,7 @@ export function validateProduction(p) {
             q.notes.every((k) => Number.isInteger(k) && k >= 0 && k <= 120),
           'Enter MIDI notes 0–120. Zero is a rest.',
         )
+      if (q.kind === 'patch') validatePatch(q.layers)
       if (q.kind === 'sample') {
         assert(
           typeof q.pcm === 'string' && q.pcm.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(q.pcm),

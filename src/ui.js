@@ -1,3 +1,4 @@
+import { spriteBytes, spriteSheet } from './sprites.js'
 import { panels, commands } from './workspace.js'
 import { runQuality, plan } from './realism/quality.js'
 import { proofSheet } from './realism/proof.js'
@@ -350,7 +351,7 @@ function note(msg) {
 }
 function top() {
   $('#nodecount').textContent = state.nodes.length
-  document.title = state.name + ' · Voidweld'
+  document.title = state.name + ' · OpenWeld'
   put('#filename', '<span>' + esc(state.name) + '</span>' + icon('ChevronDown'))
   put(
     '#modes',
@@ -997,7 +998,7 @@ function menu(el, items) {
   pop.style.top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 9, r.bottom + 5)) + 'px'
 }
 const def = {
-  text: { type: 'text', text: 'VOIDWELD', fontSize: 0.32, depth: 0.04 },
+  text: { type: 'text', text: 'OPENWELD', fontSize: 0.32, depth: 0.04 },
   sculpt: {
     type: 'sculpt',
     resolution: 52,
@@ -1160,7 +1161,7 @@ async function exportFile(fmt) {
   stop()
   await Promise.all(view.pending)
   if (fmt === 'json') {
-    saveFile(state.name + '.voidweld.json', JSON.stringify(state), 'application/json')
+    saveFile(state.name + '.openweld.json', JSON.stringify(state), 'application/json')
     if (!connected) {
       changed = false
       status('Project downloaded')
@@ -1222,6 +1223,111 @@ function studioPanel() {
     },
   )
 }
+function spritePanel() {
+  modal(
+    'Sprite sheet',
+    line(
+      'Cell width × height',
+      field('cellW', 96, 'type="number" min="8" max="2048"') +
+        ' × ' +
+        field('cellH', 96, 'type="number" min="8" max="2048"'),
+    ) +
+      line(
+        'Directions × frames',
+        field('spriteRows', 8, 'type="number" min="1" max="32"') +
+          ' × ' +
+          field('spriteCols', 8, 'type="number" min="1" max="128"'),
+      ) +
+      line(
+        'Yaw / elevation °',
+        field('yawStart', 0, 'type="number"') + field('spriteAngle', 0, 'type="number" min="-90" max="90"'),
+      ) +
+      line('Projection', dropdown('spriteProjection', ['Orthographic', 'Perspective'])) +
+      line('Shading', dropdown('spriteShade', ['Banded', 'Flat', 'Studio'])) +
+      line('Light bands', field('spriteBands', 4, 'type="number" min="2" max="12"')) +
+      line('Pixel edges', '<input type="checkbox" checked id="pixelEdge">') +
+      line('Outline', '<input type="checkbox" id="spriteLine">') +
+      line('Palette', field('spritePalette', '', 'placeholder="#091421 #528cb1 #a2fffe"')) +
+      '<p>Each row turns the model. Columns sample one loop of ' +
+      esc(c().name) +
+      '. Leave the palette blank for full color.</p>',
+    async () => {
+      const options = {
+        clip: c().name,
+        width: +$('#cellW').value,
+        height: +$('#cellH').value,
+        directions: +$('#spriteRows').value,
+        count: +$('#spriteCols').value,
+        startAngle: +$('#yawStart').value,
+        elevation: +$('#spriteAngle').value,
+        projection: $('#spriteProjection').value.toLowerCase(),
+        shading: $('#spriteShade').value.toLowerCase(),
+        bands: +$('#spriteBands').value,
+        pixel: $('#pixelEdge').checked,
+        outline: $('#spriteLine').checked,
+        palette: $('#spritePalette')
+          .value.split(/[,\s]+/)
+          .filter(Boolean),
+      }
+      const prev = view.mode,
+        original = frame
+      modal(
+        'Rendering sprites',
+        '<p id="spriteProgress">Measuring clip…</p><div id="spriteGrid"></div>',
+        null,
+        '',
+        true,
+      )
+      cancelRender = false
+      view.shade('material')
+      try {
+        const sheet = await spriteSheet(
+          view,
+          options,
+          (canvas, i, n) => {
+            if (cancelRender) return
+            $('#spriteGrid').replaceChildren(canvas)
+            $('#spriteProgress').textContent = 'Frame ' + i + ' of ' + n
+          },
+          () => cancelRender,
+        )
+        if (cancelRender) return false
+        const { meta, canvas } = sheet
+        const warning = meta.cells.some((cell) => !cell.visible || cell.edges)
+          ? 'Check the edges and empty frames before using this sheet.'
+          : 'Transparent background · fixed lighting'
+        modal(
+          'Sprite sheet',
+          '<div id="spriteGrid"></div><p>' +
+            meta.columns +
+            ' frames × ' +
+            meta.rows +
+            ' directions · ' +
+            meta.sheetWidth +
+            ' × ' +
+            meta.sheetHeight +
+            ' px</p><p>' +
+            warning +
+            '</p><div class="line">' +
+            btn('sprites', 'ChevronLeft', 'Adjust', false, 'Adjust', 'border') +
+            grow +
+            '<button id="spritePNG" class="border">Save PNG</button></div>',
+          async () => saveFile(state.name + '-sprites.zip', await spriteBytes(sheet, true), 'application/zip'),
+          'Save PNG + JSON',
+          true,
+        )
+        $('#spriteGrid').replaceChildren(canvas)
+        $('#spritePNG').onclick = async () =>
+          saveFile(state.name + '-sprites.png', await spriteBytes(sheet, false), 'image/png')
+      } finally {
+        view.shade(prev)
+        seek(original)
+      }
+      return false
+    },
+    'Preview sheet',
+  )
+}
 function renderPanel(sequence = false) {
   let cams = ['Viewport', ...state.nodes.filter((n) => n.kind === 'camera').map((n) => n.id)]
   modal(
@@ -1250,6 +1356,8 @@ function renderPanel(sequence = false) {
         ]),
       ) +
       line('Camera', dropdown('cam', cams)) +
+      line('Projection', dropdown('projection', ['Perspective', 'Orthographic'])) +
+      line('Shading', dropdown('renderShade', ['Studio', 'Flat', 'Banded'])) +
       line('Transparent', '<input type="checkbox" id="alpha">') +
       (sequence
         ? line(
@@ -1262,7 +1370,10 @@ function renderPanel(sequence = false) {
         [width, height] = $('#size').value.split(' × ').map(Number),
         samples = [0, 8, 32, 128][$('#quality').selectedIndex],
         camera = $('#cam').selectedIndex ? $('#cam').value : null,
+        projection = $('#projection').value.toLowerCase(),
+        shading = $('#renderShade').value.toLowerCase(),
         transparent = $('#alpha').checked
+      if (samples && shading !== 'studio') throw Error('Choose Studio raster for banded or flat rendering')
       if (samples && width > 4096) throw Error('Use Studio raster for a tiled 8K still.')
       if (sequence && mode === 'Rig') setMode('Animate')
       const a = sequence ? +$('#start').value : frame,
@@ -1293,6 +1404,8 @@ function renderPanel(sequence = false) {
             height,
             samples,
             camera,
+            projection,
+            shading,
             transparent,
             balanced,
             progress: (canvas, num, total) => {
@@ -1764,7 +1877,7 @@ async function act(action, el) {
         'Software updates',
         connected
           ? '<div id="upgrades" aria-live="polite">Reading the installed version…</div>'
-          : '<p>Standalone mode runs the HTML file you opened. To receive automatic updates, open the app with Launch Voidweld.command or start the local server.</p><p><a target="_blank" rel="noopener" href="https://github.com/nyfeblade/voidweld">Get the latest Voidweld app</a></p>',
+          : '<p>Standalone mode runs the HTML file you opened. To receive automatic updates, open the app with Launch OpenWeld.command or start the local server.</p><p><a target="_blank" rel="noopener" href="https://github.com/nyfeblade/openweld">Get the latest OpenWeld app</a></p>',
         null,
       )
       if (!connected) break
@@ -1786,7 +1899,7 @@ async function act(action, el) {
           const r = await response.json()
           if (!area.isConnected) return
           area.innerHTML =
-            '<h3>Voidweld ' +
+            '<h3>OpenWeld ' +
             esc(r.running) +
             '</h3><p>' +
             esc(r.message || 'No recent checks') +
@@ -1919,7 +2032,7 @@ async function act(action, el) {
         'Start a scene',
         ['example:blank', 'Blank scene', 'FilePlus'],
         ['example:session', 'New audio session', 'AudioWaveform'],
-        ['example:prism', 'Voidweld · Prism', 'Diamond'],
+        ['example:prism', 'OpenWeld · Prism', 'Diamond'],
         ['example:anglerfish', 'Midnight · Anglerfish', 'Sparkles'],
         ['example:dandelion', 'Dandelion at dusk', 'Sparkles'],
         ['example:orbit', 'Orbit-07', 'Boxes'],
@@ -1944,7 +2057,7 @@ async function act(action, el) {
       break
     case 'export':
       menu(el, [
-        ['out:json', 'Voidweld project', 'FileJson'],
+        ['out:json', 'OpenWeld project', 'FileJson'],
         ['out:glb', 'Animated GLB', 'Box'],
         ['out:obj', 'Wavefront OBJ', 'Hexagon'],
         ['out:stl', 'Binary STL', 'Triangle'],
@@ -1953,6 +2066,7 @@ async function act(action, el) {
         ['film', 'Product film · MP4', 'Video'],
         ['render', 'Still image', 'Image'],
         ['sequence', 'PNG sequence', 'Video'],
+        ['sprites', 'Sprite sheet', 'Grid3x3'],
       ])
       break
     case 'out':
@@ -2027,6 +2141,9 @@ async function act(action, el) {
       break
     case 'assembly':
       openAssembly()
+      break
+    case 'sprites':
+      spritePanel()
       break
     case 'render':
     case 'sequence':
@@ -2983,7 +3100,7 @@ function tick(t) {
 function status(msg) {
   $('#status').textContent = msg
 }
-const localKey = 'voidweld-v1'
+const localKey = 'openweld-v1'
 let conflict = false
 function save() {
   version++
@@ -3096,7 +3213,10 @@ async function init() {
       if (pack.dataset.sound) await act('production')
     } else
       try {
-        const last = localStorage.getItem(localKey) ?? localStorage.getItem('astra-studio-v1')
+        const last =
+          localStorage.getItem(localKey) ??
+          localStorage.getItem('voidweld-v1') ??
+          localStorage.getItem('astra-studio-v1')
         if (last) install(JSON.parse(last), true)
       } catch {}
     if (!state) install(examples.orbit(), true)

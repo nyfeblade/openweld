@@ -71,13 +71,15 @@ export function instantiate(s, { id, to, track, time, node }) {
   }
 }
 export function libraryJSON(p) {
-  return JSON.stringify({ format: 'Voidweld.Library', version: 1, items: p.library })
+  return JSON.stringify({ format: 'OpenWeld.Library', version: 1, items: p.library })
 }
 export function importLibrary(p, json) {
   const doc = JSON.parse(json)
   assert(
-    doc?.format === 'Voidweld.Library' && doc.version === 1 && Array.isArray(doc.items),
-    'Choose a Voidweld library',
+    ['OpenWeld.Library', 'Voidweld.Library'].includes(doc?.format) &&
+      doc.version === 1 &&
+      Array.isArray(doc.items),
+    'Choose a OpenWeld library',
   )
   for (const item of doc.items)
     assert(
@@ -123,6 +125,10 @@ export function inspection(s, plan, report = {}, stats = {}) {
     rmsDB: report.rmsDB,
     trimDB: report.trimDB,
     clipped: report.clipped,
+    balanceDB: report.balanceDB,
+    correlation: report.correlation,
+    dcDB: report.dcDB,
+    audible: report.audible,
     issues: [...new Set([...issues, ...(stats.issues ?? [])])],
   }
 }

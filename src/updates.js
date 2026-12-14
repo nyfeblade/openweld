@@ -4,7 +4,7 @@ import { createHash, verify, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { unzipSync } from 'fflate'
 
-const origin = 'https://raw.githubusercontent.com/nyfeblade/voidweld/main/releases/'
+const origin = 'https://raw.githubusercontent.com/nyfeblade/openweld/main/releases/'
 const versionPattern = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/
 export function newer(candidate, base) {
   if (![candidate, base].every((x) => typeof x === 'string' && versionPattern.test(x)))
@@ -17,7 +17,7 @@ export function newer(candidate, base) {
 export const runtimeFiles = [
   'runtime.mjs',
   'renderer.html',
-  'Voidweld.html',
+  'OpenWeld.html',
   'Guide.md',
   'Examples/Anglerfish.html',
   'Examples/Dandelion.html',
@@ -25,14 +25,14 @@ export const runtimeFiles = [
   'LICENSE',
 ]
 export const digest = (b) => createHash('sha256').update(b).digest('hex')
-export function manifest(envelope, key) {
+export function manifest(envelope, key, required = runtimeFiles) {
   const { payload, signature } = JSON.parse(envelope)
   if (
     typeof payload !== 'string' ||
     typeof signature !== 'string' ||
     !verify(null, Buffer.from(payload), key, Buffer.from(signature, 'base64'))
   )
-    throw Error('Invalid Voidweld release signature')
+    throw Error('Invalid OpenWeld release signature')
   const data = JSON.parse(payload)
   if (
     data.format !== 1 ||
@@ -40,7 +40,7 @@ export function manifest(envelope, key) {
     !Number.isSafeInteger(data.bytes) ||
     data.bytes < 1 ||
     data.bytes > 32 * 1024 * 1024 ||
-    !runtimeFiles.every((k) => /^[0-9a-f]{64}$/.test(data.files?.[k]))
+    !required.every((k) => /^[0-9a-f]{64}$/.test(data.files?.[k]))
   )
     throw Error('Unsupported release manifest')
   return data
@@ -78,10 +78,14 @@ export function updater({
   disabled = false,
   now = () => Date.now(),
 }) {
-  const root = path.join(folder, '.voidweld'),
+  const root = path.join(folder, '.openweld'),
     settings = path.join(root, 'updates.json')
   const read = () => {
     try {
+      if (!fs.existsSync(settings)) {
+        const old = path.join(folder, '.voidweld', 'updates.json')
+        if (fs.existsSync(old)) return { auto: JSON.parse(fs.readFileSync(old, 'utf8')).auto !== false }
+      }
       return JSON.parse(fs.readFileSync(settings, 'utf8')) || {}
     } catch (e) {
       if (e.code === 'ENOENT') return {}
@@ -129,25 +133,25 @@ export function updater({
     return api
   }
   const install = async () => {
-    const envelope = await request('stable.json', 16384)
+    const envelope = await request('openweld.json', 16384)
     const data = manifest(envelope, key)
     const previous = current()
     if (!newer(data.version, previous)) {
       save({ message: 'Current release installed', checked: now() })
       return
     }
-    const file = await request('Voidweld-App.zip', data.bytes)
+    const file = await request('OpenWeld-App.zip', data.bytes)
     if (file.length !== data.bytes || digest(file) !== data.sha256)
       throw Error('Incomplete or mismatched archive')
     const files = unzipSync(file, {
       filter: (f) =>
-        runtimeFiles.some((name) => 'Voidweld-App/' + name === f.name) && f.originalSize <= 24 * 1024 * 1024,
+        runtimeFiles.some((name) => 'OpenWeld-App/' + name === f.name) && f.originalSize <= 24 * 1024 * 1024,
     })
     const dest = path.join(root, data.version),
       tmp = fs.mkdtempSync(path.join(root, 'pending-'))
     try {
       for (const name of runtimeFiles) {
-        const raw = files['Voidweld-App/' + name]
+        const raw = files['OpenWeld-App/' + name]
         if (!raw || digest(raw) !== data.files[name]) throw Error('Invalid release file ' + name)
         const p = path.join(tmp, name)
         fs.mkdirSync(path.dirname(p), { recursive: true })

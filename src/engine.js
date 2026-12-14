@@ -371,7 +371,7 @@ export function validate(s) {
   if (s.production) validateProduction(s.production)
   requireOk(
     s.version === 1 && typeof s.name === 'string' && s.nodes.length < 20000 && s.clips.length,
-    'Expected a Voidweld v1 scene with at least one clip',
+    'Expected a OpenWeld v1 scene with at least one clip',
   )
   for (let [id, m] of Object.entries(s.materials)) {
     requireOk(valid(id) && /^#[\da-f]{6}$/i.test(m.color), 'Invalid material ' + id)
@@ -673,7 +673,7 @@ export function build(s, load, shallow = false) {
     } else if (n.kind === 'camera') o = new T.PerspectiveCamera(n.fov || 40, 1, 0.01, 10000)
     else o = n.kind === 'bone' ? new T.Bone() : new T.Group()
     o.name = n.id
-    if (o.isBone) o.userData.voidweldBone = true
+    if (o.isBone) o.userData.openweldBone = true
     o.visible = n.visible !== false
     objects[n.id] = o
     transform(o, base(n))
@@ -1150,11 +1150,11 @@ export async function exportAsset(m, fmt) {
     scene.children = m.root.children.slice()
     // glTF stores time in seconds. Retain source frame rates to avoid resampling
     // sub-frame peaks on reimport. Other viewers can ignore these extras.
-    if (m.doc.simulationReport) scene.userData.voidweldMotion = m.doc.simulationReport
-    if (m.doc.performance?.groups) scene.userData.voidweldGroups = m.doc.performance.groups
-    if (m.doc.performance?.anchor) scene.userData.voidweldAnchor = m.doc.performance.anchor
-    if (m.doc.follow) scene.userData.voidweldFollow = m.doc.follow
-    scene.userData.voidweldTiming = m.doc.clips.map(({ name, fps, end }) => ({ name, fps, end }))
+    if (m.doc.simulationReport) scene.userData.openweldMotion = m.doc.simulationReport
+    if (m.doc.performance?.groups) scene.userData.openweldGroups = m.doc.performance.groups
+    if (m.doc.performance?.anchor) scene.userData.openweldAnchor = m.doc.performance.anchor
+    if (m.doc.follow) scene.userData.openweldFollow = m.doc.follow
+    scene.userData.openweldTiming = m.doc.clips.map(({ name, fps, end }) => ({ name, fps, end }))
     for (let n of m.doc.nodes)
       if (n.skin) {
         const o = m.objects[n.id],

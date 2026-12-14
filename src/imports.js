@@ -23,7 +23,7 @@ export async function readAsset(file) {
   const ext = file.name.split('.').pop().toLowerCase()
   let root,
     clips = []
-  if (['json', 'voidweld', 'astra'].includes(ext)) return JSON.parse(await file.text())
+  if (['json', 'openweld', 'voidweld', 'astra'].includes(ext)) return JSON.parse(await file.text())
   if (ext === 'obj') root = new OBJLoader().parse(await file.text())
   else if (ext === 'stl')
     root = new T.Mesh(new STLLoader().parse(await file.arrayBuffer()), new T.MeshStandardMaterial())
@@ -36,7 +36,7 @@ export async function readAsset(file) {
     let gltf = await new GLTFLoader(manager).parseAsync(await file.arrayBuffer(), '')
     root = gltf.scene
     clips = gltf.animations
-  } else throw Error('Choose a GLB, OBJ, STL or Voidweld scene')
+  } else throw Error('Choose a GLB, OBJ, STL or OpenWeld scene')
   const doc = blank()
   doc.name = file.name.replace(/\.[^.]+$/, '')
   let ids = new Map(),
@@ -87,7 +87,7 @@ export async function readAsset(file) {
         id,
         kind: o.isMesh
           ? 'mesh'
-          : o.isBone || o.userData.voidweldBone || o.userData.astraBone
+          : o.isBone || o.userData.openweldBone || o.userData.voidweldBone || o.userData.astraBone
             ? 'bone'
             : o.isCamera
               ? 'camera'
@@ -159,14 +159,14 @@ export async function readAsset(file) {
   })
   // Prefer current metadata when importing exports from either generation.
   const meta = root.userData || {}
-  const voidweldGroups = meta.voidweldGroups ?? meta.astraGroups
-  const voidweldFollow = meta.voidweldFollow ?? meta.astraFollow
-  const voidweldAnchor = meta.voidweldAnchor ?? meta.astraAnchor
-  if (typeof voidweldFollow === 'string' && seen.has(voidweldFollow)) doc.follow = voidweldFollow
-  if (voidweldGroups && typeof voidweldGroups === 'object') {
+  const openweldGroups = meta.openweldGroups ?? meta.voidweldGroups ?? meta.astraGroups
+  const openweldFollow = meta.openweldFollow ?? meta.voidweldFollow ?? meta.astraFollow
+  const openweldAnchor = meta.openweldAnchor ?? meta.voidweldAnchor ?? meta.astraAnchor
+  if (typeof openweldFollow === 'string' && seen.has(openweldFollow)) doc.follow = openweldFollow
+  if (openweldGroups && typeof openweldGroups === 'object') {
     const names = new Set(doc.nodes.flatMap((n) => n.geo?.shapes?.map((s) => s.name) || []))
     const groups = Object.fromEntries(
-      Object.entries(voidweldGroups)
+      Object.entries(openweldGroups)
         .filter(([, list]) => Array.isArray(list))
         .map(([group, list]) => [group, list.filter((name) => names.has(name))])
         .filter(([, list]) => list.length),
@@ -174,14 +174,14 @@ export async function readAsset(file) {
     if (Object.keys(groups).length)
       doc.performance = {
         groups,
-        ...(typeof voidweldAnchor === 'string' && seen.has(voidweldAnchor) ? { anchor: voidweldAnchor } : {}),
+        ...(typeof openweldAnchor === 'string' && seen.has(openweldAnchor) ? { anchor: openweldAnchor } : {}),
       }
   }
   if (clips.length) doc.clips = []
   for (let [j, a] of clips.entries()) {
     let name = a.name || 'Clip ' + j
     while (doc.clips.some((c) => c.name === name)) name += '_'
-    const timing = meta.voidweldTiming ?? meta.astraTiming
+    const timing = meta.openweldTiming ?? meta.voidweldTiming ?? meta.astraTiming
     const hint = Array.isArray(timing) && timing.find((t) => t?.name === a.name)
     const exact =
       hint &&

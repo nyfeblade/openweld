@@ -1,19 +1,19 @@
-# Voidweld
+# OpenWeld
 
-Voidweld is a local 3D authoring studio with a versioned JSON scene format. An agent can read a scene, change it in one transaction, evaluate poses, inspect rendered images and export the result. The editor and the agent use the same geometry and motion code. No login, API key, cloud renderer or bundled language model is involved.
+OpenWeld is a local 3D authoring studio with a versioned JSON scene format. An agent can read a scene, change it in one transaction, evaluate poses, inspect rendered images and export the result. The editor and the agent use the same geometry and motion code. No login, API key, cloud renderer or bundled language model is involved.
 
 ## Realism review
 
-Try the examples **Midnight · Anglerfish** or **Voidweld · Prism** from the project menu. Press `/` for command search. Drag a panel edge to resize it or double-click to reset. Choose **Realism review** for the selected project. **Plan** suggests modeling steps, **Review views** inspects the current scene, and **Run repairs** stores the brief and applies compatible changes in one undo step. A selected mesh supplies a default close-up when the saved brief has no focus.
+Try the examples **Midnight · Anglerfish** or **OpenWeld · Prism** from the project menu. Press `/` for command search. Drag a panel edge to resize it or double-click to reset. Choose **Realism review** for the selected project. **Plan** suggests modeling steps, **Review views** inspects the current scene, and **Run repairs** stores the brief and applies compatible changes in one undo step. A selected mesh supplies a default close-up when the saved brief has no focus.
 
 ### For agents
 
-Use this workflow for a realistic brief. Respect stylized requests. Read the scene and preserve existing work first. Run `voidweld_realism` even when the user gives only a subject. Use the following loop without asking for more detail after every step.
+Use this workflow for a realistic brief. Respect stylized requests. Read the scene and preserve existing work first. Run `openweld_realism` even when the user gives only a subject. Use the following loop without asking for more detail after every step.
 
 1. Call `plan` with a specific subject. Choose `animal`, `human`, `plant`, `product` or `general` if automatic classification misses. Identify the reference silhouette, scale, distinctive parts, contacts and motion requirements. State any inferred proportions.
 2. Call `build` with the current revision and an operations array. Include the major sections, secondary forms, material assignments and UVs. Set `landmarks` to required node IDs. Use `proportions` to check aspect ratios and `contacts` for landmarks that must stay together in motion. Set `focus` to the most distinctive part. The anglerfish generator can build directly in an empty scene. For other subjects the agent supplies the design. Use `refine` with operations for existing work.
 3. Study both the text report and image. Look at proportions and negative space before surface detail. Check intersections, silhouette faceting, material separation, texture scale, deformation and lighting. Compare against references from more than one angle. If the client cannot see images, save a PNG for a vision-capable reviewer and disclose the gap.
-4. Address repair findings in order of visual importance. Use `refine` with the latest revision. Finish shape edits before binding a mesh. Inspect the result again with `review` and use additional views or frames via `voidweld_preview` for anything obscured. Continue until remaining differences are resolved or report the specific limitation. Export the editable scene and requested assets. A technical pass is never a claim of photographic accuracy.
+4. Address repair findings in order of visual importance. Use `refine` with the latest revision. Finish shape edits before binding a mesh. Inspect the result again with `review` and use additional views or frames via `openweld_preview` for anything obscured. Continue until remaining differences are resolved or report the specific limitation. Export the editable scene and requested assets. A technical pass is never a claim of photographic accuracy.
 
 The following commands run from the application directory. A new file needs no revision. For existing scenes use the revision returned by `read` or the previous update, including its embedded quotes. MCP uses the same options as the JSON argument. The updater and project commands keep the working directory unchanged.
 
@@ -66,7 +66,7 @@ Here is an example for a new flexible form. The first pass creates a tapered sec
 
 ## Updates
 
-The launcher in 2.1 and later checks the stable release in this project's GitHub repository when you start the local server or MCP, at most once per 12 hours. It sends no scene data. Updates are downloaded in the background, signature and file hashes are verified, and a runtime self-test runs before activation. Restart the server and reconnect MCP to pick up a new version. Projects and application source are never overwritten. A downloaded runtime lives under `.voidweld` next to `agent.mjs`. Direct imports from source use the checkout. Opening the standalone HTML file directly always uses that file's bundled version.
+The launcher in 2.1 and later checks the stable release in this project's GitHub repository when you start the local server or MCP, at most once per 12 hours. It sends no scene data. Updates are downloaded in the background, signature and file hashes are verified, and a runtime self-test runs before activation. Restart the server and reconnect MCP to pick up a new version. Projects and application source are never overwritten. A downloaded runtime lives under `.openweld` next to `agent.mjs`. Direct imports from source use the checkout. Opening the standalone HTML file directly always uses that file's bundled version.
 
 Open **Software updates** in the connected editor's project menu. You can also use these commands.
 
@@ -78,23 +78,23 @@ node agent.mjs update on
 node agent.mjs update rollback
 ```
 
-The manual check also installs a newer verified version. Rollback restores the prior runtime and turns automatic updates off. Set `VOIDWELD_AUTO_UPDATE=0` before starting a process to suppress background checks. Offline launches keep working. To upgrade an earlier app, extract the latest package in a separate folder and point the new agent and editor at your existing scene.
+The manual check also installs a newer verified version. Rollback restores the prior runtime and turns automatic updates off. Set `OPENWELD_AUTO_UPDATE=0` before starting a process to suppress background checks. Offline launches keep working. To upgrade an earlier app, extract the latest package in a separate folder and point the new agent and editor at your existing scene.
 
 
 ## Start
 
 These commands run from the built distribution. From a source checkout, run `npm ci` and `npm run build` in the repository first, then change into `dist`. The Nova and Solace examples below document controls for compatible character rigs. The personal project files are separate from this engine distribution.
 
-**Explore locally.** Open `Voidweld.html` in a current WebGL 2 browser. Drag to orbit, right-drag to pan, and scroll to zoom. Use the project name at the top left to open the watch, the bending flower, the character, the vase or an empty scene. Click the clip name at the bottom to switch actions. Space plays the animation. The character has Idle, Wave, Walk and Turntable clips.
+**Explore locally.** Open `OpenWeld.html` in a current WebGL 2 browser. Drag to orbit, right-drag to pan, and scroll to zoom. Use the project name at the top left to open the watch, the bending flower, the character, the vase or an empty scene. Click the clip name at the bottom to switch actions. Space plays the animation. The character has Idle, Wave, Walk and Turntable clips.
 
-**Work with an agent.** On macOS, double-click `Launch Voidweld.command`. This opens the local editor and creates `Workspace/scene.json` on first use. The terminal window owns the server. Control C stops it. The CLI and MCP tools require Node.js 22 or newer. All commands below run from the Voidweld folder. A different scene can be served directly.
+**Work with an agent.** On macOS, double-click `Launch OpenWeld.command`. This opens the local editor and creates `Workspace/scene.json` on first use. The terminal window owns the server. Control C stops it. The CLI and MCP tools require Node.js 22 or newer. All commands below run from the OpenWeld folder. A different scene can be served directly.
 
 ```sh
 node agent.mjs init scene.json orbit
 node agent.mjs serve scene.json --open
 ```
 
-Use a second terminal or have the agent run commands on the same file. Changes appear within about a second when the editor is idle. The local server listens on a random loopback port and only serves this scene and the editor. To use a fixed port, run `node agent.mjs serve scene.json 5097`. Keep the served file in a trusted local folder. A standalone HTML window uses a separate browser draft. Choose **Export → Voidweld project** for a durable copy. Opening another scene replaces the active draft. Undo can restore the last scene during that session. Local storage may be unavailable for large models or restricted browser settings.
+Use a second terminal or have the agent run commands on the same file. Changes appear within about a second when the editor is idle. The local server listens on a random loopback port and only serves this scene and the editor. To use a fixed port, run `node agent.mjs serve scene.json 5097`. Keep the served file in a trusted local folder. A standalone HTML window uses a separate browser draft. Choose **Export → OpenWeld project** for a durable copy. Opening another scene replaces the active draft. Undo can restore the last scene during that session. Local storage may be unavailable for large models or restricted browser settings.
 
 **Try a complete edit.** The included `Examples/Orbit-patch.json` changes Orbit’s color scheme and adds a new motion called Lookout. Apply it once to a fresh Orbit project using the commands below. In the standalone editor, paste the file into Agent console and choose Apply batch.
 
@@ -139,13 +139,13 @@ node agent.mjs export watch.json inside.mp4 '{"mode":"explainer","seconds":34,"s
 node agent.mjs export watch.json watch.glb
 ```
 
-The same movie settings are accepted by `voidweld_export`. For instance, send `{"name":"inside.mp4","clip":"Exploded view","mode":"explainer","seconds":34,"fps":30,"labels":true,"sound":"score"}`. Use a simple filename. Output goes into the scene's exports folder. An omitted clip selects the first assembly or creates a temporary automatic layout. The turntable uses an ordinary clip. For projects with a production timeline the default film sound is `studio`. Otherwise the default is `off`. Choose `score` for original synthesized music with effects, or `effects` for mechanical sounds alone. The explainer uses on-screen text.
+The same movie settings are accepted by `openweld_export`. For instance, send `{"name":"inside.mp4","clip":"Exploded view","mode":"explainer","seconds":34,"fps":30,"labels":true,"sound":"score"}`. Use a simple filename. Output goes into the scene's exports folder. An omitted clip selects the first assembly or creates a temporary automatic layout. The turntable uses an ordinary clip. For projects with a production timeline the default film sound is `studio`. Otherwise the default is `off`. Choose `score` for original synthesized music with effects, or `effects` for mechanical sounds alone. The explainer uses on-screen text.
 
 Movie export uses local WebGL 2 and WebCodecs with H.264 encoding. Sound additionally needs AAC encoding. The sound selector is disabled when the encoder is unavailable. Try a current Chrome browser for local exports. Choose even 16:9 dimensions from 448 × 252 through 3840 × 2160, 12–60 fps and 2–60 seconds. The default is 1920 × 1080 at 30 fps. The export keeps up to 350 MB of compressed video in memory. Reduce resolution or duration for larger jobs.
 
 ### Author a clip through an agent
 
-Read the current revision. Send an operation array with that revision to `voidweld_apply`. For a quick layout, use `[{"op":"explode","name":"Layers","axis":"z","seconds":12}]`. Valid axes are `radial`, `x`, `y` and `z`. Set `parent` to a group ID to limit the operation. To control the layout exactly, provide `parts` in the desired explanation order. These IDs match Meridian.
+Read the current revision. Send an operation array with that revision to `openweld_apply`. For a quick layout, use `[{"op":"explode","name":"Layers","axis":"z","seconds":12}]`. Valid axes are `radial`, `x`, `y` and `z`. Set `parent` to a group ID to limit the operation. To control the layout exactly, provide `parts` in the desired explanation order. These IDs match Meridian.
 
 ```json
 [
@@ -168,11 +168,23 @@ Read the current revision. Send an operation array with that revision to `voidwe
 ]
 ```
 
-List 2–128 distinct visible objects. A parent and its descendant cannot both be listed. Offsets are relative to the parent at rest, scaled by `distance` in (0, 20]. The optional `anchor` is a point in the part's own local coordinates for its callout. The optional `motion` copies a regular clip's tracks onto the new timescale. Put animated details below the moving groups so their own tracks remain independent. Set `stagger` from 0 through 0.75. Use a new clip name or set `replace:true` to rebuild an existing assembly. Use `voidweld_check` at the first, middle and last frames to confirm the poses before export.
+List 2–128 distinct visible objects. A parent and its descendant cannot both be listed. Offsets are relative to the parent at rest, scaled by `distance` in (0, 20]. The optional `anchor` is a point in the part's own local coordinates for its callout. The optional `motion` copies a regular clip's tracks onto the new timescale. Put animated details below the moving groups so their own tracks remain independent. Set `stagger` from 0 through 0.75. Use a new clip name or set `replace:true` to rebuild an existing assembly. Use `openweld_check` at the first, middle and last frames to confirm the poses before export.
+
+## Sprite sheets
+
+Choose **Export → Sprite sheet** to sample one clip. Rows rotate the model around Y with the camera and lights fixed. Columns share the framing of the entire animation and omit the duplicated loop end. Choose orthographic or perspective projection, studio, flat or banded shading, edge thresholding, an outline and optional palette. Preview the sheet and save a transparent PNG or a ZIP with pixel coordinates, angles and frame numbers.
+
+For agents, call `openweld_preview` with `{"sprites":true}`. Use `openweld_export` with `{"sprites":true,"name":"swim.zip","width":96,"height":96,"directions":8,"count":8}`. Width and height are per cell. The ZIP contains `sheet.png` and `sheet.json`. Inspect each cell's visible pixel count and edge contacts. Increase `padding` if the outline touches a cell edge. Use `frames` to choose specific sample frames, `startAngle` and `step` in degrees to change heading order, or `elevation` for a high angle. To hide captions on a regular multi-view preview set `labels:false`.
+
+```sh
+node agent.mjs init fish.json anglerfish
+node agent.mjs export fish.json sprites.zip '{"sprites":true,"shading":"banded","bands":4,"outline":true}'
+node agent.mjs render fish.json flat.png '{"projection":"orthographic","shading":"flat","view":"front","transparent":true}'
+```
 
 ## Sound studio
 
-Click **Sound** in a scene, or choose **New audio session** from the project menu to work without a model. The first time you open Sound in a 3D scene, Voidweld creates a starter arrangement. Save the project to keep it. Changes return to the main editor when you leave the desk. Use **Save** for a local JSON copy. Use **Export** for rendered files.
+Click **Sound** in a scene, or choose **New audio session** from the project menu to work without a model. The first time you open Sound in a 3D scene, OpenWeld creates a starter arrangement. Save the project to keep it. Changes return to the main editor when you leave the desk. Use **Save** for a local JSON copy. Use **Export** for rendered files.
 
 - **Sound** edits a cue's source, timing, strength, pitch and spatial controls. Click inside a track to seek, drag a block to move it and use the magnet to snap to sixteenths. Use **+ Cue** to add a source to the selected track. Click the track name to adjust its channel. Use **Master** to set duration, tempo, peak ceiling, room and loop smoothing.
 - **Import** accepts browser-decodable audio and single-tempo MIDI. Imported samples are embedded mono PCM at 48 kHz and mixed to stereo. Start a recording with the microphone button, grant access in your browser and click it again to stop. No audio is uploaded. The clip starts at the playhead. Set offset and fades under **Envelope and editing**. Place the playhead inside a non-repeating sample to split it.
@@ -183,9 +195,31 @@ Click **Sound** in a scene, or choose **New audio session** from the project men
 - **Inspector** reports geometry counts, timing issues, missing bindings, audio levels, clipped samples and potentially cropped graphics. Check the render visually as well.
 - **Export** saves the mix, selected track, cue, stem ZIP, variations, MIDI, inspection report, library, SVG or video. Variation packs use deterministic seeds. A deterministic source with no random components can sound identical across takes. The loop button repeats playback. The separate master loop option smooths the sample seam.
 
+### Compose and design
+
+**Create** in Sound offers an editable score or individual layered sounds at the playhead. Scores replace the audio tracks after confirmation. Edit notes on each track, change instruments, or adjust room send, tempo-synced echo and beat ducking in **Channel**. A patch cue can use a different preset or a custom layer array.
+
+```sh
+node agent.mjs init song.json session
+node agent.mjs sound song.json '{"action":"compose","style":"tides"}'
+node agent.mjs sound song.json '{"action":"preview","start":10,"seconds":5}' preview.wav
+node agent.mjs export song.json track.wav
+node agent.mjs init effects.json blank
+node agent.mjs sound effects.json Examples/foley.json
+node agent.mjs export effects.json effects.wav
+```
+
+With `openweld_sound` include the exact revision for edits. Request `catalog` for recipes. For `compose` set `style` to `tides`, `lantern` or `vector`. Choose a tempo, transpose in semitones, set `swing` from 0 to 0.6 and supply `chords` or a `motif` of [beat, MIDI note, gate in beats] triples. Each entry in `form` is a four-bar section. Choices are intro, verse, lift, hook, break and outro. To write entirely new music, omit style and send `parts` with instrument and notes.
+
+```json
+{"action":"design","parts":[{"instrument":"tines","notes":[[0,60,1,0.8],[0,67,1,0.6],[1,64,1,0.7]]}],"effects":[{"time":1,"duration":2,"layers":[{"source":"sine","hz":[440,880,740],"db":-14,"decay":2},{"source":"noise","cutoff":[230,3100,400],"filter":"band","amp":[0,1,0],"db":-15}]}]}
+```
+
+Use `design` to append effects or parts. The name of a sound recipe goes in `preset`. A custom patch combines up to 24 layers with sine, noise, fm, pulse or partials sources. Curves use evenly spaced values. Pitch in Hz, cutoff, amplitude, pan and modulation index are automatable. Set `count` and `grain` in seconds for a cloud of grains. Use `inspect` for levels, clipping, DC offset, stereo balance and correlation. Request `preview` with a start and up to eight seconds to audition WAV in supported clients. Revise and check the mix before export. Save the project for further editing.
+
 ### Agent workflow
 
-Use `voidweld_studio` with `view` set to `catalog`, `project`, `events` or `inspect`. The project view supplies the revision and editable arrangement. Events resolve node triggers to seconds. Inspect renders and measures the mix. Submit operations through `voidweld_apply` with the latest revision.
+Use `openweld_studio` with `view` set to `catalog`, `project`, `events` or `inspect`. The project view supplies the revision and editable arrangement. Events resolve node triggers to seconds. Inspect renders and measures the mix. Submit operations through `openweld_apply` with the latest revision.
 
 From the distribution folder, start a new audio session and apply a patch.
 
@@ -223,7 +257,7 @@ Attach a cue or emitter to a part with `node`. For `trigger` choose `time` (seco
 ]
 ```
 
-The example above fits the `meridian` template. Use `voidweld_export` with `{"name":"launch.mp4","sound":"studio"}` to include the mix. WAV, MID, ZIP, SVG, JSON and library exports use the same tool. Select a single sound with `{"name":"latch.wav","stem":"contact","cue":"snap"}` or a seeded pack with `{"name":"latches.zip","stem":"contact","cue":"snap","variants":12}`.
+The example above fits the `meridian` template. Use `openweld_export` with `{"name":"launch.mp4","sound":"studio"}` to include the mix. WAV, MID, ZIP, SVG, JSON and library exports use the same tool. Select a single sound with `{"name":"latch.wav","stem":"contact","cue":"snap"}` or a seeded pack with `{"name":"latches.zip","stem":"contact","cue":"snap","variants":12}`.
 
 Sessions support 2–60 seconds and 24 tracks, with a maximum of 512 events per track and 2048 total. Embedded sample data is limited to 32 MB of base64 text. Stem packs support 600 track-seconds. Up to 100 variations can be rendered in one ZIP, limited to 300 seconds of output. MIDI import supports type 0 and 1 with a single tempo. Live monitoring, plug-in hosting and tempo maps are outside this version.
 
@@ -238,40 +272,43 @@ node agent.mjs export flower.json flower.glb
 
 ## MCP for autonomous agents
 
-Voidweld implements ten tools over standard input and output. Use the absolute paths for your copy. Set the command to the absolute Node executable if your client does not see Node on its PATH. From the built distribution folder, run `claude --mcp-config mcp.example.json` for a single Claude Code session. The supplied example is relative to that working directory.
+OpenWeld implements twelve tools over standard input and output. Use the absolute paths for your copy. Set the command to the absolute Node executable if your client does not see Node on its PATH. From the built distribution folder, run `claude --mcp-config mcp.example.json` for a single Claude Code session. The supplied example is relative to that working directory.
 
 ```json
 {
   "mcpServers": {
-    "voidweld": {
+    "openweld": {
       "command": "node",
-      "args": ["/path/to/Voidweld/agent.mjs","mcp","/path/to/Voidweld/Workspace/scene.json"]
+      "args": ["/path/to/OpenWeld/agent.mjs","mcp","/path/to/OpenWeld/Workspace/scene.json"]
     }
   }
 }
 ```
 
+For smaller models, append `--compact` to the MCP command arguments after the scene filename. The client sees eight everyday tools with shorter schemas. Reads show up to 16 nodes. Pass `nextOffset` back as `offset` for the next page. Use `dryRun:true` in `openweld_apply` to validate edits without saving, then submit them with the same revision and omit dryRun. Older clients may still call `voidweld_*` and `astra_*` tools directly.
+
 The server works without a browser window. Start the editor separately if you want to watch it work. A new MCP file starts blank. The launcher starts with Orbit when there is no existing project.
 
 | Tool | Use |
 | --- | --- |
-| voidweld_guide | Read this manual. |
-| voidweld_read | Return a revision and summary. Request ids, material, clip, or full for details. Summary rows contain ID, kind, parent, geometry type and material. |
-| voidweld_create | Replace the current document using template and revision. Templates are blank, session, anglerfish, prism, dandelion, orbit, kelp, vessel and meridian. |
-| voidweld_apply | Submit operations and the exact revision string returned by read, including any embedded quotes. The full batch must build successfully before a write. |
-| voidweld_texture | Embed a file from the textures folder using material, channel, filename and revision. |
-| voidweld_studio | Read the editable arrangement, resolved cues, instrument catalog or measured levels. |
-| voidweld_realism | Plan, build, refine or review the scene using the realism workflow. |
-| voidweld_check | Pass clip, frames, ids and optional detail. Inspect world bounds per frame and requested transforms at the final sample. Detail checks for welded edge counts and coincident triangle vertices. |
-| voidweld_preview | Return a PNG directly to the client. Supports camera, position, lookAt, zoom, views, frames, samples, width, height and transparent. |
-| voidweld_export | Supply name such as prototype.glb, sheet.png or spot.mp4. Writes to exports beside the project. Reusing a name replaces that export. |
-| voidweld_undo | Supply revision to exchange the current document with the previous disk revision. |
+| openweld_guide | Read a short overview. Use topic for a specific section or full for the entire manual. |
+| openweld_sound | Compose music, design layered effects, inspect a mix or audition a WAV excerpt. |
+| openweld_read | Return a revision and summary. Request ids, material, clip, or full for details. Summary rows contain ID, kind, parent, geometry type and material. |
+| openweld_create | Replace the current document using template and revision. Templates are blank, session, anglerfish, prism, dandelion, orbit, kelp, vessel and meridian. |
+| openweld_apply | Submit operations and the exact revision string returned by read, including any embedded quotes. The full batch must build successfully before a write. |
+| openweld_texture | Embed a file from the textures folder using material, channel, filename and revision. |
+| openweld_studio | Read the editable arrangement, resolved cues, instrument catalog or measured levels. |
+| openweld_realism | Plan, build, refine or review the scene using the realism workflow. |
+| openweld_check | Pass clip, frames, ids and optional detail. Inspect world bounds per frame and requested transforms at the final sample. Detail checks for welded edge counts and coincident triangle vertices. |
+| openweld_preview | Return a PNG directly to the client. Supports camera, position, lookAt, zoom, views, frames, samples, width, height and transparent. |
+| openweld_export | Supply name such as prototype.glb, sheet.png or spot.mp4. Writes to exports beside the project. Reusing a name replaces that export. |
+| openweld_undo | Supply revision to exchange the current document with the previous disk revision. |
 
 Read the latest revision after an edit conflict. Never force a stale patch over another editor’s changes. A failed batch leaves the file unchanged. The sibling .previous file stores one disk undo. Keep project milestones under separate names for longer histories.
 
 ## A useful prompt for an agent
 
-> Use Voidweld to build a product shot of a brushed steel desk clock with a walnut base. Read the guide and current document first. Assemble separate named parts in consistent units. Make timekeeping a real motion clip. Review front, back and three-quarter previews. Check the hands for clipping and inspect the sweep at several frames. Revise any visible issues. Deliver a self-contained GLB and a path-traced PNG. Report anything that was not verified.
+> Use OpenWeld to build a product shot of a brushed steel desk clock with a walnut base. Read the guide and current document first. Assemble separate named parts in consistent units. Make timekeeping a real motion clip. Review front, back and three-quarter previews. Check the hands for clipping and inspect the sweep at several frames. Revise any visible issues. Deliver a self-contained GLB and a path-traced PNG. Report anything that was not verified.
 
 ## Operating the editor
 
@@ -296,9 +333,9 @@ node agent.mjs export scene.json pose.stl '{"clip":"Wave","frame":18}'
 node agent.mjs import imported.json model.glb
 ```
 
-Init and import only create new scene files. Apply accepts a JSON array or an object with operations and revision. Rendering, file import and texture-backed GLB export use a temporary headless Chromium browser with an isolated profile. Chrome, Edge and several Playwright Chromium paths are detected. Set VOIDWELD_BROWSER to the executable path to override detection. Rendering needs WebGL 2. GPU path tracing additionally needs floating-point color buffers.
+Init and import only create new scene files. Apply accepts a JSON array or an object with operations and revision. Rendering, file import and texture-backed GLB export use a temporary headless Chromium browser with an isolated profile. Chrome, Edge and several Playwright Chromium paths are detected. Set OPENWELD_BROWSER to the executable path to override detection. Rendering needs WebGL 2. GPU path tracing additionally needs floating-point color buffers.
 
-The bundled ES module is also a programmable geometry API. Agents can compute meshes, procedural arrays, texture data, numerical solvers and arbitrary motion in their own scripts, then supply only the resulting data to Voidweld. The following example constructs a shape, measures the result and saves a GLB without opening the editor.
+The bundled ES module is also a programmable geometry API. Agents can compute meshes, procedural arrays, texture data, numerical solvers and arbitrary motion in their own scripts, then supply only the resulting data to OpenWeld. The following example constructs a shape, measures the result and saves a GLB without opening the editor.
 
 ```js
 import { blank, applyOps, report, writeAsset } from './agent.mjs'
@@ -372,7 +409,7 @@ Select a mesh and open **Textures** in the Inspector. **Make unique** copies the
 
 Choose a **Finish** for a generated surface. The ƒ symbol marks a generated channel. An uploaded image takes precedence. Removing the uploaded image exposes that finish again. **Plain** removes generated channels. UV choices include original coordinates, planar projections, cylindrical and spherical. Repeat, offset, angle in degrees and Flip V act on the whole material. Normal gain controls relief in the shading. **Export UV layout** saves a transparent 2048 × 2048 guide. **Export texture maps** saves image files plus a JSON recipe of material values. **Apply texture set** reads one such ZIP and creates a separate material on the selected mesh, with the maps baked. The other meshes keep their existing materials. The recipe uses filenames, while a live scene embeds images as data URIs.
 
-Agents can attach a local map by material ID. The command embeds the file in a revisioned scene. The editor can also take JSON operations through Agent console. Use voidweld_texture over MCP with a simple filename in the textures directory beside the scene, the latest revision, the material ID and the channel name.
+Agents can attach a local map by material ID. The command embeds the file in a revisioned scene. The editor can also take JSON operations through Agent console. Use openweld_texture over MCP with a simple filename in the textures directory beside the scene, the latest revision, the material ID and the channel name.
 
 ```sh
 node agent.mjs texture scene.json Shell map ./weave.png
@@ -406,7 +443,7 @@ For a custom Y-up rig, tag the bones and surfaces you intend to fit with a fitZo
 
 ## Rigging, lighting and output
 
-A bone rotates around its local origin. Limit the IK solver with limits of [[minX,minY,minZ],[maxX,maxY,maxZ]] on each ancestor. IK is a finite iterative CCD solve. Check the residual world position with voidweld_check, especially for constrained or unreachable targets.
+A bone rotates around its local origin. Limit the IK solver with limits of [[minX,minY,minZ],[maxX,maxY,maxZ]] on each ancestor. IK is a finite iterative CCD solve. Check the residual world position with openweld_check, especially for constrained or unreachable targets.
 
 A skin contains bones in parent-first order with a common root first. Omitting weights calculates normalized proximity weights against bone segments. falloff defaults to 2. Explicit weights use one row per vertex, up to four pairs of [zero-based bone index, weight]. Imported skins may include inverse bind matrices. Drive animation through the skeleton. Rigid parts remain ordinary parented meshes in GLB. Weighted rigs export as glTF skins. A skinned surface is normalized to scene root for glTF compatibility.
 
@@ -416,7 +453,7 @@ Lights use power, color and light set to point or sun. Sun direction is from the
 
 For PNGs choose view or views from iso, front, back, side, left, top and bottom. Use frames and clip for contact sheets, up to 24 tiles. width and height apply to each tile. To compose manually, give position, lookAt and zoom. samples 0 gives the fast preview. Positive samples use a five-bounce GPU path tracer, with denoise true by default. Transparent renders remove the floor. Balanced GPU pacing waits for each path-tracing tile to finish and inserts an idle interval. It is enabled by default. It limits the work queued at once and does not guarantee a GPU percentage. Set balanced to false for maximum throughput. High resolutions and sample counts can still take several minutes. Use samples 0 for review sheets. The path tracer approximates clearcoat by adjusting the primary specular lobe because a separate coat rendered black on the tested GPU. The editor and exported GLB retain the authored clearcoat values.
 
-Native JSON is the editable master. GLB stores geometry, materials and animation, including hidden nodes. GLB readers do not reproduce the editor construction history, studio lighting or every shader exactly. OBJ and STL export visible posed geometry only. STL is unitless. Check watertightness, scale and manufacturing requirements separately. Import supports self-contained, uncompressed triangle GLB, OBJ geometry and STL. Voidweld exports carry clip timing and control groups in scene extras. The importer recovers these when present and falls back to 30 fps if the timing is missing or invalid. Bake instances, custom shaders, compressed meshes and unsupported extensions first. Topology checks are diagnostics and cannot certify visual realism, rig quality, self-intersection freedom or printability.
+Native JSON is the editable master. GLB stores geometry, materials and animation, including hidden nodes. GLB readers do not reproduce the editor construction history, studio lighting or every shader exactly. OBJ and STL export visible posed geometry only. STL is unitless. Check watertightness, scale and manufacturing requirements separately. Import supports self-contained, uncompressed triangle GLB, OBJ geometry and STL. OpenWeld exports carry clip timing and control groups in scene extras. The importer recovers these when present and falls back to 30 fps if the timing is missing or invalid. Bake instances, custom shaders, compressed meshes and unsupported extensions first. Topology checks are diagnostics and cannot certify visual realism, rig quality, self-intersection freedom or printability.
 
 ## Performance controls and local detail in 1.1
 
@@ -446,16 +483,16 @@ The refinement pass identifies matching edges across UV seams by position and sp
 Studio raster renders overlapping tiles for large images. The default tile size is 1536 pixels. The CLI accepts tileSize from 64 through 4096. The final canvas still uses system memory. A single 8192 × 8192 RGBA surface alone takes 256 MiB. Use 7680 × 4320 for a landscape 8K still. Path tracing is limited to 4096 pixels per axis. Contact sheets share a total budget of 8192 × 8192 pixels and 16384 pixels per axis.
 
 ```sh
-node agent.mjs render NOVA-Solace.voidweld.json portrait.png '{"width":7680,"height":4320,"clip":"Solace","frame":275,"position":[0.11,1.607,0.65],"lookAt":[0,1.58,0.05],"tileSize":1536}'
+node agent.mjs render NOVA-Solace.openweld.json portrait.png '{"width":7680,"height":4320,"clip":"Solace","frame":275,"position":[0.11,1.607,0.65],"lookAt":[0,1.58,0.05],"tileSize":1536}'
 ```
 
-The Solace project uses an optional raster material profile for skin, eyes, hair and cloth. The movie uses its own lights, depth of field and shot list. GLB preserves the animation and physical materials. The portrait shader and cinematic setup run in Voidweld.
+The Solace project uses an optional raster material profile for skin, eyes, hair and cloth. The movie uses its own lights, depth of field and shot list. GLB preserves the animation and physical materials. The portrait shader and cinematic setup run in OpenWeld.
 
 ## Cloth and motion caches in 1.2
 
 In the scene menu, choose **+ → Cloth panel**. A grid starts one metre above the origin. Set the size in metres, choose an attachment and supply the Z component of wind in metres per second. The editor simulates the selected clip and adds the fabric. To rerun it, use **Cloth physics**, choose the surface and edit the settings. Close the dialog to cancel. Undo restores the previous state. Each wind multiplier acts on the currently stored wind track.
 
-The same operation is available to agents. Apply this batch to a blank Voidweld document and press Space.
+The same operation is available to agents. Apply this batch to a blank OpenWeld document and press Space.
 
 ```json
 [
@@ -476,13 +513,13 @@ The same operation is available to agents. Apply this batch to a blank Voidweld 
 
 ### Interchange
 
-The native scene stores signed, quantized local displacement samples per frame, interpolates between them, and refreshes the surface normals and bounds. A UV lattice drives garment surfaces. Guide indices bind generated hair fibres to simulated chains. GLB export converts caches to standard morph tracks, using a bounded temporal basis and a pivoted fallback for long sequences. Viewers that limit the number of simultaneous targets may lose motion. The full physics state, custom shaders and cinema pass stay in Voidweld. Reimporting the GLB recovers the portable geometry and tracks, without the solver recipe.
+The native scene stores signed, quantized local displacement samples per frame, interpolates between them, and refreshes the surface normals and bounds. A UV lattice drives garment surfaces. Guide indices bind generated hair fibres to simulated chains. GLB export converts caches to standard morph tracks, using a bounded temporal basis and a pivoted fallback for long sequences. Viewers that limit the number of simultaneous targets may lose motion. The full physics state, custom shaders and cinema pass stay in OpenWeld. Reimporting the GLB recovers the portable geometry and tracks, without the solver recipe.
 
 ## Facial performance in 1.3
 
 Select a node, choose **Face**, then look in **Performance**. **Gesture** adds an expression in the current clip. **Gaze** aims the eyes at a position in world space. The initial position comes from the active viewport camera. Results are ordinary editable keys. Undo restores the previous take.
 
-Save the following array as `take.json`. On a copy of the Solace project, use `node agent.mjs apply NOVA-Solace.voidweld.json take.json`. The same operations work through the Agent console or `voidweld_apply`.
+Save the following array as `take.json`. On a copy of the Solace project, use `node agent.mjs apply NOVA-Solace.openweld.json take.json`. The same operations work through the Agent console or `openweld_apply`.
 
 ```json
 [
@@ -506,7 +543,7 @@ Save the following array as `take.json`. On a copy of the Solace project, use `n
 
 On Solace, open **Face** and go to frame 254. In **Performance**, choose **Muscles** in the Controls list. Compare the left and right cheek pads as you scrub back to frame 222. The **Muscles** button bakes coupled motion. **Groom** rebuilds one strand layer. In **Gaze**, enable the lid option to key the upper lids after aiming the eyes. These are also available as agent operations.
 
-Save this example as `response.json` and apply to a copy of the native project using `node agent.mjs apply NOVA-Solace.voidweld.json response.json`.
+Save this example as `response.json` and apply to a copy of the native project using `node agent.mjs apply NOVA-Solace.openweld.json response.json`.
 
 ```json
 [
@@ -544,7 +581,7 @@ The **groom** operation accepts the scalar fields above. Radius, spread and friz
 
 Open the Solace project, click **Face** and select **Muscles** under Controls. Orbital_L and Orbital_R control the two sides of the eye region. The OrbitalStop corrections remove this motion during full closure. After you adjust the expression or use the **Muscles** timing panel, click **Simulate tissue** to rebuild the secondary deformation on all 18 surfaces. The solve runs in a worker. Closing the dialog cancels it. Undo restores the previous result.
 
-An agent can apply this example to a copy of NOVA-Solace.voidweld.json with the CLI, Agent console or MCP server.
+An agent can apply this example to a copy of NOVA-Solace.openweld.json with the CLI, Agent console or MCP server.
 
 ```json
 [
@@ -578,14 +615,14 @@ An agent can apply this example to a copy of NOVA-Solace.voidweld.json with the 
 ]
 ```
 
-For a new silhouette edit the millimetre paths in `human/groom.mjs`. The Gather joint lags behind the head during a turn. Tendril_0 through Tendril_5 each carry a separate free end. Their rest frames sit under the elastic and their rotation tracks contain wind and angular lag. The rendered hair also uses a 64³ density field in attachment space for self-shadowing. The portable GLB preserves geometry and joint motion with standard materials. The custom density shader stays in Voidweld.
+For a new silhouette edit the millimetre paths in `human/groom.mjs`. The Gather joint lags behind the head during a turn. Tendril_0 through Tendril_5 each carry a separate free end. Their rest frames sit under the elastic and their rotation tracks contain wind and angular lag. The rendered hair also uses a 64³ density field in attachment space for self-shadowing. The portable GLB preserves geometry and joint motion with standard materials. The custom density shader stays in OpenWeld.
 
 
 ## Smile and skin controls in 1.7
 
 The editor’s **Smile** and **Skin** buttons are in the Performance panel on Nova. Key a smile, then run **Simulate tissue** to rebuild the shared muscle modes and update circulation. **Skin** alone recomputes the color chart from the current animation. Undo restores the previous settings and chart.
 
-An agent can run these operations in one transaction on a copy of NOVA-Solace.voidweld.json. This example adds a restrained smile before Nova turns.
+An agent can run these operations in one transaction on a copy of NOVA-Solace.openweld.json. This example adds a restrained smile before Nova turns.
 
 ```json
 [

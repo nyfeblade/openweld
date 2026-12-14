@@ -7,7 +7,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     folder: fileURLToPath(new URL('.', import.meta.url)),
     key: __PUBLISHER__,
     bundled: local.VERSION,
-    disabled: process.env.VOIDWELD_AUTO_UPDATE === '0',
+    disabled: (process.env.OPENWELD_AUTO_UPDATE ?? process.env.VOIDWELD_AUTO_UPDATE) === '0',
   })
   const mode = process.argv[2]
   try {

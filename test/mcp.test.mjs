@@ -15,13 +15,13 @@ test(
   'a client can inspect, animate, preview, export, texture and undo a scene over stdio',
   { timeout: 120000 },
   async (t) => {
-    const dir = mkdtempSync(join(tmpdir(), 'Voidweld project '))
-    const config = fileJSON(fromRoot('mcp.example.json')).mcpServers.voidweld
+    const dir = mkdtempSync(join(tmpdir(), 'OpenWeld project '))
+    const config = fileJSON(fromRoot('mcp.example.json')).mcpServers.openweld
     const [entry, mode, relative] = config.args
     const scene = join(dir, relative)
     const proc = spawn(process.execPath, [fromRoot(entry), mode, scene], {
       cwd: dir,
-      env: { ...process.env, VOIDWELD_AUTO_UPDATE: '0' },
+      env: { ...process.env, OPENWELD_AUTO_UPDATE: '0' },
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     const done = once(proc, 'exit')
@@ -49,7 +49,7 @@ test(
       return msg.result
     }
     async function call(name, args = {}, error = false) {
-      const r = await request('tools/call', { name: 'voidweld_' + name, arguments: args })
+      const r = await request('tools/call', { name: 'openweld_' + name, arguments: args })
       const item = r.content[0]
       assert.equal(!!r.isError, error, item.text?.slice(0, 160))
       if (error || name === 'guide') return item.text
@@ -60,9 +60,9 @@ test(
     const init = await request('initialize', {
       protocolVersion: '2025-06-18',
       capabilities: {},
-      clientInfo: { name: 'voidweld-test', version: '1' },
+      clientInfo: { name: 'openweld-test', version: '1' },
     })
-    assert.equal(init.serverInfo.name, 'voidweld')
+    assert.equal(init.serverInfo.name, 'openweld')
     send({ method: 'notifications/initialized' })
     assert.deepEqual(await request('ping'), {})
     const list = (await request('tools/list')).tools.map((x) => x.name).sort()
@@ -77,21 +77,35 @@ test(
         'preview',
         'read',
         'realism',
+        'sound',
         'studio',
         'texture',
         'undo',
-      ].map((x) => 'voidweld_' + x),
+      ].map((x) => 'openweld_' + x),
     )
-    assert.match(await call('guide'), /voidweld_apply/)
+    assert.match(await call('guide'), /openweld_apply/)
     const start = await call('read')
     assert.equal(start.scene.nodes.length, 0)
     const legacy = await request('tools/call', { name: 'astra_read', arguments: {} })
     assert.deepEqual(JSON.parse(legacy.content[0].text), start)
+    const oldServer = await request('tools/call', { name: 'voidweld_read', arguments: {} })
+    assert.deepEqual(JSON.parse(oldServer.content[0].text), start)
+    const quick = await call('guide')
+    assert.ok(quick.length < 1800)
+    assert.match(await call('guide', { topic: 'sprites' }), /orthographic/i)
+    assert.match(await call('guide', { topic: 'full' }), /Scene contract/)
+    const draft = await call('apply', {
+      dryRun: true,
+      revision: start.revision,
+      operations: [{ op: 'scene', name: 'Draft' }],
+    })
+    assert.equal(draft.saved, false)
+    assert.equal((await call('read')).revision, start.revision)
     const brief = await call('realism', { action: 'plan', subject: 'Make an anglerfish' })
     assert.equal(brief.generator, 'anglerfish')
-    const live = process.env.VOIDWELD_TEST_RENDER === '1'
+    const live = process.env.OPENWELD_TEST_RENDER === '1'
     const fish = await request('tools/call', {
-      name: 'voidweld_realism',
+      name: 'openweld_realism',
       arguments: { action: 'build', subject: 'Make an anglerfish', revision: start.revision, proof: live },
     })
     const result = JSON.parse(fish.content[0].text)
@@ -155,7 +169,26 @@ test(
     assert.equal(readFileSync(wave.path).toString('ascii', 0, 4), 'RIFF')
     const restored = await call('undo', { revision: music.revision })
     assert.equal(restored.revision, back.revision)
-    if (process.env.VOIDWELD_TEST_RENDER === '1') {
+    const effect = await call('sound', {
+      action: 'design',
+      effects: [{ preset: 'beacon' }],
+      revision: back.revision,
+      seconds: 3,
+    })
+    assert.equal(effect.clipped, 0)
+    const audition = await request('tools/call', {
+      name: 'openweld_sound',
+      arguments: { action: 'preview', seconds: 0.15 },
+    })
+    assert.equal(audition.content[1].type, 'audio')
+    assert.equal(Buffer.from(audition.content[1].data, 'base64').subarray(0, 4).toString(), 'RIFF')
+    assert.match(await call('sound', { action: 'compose', revision: back.revision }, true), /conflict/)
+    assert.equal((await call('undo', { revision: effect.revision })).revision, back.revision)
+    if (process.env.OPENWELD_TEST_RENDER === '1') {
+      const sheet = await call('preview', { sprites: true, width: 64, height: 56, directions: 8, count: 3 })
+      const data = Buffer.from(sheet.data, 'base64')
+      assert.equal(data.readUInt32BE(16), 192)
+      assert.equal(data.readUInt32BE(20), 448)
       const png = await call('preview', { width: 420, height: 360, clip: 'Lookout', frame: 24, view: 'iso' })
       assert.equal(png.mimeType, 'image/png')
       const bytes = Buffer.from(png.data, 'base64')
@@ -181,7 +214,7 @@ test(
       for (const box of ['avcC', 'moov', 'mdat']) assert(film.includes(Buffer.from(box)))
       assert.equal(film.length, movie.bytes)
       t.diagnostic('Verified an exploded view and MP4 export through the local server')
-      t.diagnostic('Verified a rendered PNG through voidweld_preview')
-    } else t.diagnostic('Set VOIDWELD_TEST_RENDER=1 to test preview with a local browser')
+      t.diagnostic('Verified a rendered PNG through openweld_preview')
+    } else t.diagnostic('Set OPENWELD_TEST_RENDER=1 to test preview with a local browser')
   },
 )

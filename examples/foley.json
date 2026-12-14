@@ -1,0 +1,20 @@
+{
+ "action":"design",
+ "seconds":22,
+ "room":0.58,
+ "master":2,
+ "effects":[
+ {"preset":"forest","time":0,"gain":3},
+ {"preset":"gravel","time":0.98,"pan":-0.46,"gain":-2},
+ {"preset":"gravel","time":1.52,"pan":-0.17,"pitch":-2,"gain":-2},
+ {"preset":"gravel","time":2.09,"pan":0.19,"pitch":1,"gain":-2},
+ {"preset":"gravel","time":2.58,"pan":0.34,"pitch":-1,"gain":-3},
+ {"preset":"ceramic","time":3.75,"send":0.38},
+ {"preset":"circuit","time":5.72},
+ {"preset":"transit","time":7.22},
+ {"preset":"lagoon","time":10.81,"send":0.4,"echo":0.12},
+ {"preset":"deep","time":11.65,"duration":6.62,"gain":-2},
+ {"preset":"beacon","time":13.86,"send":0.58,"echo":0.27},
+ {"preset":"rift","time":16.91,"send":0.58,"gain":2,"echo":0.16}
+ ]
+}

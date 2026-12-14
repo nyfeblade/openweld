@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-const out = (process.env.VOIDWELD_DIST || process.env.ASTRA_DIST || 'dist') + '/'
+const out = (process.env.OPENWELD_DIST || process.env.VOIDWELD_DIST || process.env.ASTRA_DIST || 'dist') + '/'
 mkdirSync(out, { recursive: true })
 const pack = async (entry, options = {}) =>
   (
@@ -13,7 +13,7 @@ const pack = async (entry, options = {}) =>
       ...options,
     })
   ).outputFiles[0].text
-const logo = readFileSync('docs/voidweld.svg', 'utf8')
+const logo = readFileSync('docs/openweld.svg', 'utf8')
 const sound = await pack('src/studio/soundWorker.js')
 const score = await pack('src/scoreWorker.js')
 const drape = await pack('src/clothWorker.js')
@@ -30,7 +30,7 @@ let html = readFileSync('index.html', 'utf8')
   }),
   css = await pack('src/ui.css')
 writeFileSync(
-  out + 'Voidweld.html',
+  out + 'OpenWeld.html',
   html.replace('/*STYLE*/', () => css).replace('/*APP*/', () => js.replace(/<\/script/gi, '<\\/script')),
 )
 if (!process.argv.includes('--ui'))
@@ -74,8 +74,10 @@ writeFileSync(
     flower.replace(/<\/script/gi, '<\\/script'),
   ),
 )
-for (const name of ['Guide.md', 'Launch Voidweld.command', 'LICENSE'])
+for (const name of ['Guide.md', 'Launch OpenWeld.command', 'LICENSE'])
   writeFileSync(out + name, readFileSync(name), { mode: name.endsWith('.command') ? 0o755 : 0o644 })
+for (const name of ['foley.json', 'midnight.json'])
+  writeFileSync(out + 'Examples/' + name, readFileSync('examples/' + name))
 writeFileSync(out + 'Examples/Sound-patch.json', readFileSync('Sound-patch.json'))
 writeFileSync(out + 'Examples/Orbit-patch.json', readFileSync('Orbit-patch.json'))
 const licenseFiles = [
@@ -98,7 +100,7 @@ writeFileSync(
 
 writeFileSync(out + 'Start here.md', readFileSync('docs/Start here.md'))
 const config = JSON.parse(readFileSync('mcp.example.json', 'utf8'))
-config.mcpServers.voidweld.args[0] = 'agent.mjs'
+config.mcpServers.openweld.args[0] = 'agent.mjs'
 writeFileSync(out + 'mcp.example.json', JSON.stringify(config, null, 2) + '\n')
 
 const fishViewer = await pack('examples/anglerfish/view.js')

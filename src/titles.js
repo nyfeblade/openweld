@@ -67,7 +67,7 @@ export function titles(g, { title, parts, points, slots, shot, index, u, p, t, m
     g.globalAlpha = f * (shot === 'intro' ? fade(u, 1, 0.86) : 1)
     const x = 157
     g.translate(0, (1 - f) * 21)
-    type('VOIDWELD', x + 5, 435, 26, { track: 9, weight: 635, color: gold })
+    type('OPENWELD', x + 5, 435, 26, { track: 9, weight: 635, color: gold })
     type(title, x, 585, 135, { serif: true, width: 876, track: -3.2 })
     if (shot === 'intro') {
       rule(x + 5, 667, x + 82, 667)

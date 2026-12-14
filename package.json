@@ -1,10 +1,10 @@
 {
-  "name": "voidweld",
-  "version": "2.1.0",
-  "description": "Local agent-driven 3D authoring environment",
+  "name": "openweld",
+  "version": "2.2.0",
+  "description": "Open-source 3D and sound studio for AI agents",
   "main": "dist/agent.mjs",
   "scripts": {
-    "test": "node --test test.mjs test/realism.test.mjs test/updates.test.mjs",
+    "test": "node --test test.mjs test/realism.test.mjs test/updates.test.mjs test/studio.test.mjs",
     "build": "node build.mjs",
     "start": "node dist/agent.mjs serve Workspace/scene.json --open",
     "claude": "claude --mcp-config mcp.example.json",

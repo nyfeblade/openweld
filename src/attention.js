@@ -2,7 +2,7 @@ import * as T from 'three'
 const forward = new T.Vector3(0, 0, 1)
 const deg = 180 / Math.PI
 // Solve each eye separately in its own parent's moving reference system.
-// Return rotations in Voidweld's intrinsic XYZ order, preserving forward +Z.
+// Return rotations in OpenWeld's intrinsic XYZ order, preserving forward +Z.
 export function fixation(eye, target, weight = 1) {
   const local = eye.parent.worldToLocal(new T.Vector3(...target)).sub(eye.position)
   if (local.lengthSq() < 1e-12) throw Error('Focus cannot be at the eye origin')

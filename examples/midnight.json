@@ -1,0 +1,18 @@
+{
+ "action":"design","seconds":8,"room":0.9,"bpm":90,"master":1,
+ "effects":[
+ {"preset":"deep","time":0,"duration":8,"send":0.5,"gain":-2},
+ {"preset":"lagoon","time":0.18,"gain":-10,"pan":-0.51,"echo":0.3,"send":0.65},
+ {"preset":"beacon","time":1.13,"pitch":-4,"gain":-4,"echo":0.4,"send":0.6,"pan":0.32},
+ {"preset":"lagoon","time":4.2,"pitch":-7,"gain":-12,"pan":0.4,"send":0.72},
+ {"preset":"beacon","time":5.12,"pitch":-9,"gain":-7,"echo":0.29,"send":0.62,"pan":-0.28},
+ {"name":"Pressure wave","time":1.7,"duration":4.2,"send":0.48,"layers":[
+ {"source":"fm","hz":[72,68,52,35,34],"index":[0.5,2.1,0.2],"ratio":1.99,"db":-12,"amp":[0,0.22,1,0.32,0.1,0],"pan":[-0.18,0.25]},
+ {"source":"noise","cutoff":[110,340,85],"q":1.8,"amp":[0,0.55,1,0.15,0],"pan":[-0.8,0.5],"db":-4}
+ ]}
+ ],
+ "parts":[
+ {"id":"abyss","name":"Undertow","instrument":"bow","send":0.72,"gain":-4,"notes":[[0,41,10.5,0.62],[0.12,48,10,0.55],[1,56,4,0.39],[4.5,58,5.25,0.55],[5,63,5.9,0.39]]},
+ {"id":"lure","name":"Photophore","instrument":"tines","send":0.8,"gain":-7,"echo":0.39,"notes":[[1.5,72,1.52,0.71],[4.5,65,1.88,0.62],[5.25,67,1.65,0.58],[7.75,70,1.85,0.71]]}
+ ]
+}

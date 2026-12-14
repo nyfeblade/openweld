@@ -179,7 +179,7 @@ export async function readSet(file) {
     },
   })
   const names = Object.keys(files).filter((k) => k.endsWith('-material.json'))
-  if (names.length !== 1) throw Error('Select a single material ZIP exported by Voidweld')
+  if (names.length !== 1) throw Error('Select a single material ZIP exported by OpenWeld')
   const recipe = JSON.parse(strFromU8(files[names[0]]))
   const mat = { color: '#ffffff', finish: 'Plain' }
   for (let k of [

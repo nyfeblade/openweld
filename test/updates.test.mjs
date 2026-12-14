@@ -9,7 +9,7 @@ import { runtimeFiles, digest, updater, newer } from '../src/updates.js'
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 function fixture(t) {
-  const folder = fs.mkdtempSync(join(tmpdir(), 'installed Voidweld '))
+  const folder = fs.mkdtempSync(join(tmpdir(), 'installed OpenWeld '))
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
   const local = { VERSION: '2.0.0' }
   const payloads = {}
@@ -23,16 +23,16 @@ function fixture(t) {
           ? `export const VERSION='${version}', main=()=>{}, blank=()=>({}),report=()=>({meshes:${broken ? 1 : 0}})`
           : 'fixture'
       const raw = strToU8(contents)
-      archive['Voidweld-App/' + name] = raw
+      archive['OpenWeld-App/' + name] = raw
       files[name] = digest(raw)
     }
     const zip = zipSync(archive)
     const payload = JSON.stringify({ version, format: 1, bytes: zip.length, sha256: digest(zip), files })
-    payloads['stable.json'] = JSON.stringify({
+    payloads['openweld.json'] = JSON.stringify({
       payload,
       signature: sign(null, Buffer.from(payload), privateKey).toString('base64'),
     })
-    payloads['Voidweld-App.zip'] = zip
+    payloads['OpenWeld-App.zip'] = zip
   }
   publish()
   const opts = {
@@ -75,10 +75,10 @@ test('new versions activate between sessions, preserve the workspace and roll ba
 test('reject invalid manifests, damaged payloads and failed self-tests without activating them', async (t) => {
   const { instance, local, publish, payloads } = fixture(t)
   const app = instance()
-  payloads['stable.json'] = payloads['stable.json'].replace('2.1.0', '8.0.0')
+  payloads['openweld.json'] = payloads['openweld.json'].replace('2.1.0', '8.0.0')
   await assert.rejects(app.command('check'), /signature/)
   publish()
-  payloads['Voidweld-App.zip'][55] ^= 1
+  payloads['OpenWeld-App.zip'][55] ^= 1
   await assert.rejects(app.command('check'), /archive/)
   publish('2.3.0', true)
   await assert.rejects(app.command('check'), /self-test/)
@@ -89,7 +89,7 @@ test('installed file corruption restores the working app, and unsigned downgrade
   await instance().command('check')
   publish('1.0.0')
   assert.equal((await instance().command('check')).installed, '2.1.0')
-  fs.writeFileSync(join(folder, '.voidweld', '2.1.0', 'runtime.mjs'), 'broken')
+  fs.writeFileSync(join(folder, '.openweld', '2.1.0', 'runtime.mjs'), 'broken')
   assert.equal(await instance().select(local), local)
   assert.equal((await instance().command('status')).auto, false)
 })
@@ -100,7 +100,7 @@ test('a disabled updater sends no background requests and offline failure keeps 
   await app.command('auto')
   assert.equal(count(), 0)
   await app.command('on')
-  delete payloads['stable.json']
+  delete payloads['openweld.json']
   const state = await app.command('auto')
   assert.match(state.message, /failed/)
   assert.equal(await app.select(local), local)

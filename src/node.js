@@ -1,9 +1,11 @@
-export const VERSION = '2.1.0'
+export const VERSION = '2.2.0'
+import { guide, compactScene, compactTools } from './guide.js'
 import { plan, runQuality, assess } from './realism/quality.js'
 export { plan, runQuality, assess }
 import { midi } from './studio/midi.js'
 import { compile, production, voices, surfaces, triggers, fxTypes, shapes } from './studio/plan.js'
-import { mix, audioFile, audioReport } from './studio/audio.js'
+import { arrange, soundCatalog } from './studio/craft.js'
+import { mix, audioFile, audioReport, wav, rate } from './studio/audio.js'
 import { vectorFrame } from './studio/design.js'
 import { libraryJSON, inspection } from './studio/library.js'
 import fs from 'node:fs'
@@ -164,7 +166,7 @@ export function report(doc, { clip, frame = 0, detail = false, frames, ids } = {
 }
 function browserPath() {
   const dirs = [
-    process.env.VOIDWELD_BROWSER || process.env.ASTRA_BROWSER,
+    process.env.OPENWELD_BROWSER || process.env.VOIDWELD_BROWSER || process.env.ASTRA_BROWSER,
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -187,7 +189,7 @@ function browserPath() {
           ])
             dirs.push(path.join(folder, c, b))
   const p = dirs.find((f) => f && fs.existsSync(f))
-  assert(p, 'Set VOIDWELD_BROWSER to the Chrome, Edge or Chromium executable')
+  assert(p, 'Set OPENWELD_BROWSER to the Chrome, Edge or Chromium executable')
   return p
 }
 const listen = (server, port = 0) =>
@@ -198,7 +200,7 @@ const listen = (server, port = 0) =>
 export async function render(doc, opts = {}, assetPath) {
   const browser = browserPath(),
     nonce = '?id=' + token(),
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voidweld-'))
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'openweld-'))
   let child,
     timer,
     ok,
@@ -263,7 +265,7 @@ export async function render(doc, opts = {}, assetPath) {
     child.on('exit', (code) => no(Error('Renderer exited with code ' + code)))
     timer = setTimeout(
       () => no(Error('Render timed out')),
-      opts.movie ? 3600000 : opts.samples ? 2400000 : opts.export ? 300000 : 100000,
+      opts.sprites ? 300000 : opts.movie ? 3600000 : opts.samples ? 2400000 : opts.export ? 300000 : 100000,
     )
     return await job
   } finally {
@@ -288,6 +290,10 @@ export async function render(doc, opts = {}, assetPath) {
   }
 }
 export async function writeAsset(doc, fmt, opts = {}) {
+  if (opts.sprites) {
+    assert(fmt === 'png' || fmt === 'zip', 'Choose PNG or ZIP for sprites')
+    return render(doc, { ...opts, pack: fmt === 'zip', import: null, export: null, movie: null })
+  }
   if (fmt === 'mp4') return render(doc, { movie: { sound: doc.production ? 'studio' : 'off', ...opts } })
   if (fmt === 'mid') return Buffer.from(midi(compile(doc, opts)))
   if (fmt === 'wav' || fmt === 'zip')
@@ -351,7 +357,9 @@ async function serve(file, port, open, updates) {
       if (req.url === '/' || req.url === '/studio') {
         if (req.url === '/') return res.writeHead(302, { Location: '/studio' }).end()
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        return res.end(fs.readFileSync(asset('Voidweld.html')))
+        return res.end(
+          fs.readFileSync(asset(fs.existsSync(asset('OpenWeld.html')) ? 'OpenWeld.html' : 'Voidweld.html')),
+        )
       }
       if (req.url === '/updates' && updates) {
         res.setHeader('Content-Type', 'application/json')
@@ -386,7 +394,7 @@ async function serve(file, port, open, updates) {
   })
   url = await listen(server, port || 0)
   console.log(
-    'Voidweld   ' +
+    'OpenWeld   ' +
       url +
       '/studio\n' +
       path.resolve(file) +
@@ -400,6 +408,51 @@ async function serve(file, port, open, updates) {
   return server
 }
 // Compute the candidate and render its proof before committing the same revision.
+export function sound(file, a, requireRevision = false) {
+  const { doc, revision } = load(file)
+  const { action = 'inspect', start = 0, seconds = 3, stem } = a
+  if (action === 'catalog') return { revision, ...soundCatalog() }
+  const edit = ['compose', 'design'].includes(action)
+  assert(edit || ['inspect', 'preview'].includes(action), 'Choose catalog, compose, design, inspect or preview')
+  if (edit) {
+    if (requireRevision || a.revision !== undefined)
+      assert(a.revision === revision, 'Revision conflict. Read the session before editing.')
+    doc.production = arrange(doc, a)
+    E.validate(doc)
+  }
+  const plan = compile(doc)
+  const result = mix(plan, { stem: edit ? undefined : stem })
+  const info = {
+    revision,
+    bpm: plan.bpm,
+    ...audioReport(plan, result),
+    cues: plan.tracks.reduce((n, t) => n + t.cues.length, 0),
+  }
+  if (action === 'preview') {
+    assert(
+      Number.isFinite(start) &&
+        start >= 0 &&
+        start < plan.seconds &&
+        Number.isFinite(seconds) &&
+        seconds >= 0.01 &&
+        seconds <= 8,
+      'Preview up to 8 seconds inside the session',
+    )
+    const i = Math.floor(start * rate) * 2
+    const take = result.audio.slice(i, i + Math.round(seconds * rate) * 2)
+    // The excerpt plays in isolation. Short edge ramps prevent boundary clicks.
+    const ramp = Math.min(144, take.length >> 2)
+    for (let j = 0; j < ramp; j++)
+      for (let c = 0; c < 2; c++) {
+        take[j * 2 + c] *= j / ramp
+        take[take.length - 1 - j * 2 - c] *= j / ramp
+      }
+    return { proofResult: info, preview: Buffer.from(wav(take)) }
+  }
+  if (edit) info.revision = writeScene(file, doc, revision)
+  return info
+}
+
 export async function realism(file, a = {}) {
   if (a.action === 'plan') return { result: plan(a) }
   const mode = a.action || 'review',
@@ -467,15 +520,22 @@ function summary(doc) {
     })),
   }
 }
-function patch(file, ops, revision) {
+function patch(file, ops, revision, dryRun = false) {
   const src = load(file)
   if (revision) assert(src.revision === revision, 'Revision conflict. Read the scene again.')
   const doc = E.applyOps(src.doc, ops),
     check = report(doc)
   if (doc.realism) {
     const { status, issues } = assess(doc)
-    check.realism = { status, issues, next: 'Use voidweld_realism review before delivering.' }
+    check.realism = { status, issues, next: 'Use openweld_realism review before delivering.' }
   }
+  if (dryRun)
+    return {
+      ...check,
+      revision: src.revision,
+      saved: false,
+      next: 'Repeat with dryRun false to save this batch.',
+    }
   return { ...check, revision: writeScene(file, doc, src.revision) }
 }
 
@@ -520,6 +580,20 @@ const vis = {
   tileSize: integer,
   view: str,
   views: arr(str),
+  labels: { type: 'boolean' },
+  sprites: { type: 'boolean' },
+  directions: integer,
+  count: integer,
+  projection: { type: 'string', enum: ['perspective', 'orthographic'] },
+  shading: { type: 'string', enum: ['studio', 'flat', 'banded'] },
+  bands: integer,
+  elevation: { type: 'number' },
+  startAngle: { type: 'number' },
+  step: { type: 'number' },
+  padding: { type: 'number' },
+  pixel: { type: 'boolean' },
+  outline: { type: 'boolean' },
+  palette: arr(str),
   width: integer,
   height: integer,
   samples: integer,
@@ -530,9 +604,39 @@ const vis = {
   lookAt: arr({ type: 'number' }),
   zoom: { type: 'number' },
 }
+const number = { type: 'number' }
 const tools = [
   [
-    'voidweld_realism',
+    'openweld_sound',
+    'Compose a score, design effects, inspect a mix or preview up to 8 seconds of stereo WAV. Start with catalog for all recipes and parameter conventions. Edits require revision. compose accepts a style and optional chords, form, motif, or custom parts alone. design adds effects with preset or layers. Times in seconds, musical positions in beats. Preserve existing audio unless replace:true. Returns meters and warnings.',
+    {
+      action: { type: 'string', enum: ['catalog', 'compose', 'design', 'inspect', 'preview'] },
+      revision: str,
+      style: { type: 'string', enum: ['tides', 'lantern', 'vector'] },
+      form: arr(str),
+      chords: arr(str),
+      motif: arr(arr(number)),
+      parts: arr(obj),
+      effects: arr(obj),
+      start: number,
+      seconds: number,
+      stem: str,
+      seed: integer,
+      bpm: number,
+      swing: number,
+      energy: number,
+      humanize: number,
+      transpose: integer,
+      master: number,
+      room: number,
+      ceiling: number,
+      loop: { type: 'boolean' },
+      replace: { type: 'boolean' },
+    },
+    ['action'],
+  ],
+  [
+    'openweld_realism',
     'For realistic assets, start here. plan turns a subject into a modeling brief. build takes scene operations or generates an anglerfish in a blank scene. refine applies corrections and safe repairs. review is read-only. Both edit modes need revision. Inspect the returned PNG and address issues until the brief is met. Geometry tests cannot certify photorealism.',
     {
       action: { type: 'string', enum: ['plan', 'build', 'refine', 'review'] },
@@ -557,43 +661,54 @@ const tools = [
     ['action'],
   ],
 
-  ['voidweld_guide', 'Read the scene language, geometry, rigging, keyframe, shading and export reference.', {}],
   [
-    'voidweld_read',
-    'Read scene summary and revision, or request specific node IDs, a material, one clip, or the full document.',
-    { ids: arr(str), material: str, clip: str, full: { type: 'boolean' } },
+    'openweld_guide',
+    'Get short examples by default. Choose a topic such as geometry, sprites, scene, rig, sound or full.',
+    { topic: str },
   ],
   [
-    'voidweld_create',
+    'openweld_read',
+    'Read scene summary and revision, or request specific node IDs, a material, one clip, or the full document.',
+    {
+      ids: arr(str),
+      material: str,
+      clip: str,
+      full: { type: 'boolean' },
+      compact: { type: 'boolean' },
+      offset: integer,
+    },
+  ],
+  [
+    'openweld_create',
     'Start a new document from blank, session, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
     { template: str, revision: str },
     ['template', 'revision'],
   ],
   [
-    'voidweld_apply',
-    'Apply an atomic operation array. Read voidweld_guide for schemas. Use the latest exact revision from voidweld_read.',
-    { operations: arr(obj), revision: str },
+    'openweld_apply',
+    'Apply an atomic operation array. Read openweld_guide for schemas. Use the latest exact revision from openweld_read.',
+    { operations: arr(obj), revision: str, dryRun: { type: 'boolean' } },
     ['operations', 'revision'],
   ],
   [
-    'voidweld_texture',
+    'openweld_texture',
     'Embed a PNG, JPEG or WebP from the project textures folder in a material. Use the latest revision. Supply a filename only.',
     { material: str, channel: str, filename: str, revision: str },
     ['material', 'channel', 'filename', 'revision'],
   ],
   [
-    'voidweld_check',
+    'openweld_check',
     'Evaluate bounds and transforms at sampled frames. detail checks welded edge counts and collapsed faces.',
     { ...param, detail: { type: 'boolean' }, ids: arr(str) },
   ],
   [
-    'voidweld_preview',
-    'Return PNG contact sheet. Example views ["front","side","iso"]. Use samples 0 for raster or 8–128 for path tracing.',
+    'openweld_preview',
+    'Return PNG. Set sprites:true for a transparent sheet, defaults 8 directions × 8 frames, orthographic camera and banded shading. For a regular contact sheet set labels:false to hide captions. Example views ["front","side","iso"]. Use samples 0 for raster or 8–128 for path tracing.',
     vis,
   ],
   [
-    'voidweld_export',
-    'Write an export to the scene exports folder. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 product film set mode, seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
+    'openweld_export',
+    'Write an export to the scene exports folder. Set sprites:true for a transparent PNG sheet or ZIP with sheet.json frame data. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 product film set mode, seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
     {
       name: str,
       ...vis,
@@ -612,8 +727,8 @@ const tools = [
     ['name'],
   ],
   [
-    'voidweld_studio',
-    'Read the production timeline, sound and visual presets, resolved event times or asset checks. Change it through voidweld_apply using production, track, cue, graphic, effect, capture or instantiate.',
+    'openweld_studio',
+    'Read the production timeline, sound and visual presets, resolved event times or asset checks. Change it through openweld_apply using production, track, cue, graphic, effect, capture or instantiate.',
     {
       view: { type: 'string', enum: ['project', 'events', 'inspect', 'catalog'] },
       mode: str,
@@ -621,25 +736,25 @@ const tools = [
       seconds: { type: 'number' },
     },
   ],
-  ['voidweld_undo', 'Swap the last on-disk revision with this one.', { revision: str }, ['revision']],
+  ['openweld_undo', 'Swap the last on-disk revision with this one.', { revision: str }, ['revision']],
 ].map(([name, description, properties, required]) => ({
   name,
   description,
   inputSchema: { type: 'object', properties, required: required || [] },
 }))
-async function mcp(file) {
+async function mcp(file, compact = false) {
   await ensureFile(file, examples.blank)
   async function call(name, a) {
     const { doc, revision } = load(file)
     // Only advertise the new names. Accept calls from existing agent scripts.
-    switch (name?.replace(/^astra_/, 'voidweld_')) {
-      case 'voidweld_realism': {
+    switch (name?.replace(/^(?:voidweld|astra)_/, 'openweld_')) {
+      case 'openweld_realism': {
         const { result, png } = await realism(file, a)
         return { proofResult: result, png }
       }
-      case 'voidweld_guide':
-        return read(asset('Guide.md'))
-      case 'voidweld_read':
+      case 'openweld_guide':
+        return guide(a.topic, () => read(asset('Guide.md')))
+      case 'openweld_read':
         return {
           revision,
           scene: a.full
@@ -650,17 +765,19 @@ async function mcp(file) {
                 ? doc.materials[a.material]
                 : a.clip
                   ? doc.clips.find((c) => c.name === a.clip)
-                  : summary(doc),
+                  : (a.compact ?? compact)
+                    ? compactScene(doc, a.offset)
+                    : summary(doc),
         }
-      case 'voidweld_apply':
+      case 'openweld_apply':
         assert(a.revision, 'Revision required')
-        return patch(file, a.operations, a.revision)
-      case 'voidweld_create':
+        return patch(file, a.operations, a.revision, a.dryRun === true)
+      case 'openweld_create':
         assert(Object.hasOwn(examples, a.template), 'Unknown template')
         return { revision: writeScene(file, examples[a.template](), a.revision) }
-      case 'voidweld_undo':
+      case 'openweld_undo':
         return undoFile(file, a.revision)
-      case 'voidweld_texture': {
+      case 'openweld_texture': {
         assert(
           a.revision && /^[a-zA-Z0-9 _-]+\.(png|jpe?g|webp)$/i.test(a.filename),
           'Use a revision and simple filename',
@@ -670,7 +787,9 @@ async function mcp(file) {
         assert(path.dirname(tex) === dir, 'Choose a file inside textures')
         return attachTexture(file, a.material, a.channel, tex, a.revision)
       }
-      case 'voidweld_studio': {
+      case 'openweld_sound':
+        return sound(file, a, true)
+      case 'openweld_studio': {
         if (a.view === 'catalog') return { revision, voices, surfaces, triggers, fxTypes, shapes }
         const productionData = doc.production ?? production(doc)
         if (!a.view || a.view === 'project') return { revision, production: productionData }
@@ -680,17 +799,24 @@ async function mcp(file) {
         const stats = report(doc, { clip: plan.clip })
         return { revision, inspection: inspection(doc, plan, audioReport(plan, mix(plan)), stats) }
       }
-      case 'voidweld_check':
+      case 'openweld_check':
         return { ...report(doc, a), ...(doc.realism ? { realism: assess(doc) } : {}) }
-      case 'voidweld_preview':
+      case 'openweld_preview':
         return {
           type: 'image',
           mimeType: 'image/png',
-          data: (await render(doc, { width: 640, height: 560, ...a, import: null, export: null })).toString(
-            'base64',
-          ),
+          data: (
+            await render(doc, {
+              ...(a.sprites ? {} : { width: 640, height: 560 }),
+              ...a,
+              import: null,
+              export: null,
+              pack: false,
+              movie: null,
+            })
+          ).toString('base64'),
         }
-      case 'voidweld_export': {
+      case 'openweld_export': {
         assert(
           /^[a-z0-9_-]+\.(png|glb|obj|stl|mp4|wav|zip|svg|library|mid|json)$/i.test(a.name),
           'Choose a simple filename including extension',
@@ -729,11 +855,11 @@ async function mcp(file) {
             ? msg.params.protocolVersion
             : '2025-06-18',
           capabilities: { tools: {} },
-          serverInfo: { name: 'voidweld', version: VERSION },
+          serverInfo: { name: 'openweld', version: VERSION },
           instructions:
-            'Read voidweld_read and voidweld_guide. For realistic modeling use voidweld_realism plan, then build or refine. Inspect the proof images, correct anatomy, surfaces and movement, and review again before final export. Continue without requiring repeated detail prompts. Preserve intentional stylization.',
+            'Read openweld_read and openweld_guide. For realistic modeling use openweld_realism plan, then build or refine. Inspect the proof images, correct anatomy, surfaces and movement, and review again before final export. Continue without requiring repeated detail prompts. Preserve intentional stylization. For audio use openweld_sound catalog. Design distinct attacks, body, motion and tails, or compose an original motif with phrasing, section contrasts and a deliberate ending. Adapt to the brief, preserve existing audio, inspect the mix, audition with preview where supported, correct issues and export the editable project plus audio.',
         }
-      else if (msg.method === 'tools/list') result = { tools }
+      else if (msg.method === 'tools/list') result = { tools: compact ? compactTools(tools) : tools }
       else if (msg.method === 'ping') result = {}
       else if (msg.method === 'tools/call') {
         try {
@@ -742,6 +868,9 @@ async function mcp(file) {
             ? {
                 content: [
                   { type: 'text', text: json(data.proofResult) },
+                  ...(data.preview
+                    ? [{ type: 'audio', mimeType: 'audio/wav', data: data.preview.toString('base64') }]
+                    : []),
                   ...(data.png
                     ? [{ type: 'image', mimeType: 'image/png', data: data.png.toString('base64') }]
                     : []),
@@ -772,12 +901,30 @@ export async function main(updates) {
   const [cmd, file, arg, raw] = process.argv.slice(2)
   if (!cmd || !file) {
     console.log(
-      'node agent.mjs update status|on|off|check|rollback\nnode agent.mjs init|serve|mcp|realism|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
+      'node agent.mjs update status|on|off|check|rollback\nnode agent.mjs init|serve|mcp|realism|sound|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
     )
     return
   }
   if (cmd === 'serve') return serve(file, parseInt(arg) || 0, process.argv.includes('--open'), updates)
-  if (cmd === 'mcp') return mcp(file)
+  if (cmd === 'mcp') return mcp(file, process.argv.includes('--compact'))
+  if (cmd === 'sound') {
+    const opts = arg
+      ? arg === '-'
+        ? JSON.parse((await bytes(process.stdin)).toString())
+        : arg.trim().startsWith('{')
+          ? JSON.parse(arg)
+          : ['catalog', 'inspect', 'preview'].includes(arg)
+            ? { action: arg }
+            : JSON.parse(read(arg))
+      : {}
+    const result = sound(file, opts)
+    if (result.preview) {
+      assert(raw && path.resolve(raw) !== path.resolve(file), 'Choose a separate WAV output for preview')
+      atomic(raw, result.preview)
+      return out(result.proofResult)
+    }
+    return out(result)
+  }
   if (cmd === 'realism') {
     const opts = arg?.trim().startsWith('{')
       ? JSON.parse(arg)
@@ -809,7 +956,7 @@ export async function main(updates) {
   if (cmd === 'texture') return out(attachTexture(file, arg, raw, process.argv[6]))
   if (cmd === 'apply') {
     const data = JSON.parse(arg === '-' ? (await bytes(process.stdin)).toString() : read(arg))
-    return out(patch(file, data.operations || data, data.revision))
+    return out(patch(file, data.operations || data, data.revision, data.dryRun === true))
   }
   const { doc, revision } = load(file)
   if (cmd === 'read')

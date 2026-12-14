@@ -7,6 +7,7 @@ import {
   cue,
   validateProduction,
   voices,
+  melodic,
   surfaces,
   triggers,
   fxTypes,
@@ -14,6 +15,10 @@ import {
   filmClip,
   modes,
 } from './plan.js'
+import { arrange } from './craft.js'
+import { designs, basicPatch } from './patch.js'
+import { styles as scores } from './score.js'
+import { audioReport } from './audio.js'
 import { capture, instantiate, importLibrary, libraryJSON, inspection, categories } from './library.js'
 import { openFilm } from '../film.js'
 import { encodeFilm } from '../mp4.js'
@@ -24,6 +29,7 @@ import { midi, readMidi } from './midi.js'
 const shades = ['#a9c4ff', '#52d4bb', '#7bb8ff', '#c5a1ff', '#efa6cc', '#e8c461', '#69d8e9', '#9ed675']
 const tabs = {
   Sound: 'AudioWaveform',
+  Create: 'Piano',
   Mixer: 'SlidersVertical',
   Effects: 'Sparkles',
   Design: 'PenTool',
@@ -44,7 +50,7 @@ const icons = {
   drums: 'Drum',
 }
 const title = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const melodic = ['keys', 'bass', 'pad', 'pluck', 'drums']
+
 const idFor = (list, base) => {
   let k = 1
   while (list.some((a) => a.id === base + k)) k++
@@ -86,7 +92,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     history = [],
     future = [],
     dirty = false,
-    tab = 'Sound',
+    tab = p.tracks.some((t) => t.cues.length) ? 'Sound' : 'Create',
     page = 'Source'
   let ti = 0,
     qi = 0,
@@ -210,6 +216,34 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   function listCues() {
     return u().cues.map((a, i) => [i, i + 1 + '  ·  ' + title(a.kind) + (a.node ? '  /  ' + a.node : '')])
   }
+  const draft = {
+    style: 'tides',
+    bpm: scores.tides.bpm,
+    transpose: 0,
+    energy: 1,
+    swing: scores.tides.swing,
+    form: scores.tides.form.join(' '),
+  }
+  function createPanel() {
+    const used = p.tracks.some((t) => t.cues.length)
+    return `<div class="psHead">${icon('Piano')}<b>Compose music</b><span class="grow"></span>${button('writeScore', 'AudioLines', used ? 'Replace audio tracks' : 'Create tracks', 'primary')}</div>
+    <div class="psForm">
+    ${select(
+      'draft.style',
+      'Arrangement',
+      Object.entries(scores).map(([id, s]) => [id, s.name]),
+      draft.style,
+    )}
+    ${field('draft.bpm', 'Tempo · BPM', draft.bpm, 30, 240, 1)}
+    ${field('draft.transpose', 'Transpose · st', draft.transpose, -24, 24, 1)}
+    ${slide('draft.energy', 'Energy', draft.energy, 0, 1.35)}
+    ${field('draft.form', 'Sections · 4 bars each', draft.form, null, null, 1, 'psWide')}
+    ${slide('draft.swing', 'Swing', draft.swing, 0, 0.6)}<small>${num((draft.form.trim().split(/\s+/).length * 960) / draft.bpm)} s · 4 / 4</small>
+    </div><div class="psHead" style="margin-top:24px;margin-bottom:7px">${icon('Waves')}<b>Add sound at playhead</b></div>
+    <div class="psRecipes">${Object.entries(designs)
+      .map(([id, d]) => button('design:' + id, 'Plus', esc(d.name), 'border'))
+      .join('')}</div>`
+  }
   function soundPanel() {
     const t = u(),
       a = q()
@@ -239,6 +273,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    ${slide('t.gain', 'Gain · dB', t.gain, -60, 12, 0.1)}${slide('t.pan', 'Pan', t.pan, -1, 1)}
    ${slide('t.low', 'Low · dB', t.low, -18, 18, 0.1)}${slide('t.high', 'High · dB', t.high, -18, 18, 0.1)}
    ${slide('t.comp', 'Compression', t.comp, 0, 1)}${slide('t.send', 'Room send', t.send, 0, 1)}
+   ${slide('t.echo', 'Stereo echo', t.echo ?? 0, 0, 0.8)}${field('t.delayBeats', 'Delay · beats', t.delayBeats ?? 0.75, 0.0625, 4, 0.0625)}${slide('t.duck', 'Beat ducking', t.duck ?? 0, 0, 1)}
    ${field('t.automation', 'Gain automation · [seconds, dB]', JSON.stringify(t.automation ?? []), null, null, 1, 'psWide')}
    ${button('point', 'DiamondPlus', 'Add point')}${button('deletetrack', 'Trash2', 'Delete track')}
    </div>`
@@ -258,6 +293,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    ${slide('q.velocity', 'Velocity', a.velocity ?? 0.8, 0, 2)}${slide('q.pitch', 'Pitch · st', a.pitch ?? 0, -36, 36, 1)}${slide('q.pan', 'Pan', a.pan ?? 0, -1, 1)}${toggle('q.repeat', 'Repeat', a.repeat)}
    ${music ? field('q.notes', 'MIDI notes · 0 for rest', (a.notes ?? [62, 69, 65, 69]).join(' '), null, null, 1, 'psWide') + toggle('q.fit', 'Fill session', a.fit) + button('piano', 'Piano', 'Piano roll', 'border') : field('q.interval', 'Repeat every · s', a.interval ?? a.duration, 0.025, 60, 0.001) + field('q.distance', 'Distance', a.distance ?? 0, 0, 100) + slide('q.occlusion', 'Occlusion', a.occlusion ?? 0, 0, 1) + button('copycue', 'Copy', 'Duplicate')}
    </div>
+   ${a.kind === 'patch' ? `<div class="psForm psPatch">${select('preset', 'Sound design', [['', 'Edit layers'], ...Object.entries(designs).map(([id, d]) => [id, d.name])], '')}${field('q.layers', 'Synthesis layers · JSON', JSON.stringify(a.layers ?? basicPatch), null, null, 1, 'psWide')}${button('tab:Create', 'Plus', 'Designs', 'border')}</div>` : ''}
    <details class="psDetails"><summary>Envelope and editing</summary><div class="psForm">${field('q.attack', 'Attack · s', a.attack ?? 0.001, 0, 60, 0.001)}${field('q.fade', 'Release · s', a.fade ?? 0.02, 0, 60, 0.001)}
    ${a.kind === 'sample' ? field('q.trim', 'Sample offset · s', a.trim ?? 0, 0, 60, 0.001) + button('split', 'Scissors', 'Split at cursor') : button('copycue', 'Copy', 'Duplicate')}
    ${a.kind === 'pad' ? select('q.chord', 'Voicing', ['open', 'major', 'minor'], a.chord ?? 'open') : ''}</div></details>`
@@ -386,10 +422,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    <div class="psAssets">${p.library.map((a, i) => `<div>${icon({ material: 'Circle', cue: 'AudioLines', track: 'AudioWaveform', graphic: 'PenTool', motion: 'Clapperboard', effect: 'Sparkles', model: 'Box' }[a.kind] ?? 'Box')}<span><b>${esc(a.name)}</b><small>${esc(a.kind)}</small></span>${button('use:' + i, 'Plus', 'Use')}${button('removeasset:' + i, 'X', '', '', 'Remove asset')}</div>`).join('') || '<p>Capture a sound, material, motion, model or visual layer to reuse in other projects.</p>'}</div>`
   }
   function checks() {
-    let r = inspection(doc, plan, result ? { ...result.report, issues: plan.issues } : {}, stats)
-    if (result?.report.peakDB < -90) r.issues.push('Silent master')
-    if (result?.report.trimDB < -6) r.issues.push('Master trim exceeds 6 dB')
-    return r
+    return inspection(doc, plan, result ? audioReport(plan, result) : {}, stats)
   }
   function inspector() {
     const r = checks()
@@ -402,6 +435,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     $('#psPanel').style.setProperty('--ink', tid())
     $('#psPanel').innerHTML = {
       Sound: soundPanel,
+      Create: createPanel,
       Mixer: mixer,
       Library: library,
       Effects: () => visuals(true),
@@ -725,6 +759,26 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     panel()
   }
   function change(key, value) {
+    if (key.startsWith('draft.')) {
+      const k = key.slice(6)
+      draft[k] = value
+      if (k === 'style') {
+        const def = scores[value]
+        Object.assign(draft, { bpm: def.bpm, swing: def.swing, form: def.form.join(' ') })
+      }
+      if (['style', 'form', 'bpm'].includes(k)) panel()
+      return
+    }
+    if (key === 'preset') {
+      if (value)
+        edit(() =>
+          Object.assign(q(), {
+            layers: structuredClone(designs[value].layers),
+            duration: designs[value].duration,
+          }),
+        )
+      return
+    }
     if (key === 'assetType') {
       assetType = value
       panel()
@@ -753,15 +807,21 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           ? p.tracks[+kind.slice(2)]
           : { t: u(), q: q(), p, fx: p.effects[efi], g: p.graphics[gi] }[kind]
         if (prop === 'notes') value = value.trim().split(/[ ,]+/).map(Number)
-        if (prop === 'automation') value = JSON.parse(value || '[]')
+        if (prop === 'automation' || prop === 'layers') value = JSON.parse(value || '[]')
         if (key === 'p.mode') p.clip = filmClip(doc, value).name
         if (key === 'p.clip') p.mode = doc.clips.find((c) => c.name === value)?.assembly ? 'assembly' : 'orbit'
+        if (key === 'q.kind' && melodic.includes(value) && melodic.includes(obj.kind)) {
+          obj.kind = value
+          return
+        }
         if (key === 'q.kind' && melodic.includes(value)) {
           obj.duration = Math.max(0.02, p.seconds - obj.time)
           obj.repeat = true
           obj.fit = true
           obj.beats = 1
-          obj.notes = value === 'drums' ? [36, 72, 57, 72, 36, 36, 57, 72] : [62, 69, 65, 69, 60, 65, 64, 57]
+          obj.notes = ['drums', 'kit'].includes(value)
+            ? [36, 72, 57, 72, 36, 36, 57, 72]
+            : [62, 69, 65, 69, 60, 65, 64, 57]
         } else if (key === 'q.kind') {
           obj.fit = false
           obj.duration = 0.55
@@ -817,7 +877,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       ...(p.graphics.length ? [['svg', 'SVG at playhead']] : []),
       ['report', 'Inspection report'],
       ['library', 'Asset library'],
-      ['json', 'Voidweld project'],
+      ['json', 'OpenWeld project'],
     ]
       .map(([id, text]) => button('export:' + id, 'Download', text))
       .join('')
@@ -826,7 +886,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     if (rendering) return
     pause()
     const name = doc.name.replace(/[^A-Za-z0-9_-]+/g, '-')
-    if (kind === 'json') return saveFile(name + '.voidweld.json', JSON.stringify(doc), 'application/json')
+    if (kind === 'json') return saveFile(name + '.openweld.json', JSON.stringify(doc), 'application/json')
     if (kind === 'library') return saveFile(name + '.library', libraryJSON(p), 'application/json')
     if (kind === 'svg') return saveFile(name + '.svg', vectorFrame(plan, sec), 'image/svg+xml')
     if (kind === 'mid') return saveFile(name + '.mid', midi(plan), 'audio/midi')
@@ -939,6 +999,28 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       return
     }
     if (rendering) return
+    if (a === 'writeScore' || a === 'design') {
+      const score = a === 'writeScore'
+      if (
+        score &&
+        p.tracks.some((t) => t.cues.length) &&
+        !window.confirm('Replace this session’s audio tracks with a new score? You can undo this edit.')
+      )
+        return
+      edit(() => {
+        const options = score
+          ? { ...draft, action: 'compose', replace: true, form: draft.form.trim().split(/[ ,]+/) }
+          : { action: 'design', effects: [{ preset: b, time: atCursor() }] }
+        p = doc.production = arrange(doc, options)
+        ti = score ? 0 : p.tracks.length - 1
+        qi = 0
+        if (score) sec = 0
+        tab = 'Sound'
+        page = 'Source'
+      }, true)
+      $('#psPanel').scrollTop = 0
+      return
+    }
     if (a === 'play') {
       play()
       return

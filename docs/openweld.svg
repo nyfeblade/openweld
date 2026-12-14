@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="OpenWeld">
+ <defs>
+  <linearGradient id="vwSteel" x1="0" y1="0" x2=".43" y2="1">
+   <stop stop-color="#fff"/><stop offset=".56" stop-color="#c5dbff"/><stop offset="1" stop-color="#6592ff"/>
+  </linearGradient>
+  <linearGradient id="vwGlass" x1=".4" y1="0" x2=".6" y2="1">
+   <stop stop-color="#95efff"/><stop offset=".42" stop-color="#5ca7ff"/><stop offset="1" stop-color="#364bef"/>
+  </linearGradient>
+ </defs>
+ <path d="M64 1 122 33 102 44 64 24 26 44 6 33Z" fill="url(#vwSteel)"/>
+ <path d="M6 33 64 15 122 33 64 1Z" fill="#eef8ff"/>
+ <path d="M64 15 64 24 102 44 122 33Z" fill="#5882e8"/>
+ <path d="M6 43 26 54 42 92 64 50 86 92 102 54 122 43 106 103 82 117 64 84 46 117 22 103Z" fill="url(#vwGlass)"/>
+ <path d="M6 43 26 54 42 92 34 104Z" fill="#9be1ff"/>
+ <path d="M6 43 34 104 46 117 22 103Z" fill="#4265e7"/>
+ <path d="M34 104 64 50 64 68 46 117Z" fill="#d1eaff"/>
+ <path d="M64 50 94 104 82 117 64 68Z" fill="#6689ff"/>
+ <path d="M122 43 102 54 86 92 94 104Z" fill="#4362d7"/>
+ <path d="M122 43 94 104 82 117 106 103Z" fill="url(#vwSteel)"/>
+ <path d="M64 105 76 120 64 127 52 120Z" fill="#5b94ff"/>
+ <path d="M64 105 64 127 52 120Z" fill="#9feaff"/>
+</svg>

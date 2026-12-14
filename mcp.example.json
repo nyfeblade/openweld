@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "voidweld": {
+    "openweld": {
       "type": "stdio",
       "command": "node",
       "args": ["dist/agent.mjs", "mcp", "Workspace/scene.json"]

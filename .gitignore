@@ -3,6 +3,7 @@ dist/
 Workspace/
 exports/
 textures/
+*.openweld.json
 *.voidweld.json
 *.astra.json
 *.previous
@@ -13,4 +14,5 @@ textures/
 .env
 .env.*
 .DS_Store
+.openweld/
 .voidweld/

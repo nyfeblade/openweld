@@ -1,4 +1,4 @@
-import { assert, clamp, track, cue } from './plan.js'
+import { melodic, performers, assert, clamp, track, cue } from './plan.js'
 const text = (s) => Array.from(new TextEncoder().encode(s))
 function vlq(n) {
   const a = [n & 127]
@@ -15,8 +15,8 @@ export function midi(plan) {
     if (t.mute || (solo && !t.solo)) continue
     const events = []
     for (const q of t.cues) {
-      if (!['keys', 'bass', 'pluck', 'drums', 'pad'].includes(q.kind) || q.mute) continue
-      const chan = q.kind === 'drums' ? 9 : (i % 15) + (i % 15 >= 9 ? 1 : 0)
+      if (!melodic.includes(q.kind) || q.mute) continue
+      const chan = ['drums', 'kit'].includes(q.kind) ? 9 : (i % 15) + (i % 15 >= 9 ? 1 : 0)
       const step = ((q.beats ?? (q.kind === 'pad' ? 4 : 1)) * 60) / plan.bpm
       const notes =
         q.notes ?? (q.kind === 'pad' || q.kind === 'bass' ? [38, 34, 41, 36] : [62, 69, 65, 69, 60, 65, 64, 57])
@@ -29,7 +29,12 @@ export function midi(plan) {
         const note = clamp(Math.round(k + (q.pitch || 0)), 1, 127)
         events.push(
           [Math.round(time * ticks), 144 + chan, note, clamp(Math.round((q.velocity ?? 0.8) * 112), 1, 127)],
-          [Math.round(Math.min(time + step * 0.9, end) * ticks), 128 + chan, note, 0],
+          [
+            Math.round(Math.min(time + step * (performers.includes(q.kind) ? 1 : 0.9), end) * ticks),
+            128 + chan,
+            note,
+            0,
+          ],
         )
       }
     }

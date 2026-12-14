@@ -1,3 +1,4 @@
+import { spriteBytes, spriteSheet } from './sprites.js'
 import { stage } from './realism/stage.js'
 import { proofSheet } from './realism/proof.js'
 import { openFilm } from './film.js'
@@ -19,7 +20,7 @@ async function run() {
       film.close()
     }
   }
-  if (opts.stage && !opts.import && !opts.export && !opts.proof) {
+  if (!opts.sprites && opts.stage && !opts.import && !opts.export && !opts.proof) {
     const setup = await stage(doc, opts)
     try {
       const clip = opts.clip ? doc.clips.find((c) => c.name === opts.clip) : doc.clips[0]
@@ -39,6 +40,10 @@ async function run() {
   }
   v.load(doc, true)
   await Promise.all(v.pending)
+  if (opts.sprites) {
+    const sheet = await spriteSheet(v, opts)
+    return send(await spriteBytes(sheet, opts.pack === true), opts.pack ? 'application/zip' : 'image/png')
+  }
   if (opts.proof) return send(JSON.stringify(await proofSheet(v, opts.proof)), 'application/json')
   const c = opts.clip ? doc.clips.find((c) => c.name === opts.clip) : doc.clips[0]
   if (!c) throw Error('Unknown clip ' + opts.clip)
@@ -89,7 +94,7 @@ async function run() {
       const x = (i % cols) * width,
         y = Math.floor(i / cols) * height
       ctx.drawImage(im, x, y)
-      if (rows * cols > 1) {
+      if (rows * cols > 1 && opts.labels !== false) {
         ctx.fillStyle = '#0e101590'
         ctx.fillRect(x, y, 155, 29)
         ctx.fillStyle = '#f1f3f6'

@@ -21,7 +21,7 @@ async function start(){
  $('save').onclick=()=>{
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'application/json'}))
-  a.download='Midnight.voidweld.json';a.click()
+  a.download='Midnight.openweld.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),8000)
  }
  canvas.onpointerdown=e=>{
