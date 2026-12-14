@@ -1,0 +1,37 @@
+# Voidweld
+
+Open **Voidweld.html** in a WebGL 2 browser for the standalone editor. It keeps its own draft. Choose **Export → Voidweld project** to save a durable copy.
+
+Existing v1 scenes open directly. Exports use the new `.voidweld.json` extension. Browser drafts can be local to a single page, so export any existing draft before switching to the new editor.
+
+## Sound and dandelion
+
+Use the project menu for a new audio session or click **Sound** to score the current animation. Open **Examples/Dandelion.html** to inspect the botanical model. See the [studio guide](Guide.md#sound-studio) for controls and export settings.
+
+## Make a product film
+
+Choose **Meridian 36** in the top-left project menu, then open **Video**. Drag the slider to the start, click **Play**, choose a style and click **Save MP4**. For your own model choose **Export → Create exploded view**. Use separate parts and group details that should stay together. The [film guide](Guide.md#exploded-views-and-product-films) covers labels, offsets, sound and agent commands.
+
+## Use Voidweld with Claude Code
+
+For live edits, use Node.js 22 or newer and Claude Code. Open a terminal in this extracted folder. Start the editor first.
+
+```sh
+node agent.mjs serve Workspace/scene.json --open
+```
+
+On macOS you can also double-click **Launch Voidweld.command**. The first launch creates the Orbit robot. Open the printed address if your browser stays closed.
+
+In a second terminal in this same folder, start a [Claude Code session with MCP](https://code.claude.com/docs/en/mcp).
+
+```sh
+claude --mcp-config mcp.example.json
+```
+
+Check `/mcp` in Claude Code. Then try the following prompt on the sample project.
+
+> Use Voidweld to inspect Orbit. Make the orange panels cobalt blue and add a curious head tilt. Keep the original clips, render a preview and export orbit-blue.glb.
+
+The export goes into **Workspace/exports**. Keep the first terminal open to see live edits. Close it with Control C when finished. The session configuration leaves your persistent Claude Code settings unchanged.
+
+Claude Code handles sign-in and model usage. Scenes and previews read by an agent can be sent to its provider. To edit a personal project, work on a copy of the native JSON and point both commands at that copy. See [Guide.md](Guide.md) for the complete command reference. A local Chromium-based browser is required for automated image previews and textured GLB export.

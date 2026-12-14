@@ -1,0 +1,21 @@
+# Contributing to Voidweld
+
+Start with a small scene that demonstrates the behavior you want to change. Describe the expected result and include a command, operation list or reproducible set of editor steps. Use original examples that can be shared.
+
+## Where to look
+
+- `src/engine.js` evaluates scenes, operations, rigs and animation.
+- `src/node.js` implements revision checks, disk writes, the CLI, MCP and the editor server.
+- `src/ui.js`, `src/view.js` and `src/worker.js` handle the editor, viewport and automated rendering.
+- `src/sculpt.js`, `src/refine.js`, `src/finish.js` and `src/imports.js` handle geometry and materials.
+- `src/tissue.js`, `src/drape.js`, `src/fibers.js` and `human/` contain character and simulation code.
+- `src/assembly.js` creates exploded animation clips. `src/film.js`, `src/filmLight.js` and `src/titles.js` direct the shots.
+- `src/filmPanel.js` and `src/filmAudio.js` handle previews. `src/score.js` synthesizes sound and `src/mp4.js` packages the encoded footage.
+- `src/examples.js` defines the bundled scenes. The sample edit is in `Orbit-patch.json`.
+
+## Before submitting
+
+1. Install dependencies with `npm ci`. Run `npm run verify` after your change. The tests use temporary files for MCP calls.
+2. Add a regression test to `test.mjs` or `test/mcp.test.mjs` as appropriate. Keep older scenes readable. A rejected edit should preserve the previous scene.
+3. For a visual change, compare a fixed camera and pose before and after. Check the standalone editor and the local server. For a new operation, include a small example in Guide.md.
+4. Keep generated builds, local settings, private scenes and logs out of the patch. If dependencies change, review their terms and update the build's notices and checked-in notices together.

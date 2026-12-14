@@ -1,0 +1,88 @@
+import { openFilm } from './film.js'
+import { encodeFilm } from './mp4.js'
+import { prepareProfile } from '../human/portrait.js'
+import { View } from './view.js'
+import { pose, exportAsset, stats } from './engine.js'
+import { readAsset } from './imports.js'
+const send = async (data, type) =>
+  fetch('/result' + location.search, { method: 'POST', body: data, headers: { 'Content-Type': type } })
+async function run() {
+  const { doc, opts } = await (await fetch('/job' + location.search)).json()
+  if (opts.movie) {
+    const film = await openFilm(doc, opts.movie)
+    try {
+      const video = await encodeFilm(film)
+      return await send(video, 'video/mp4')
+    } finally {
+      film.close()
+    }
+  }
+  const v = new View(document.querySelector('main'), { prepare: prepareProfile })
+  if (opts.import) {
+    const blob = await (await fetch('/asset' + location.search)).blob()
+    const d = await readAsset(new File([blob], opts.import))
+    return send(JSON.stringify(d), 'application/json')
+  }
+  v.load(doc, true)
+  await Promise.all(v.pending)
+  const c = opts.clip ? doc.clips.find((c) => c.name === opts.clip) : doc.clips[0]
+  if (!c) throw Error('Unknown clip ' + opts.clip)
+  pose(v.model, c, opts.frame || 0)
+  if (opts.export) return send(await exportAsset(v.model, 'glb'), 'application/octet-stream')
+  const dirs = {
+    front: [0, 0, 1],
+    top: [0, 1, 0.00001],
+    side: [1, 0, 0],
+    left: [-1, 0, 0],
+    back: [0, 0, -1],
+    iso: [0.64, 0.34, 1],
+    bottom: [0, -1, 0.00001],
+  }
+  const width = opts.width || 960,
+    height = opts.height || 840,
+    frames = opts.frames || [opts.frame || 0],
+    views = opts.views || [opts.view || 'iso']
+  if (views.length * frames.length > 24) throw Error('Use at most 24 tiles per job')
+  const cols = Math.ceil(Math.sqrt(views.length * frames.length)),
+    rows = Math.ceil((views.length * frames.length) / cols),
+    board = document.createElement('canvas')
+  if (width * cols > 16384 || height * rows > 16384 || width * cols * height * rows > 8192 * 8192)
+    throw Error('Reduce the number of views or the size per view.')
+  if (views.length * frames.length > 1) {
+    board.width = width * cols
+    board.height = height * rows
+  }
+  let ctx = board.getContext('2d'),
+    i = 0
+  for (let frame of frames)
+    for (let view of views) {
+      if (frame < 0 || frame > c.end) throw Error('Frame out of bounds')
+      pose(v.model, c, frame)
+      v.frame = frame
+      const tracked = doc.follow && v.model.objects[doc.follow]
+      if (tracked) v.center.z = tracked.matrixWorld.elements[14]
+      let dir = dirs[view]
+      if (!dir) throw Error('Unknown view ' + view)
+      const data = await v.render({ ...opts, dir, width, height })
+      if (views.length * frames.length === 1) {
+        const response = await fetch(data)
+        return send(await response.blob(), 'image/png')
+      }
+      const im = new Image()
+      im.src = data
+      await im.decode()
+      const x = (i % cols) * width,
+        y = Math.floor(i / cols) * height
+      ctx.drawImage(im, x, y)
+      if (rows * cols > 1) {
+        ctx.fillStyle = '#0e101590'
+        ctx.fillRect(x, y, 155, 29)
+        ctx.fillStyle = '#f1f3f6'
+        ctx.font = '13px monospace'
+        ctx.fillText(view + '  f' + frame, x + 11, y + 19)
+      }
+      i++
+    }
+  return send(await new Promise((ok) => board.toBlob(ok, 'image/png')), 'image/png')
+}
+run().catch((e) => send(e.message + '\n' + e.stack, 'text/plain'))

@@ -1,0 +1,8 @@
+[
+  {"op":"material","id":"Tangerine","props":{"color":"#2187cc","metalness":0.56,"roughness":0.24}},
+  {"op":"material","id":"Ion","props":{"color":"#ffca67","emissive":"#ff841f","glow":2.1}},
+  {"op":"clip","name":"Lookout","props":{"end":96,"fps":24,"ease":"smooth"}},
+  {"op":"key","id":"Head","clip":"Lookout","keys":[{"f":0,"r":[0,0,0]},{"f":24,"r":[-14,29,-7]},{"f":48,"r":[4,-28,5]},{"f":72,"r":[-9,10,8]},{"f":96,"r":[0,0,0]}]},
+  {"op":"key","id":"Spine","clip":"Lookout","keys":[{"f":0,"r":[0,0,0]},{"f":28,"r":[-2,9,-3]},{"f":54,"r":[0,-12,2]},{"f":96,"r":[0,0,0]}]},
+  {"op":"key","id":"Eye_L","clip":"Lookout","keys":[{"f":0,"s":[1,1,1]},{"f":68,"s":[1,1,1]},{"f":71,"s":[1,0.06,1]},{"f":75,"s":[1,1,1]}]}
+]

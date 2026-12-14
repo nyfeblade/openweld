@@ -1,0 +1,7 @@
+[
+  {"op":"production","props":{"seconds":8,"bpm":120,"room":0.4,"loop":true}},
+  {"op":"track","id":"track1","props":{"name":"Arpeggio","gain":-3,"send":0.25}},
+  {"op":"cue","track":"track1","id":"line","props":{"kind":"keys","time":0,"duration":8,"notes":[62,69,65,69,60,67,64,67],"repeat":true,"beats":0.5}},
+  {"op":"track","id":"bass","props":{"name":"Low end","gain":-4}},
+  {"op":"cue","track":"bass","id":"root","props":{"kind":"bass","time":0,"duration":8,"notes":[38,36,34,33],"repeat":true,"beats":4}}
+]

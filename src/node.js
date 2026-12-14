@@ -1,0 +1,725 @@
+import { midi } from './studio/midi.js'
+import { compile, production, voices, surfaces, triggers, fxTypes, shapes } from './studio/plan.js'
+import { mix, audioFile, audioReport } from './studio/audio.js'
+import { vectorFrame } from './studio/design.js'
+import { libraryJSON, inspection } from './studio/library.js'
+import fs from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+import { spawn } from 'node:child_process'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { createServer } from 'node:http'
+import { randomBytes, createHash } from 'node:crypto'
+import { createInterface } from 'node:readline'
+import * as E from './engine.js'
+import { examples } from './examples.js'
+export * from './engine.js'
+export { examples, compile, production, mix, audioFile, vectorFrame, inspection }
+const here = path.dirname(fileURLToPath(import.meta.url)),
+  asset = (f) => path.join(here, f)
+const read = (p) => fs.readFileSync(p, 'utf8'),
+  json = (o) => JSON.stringify(o),
+  out = (o) => console.log(JSON.stringify(o, null, 2)),
+  hash = (txt) => '"' + createHash('sha256').update(txt).digest('hex').slice(0, 20) + '"',
+  assert = (v, msg) => {
+    if (!v) throw Error(msg)
+  }
+const token = () => randomBytes(12).toString('hex')
+if (!globalThis.FileReader)
+  globalThis.FileReader = class {
+    readAsArrayBuffer(blob) {
+      blob.arrayBuffer().then((data) => {
+        this.result = data
+        this.onloadend?.({ target: this })
+      })
+    }
+    readAsDataURL(blob) {
+      blob.arrayBuffer().then((data) => {
+        this.result = 'data:' + blob.type + ';base64,' + Buffer.from(data).toString('base64')
+        this.onloadend?.({ target: this })
+      })
+    }
+  }
+// Preallocate a known-length result once. Keep scene edits on their
+// original budget while allowing the tessellated binary to be larger.
+export async function bytes(body, limitMB = 400) {
+  const size = Number(body.headers?.['content-length']),
+    limit = limitMB * 1024 * 1024
+  const oversize = () => Error('Input exceeds ' + limitMB + ' MB')
+  if (size > limit) throw oversize()
+  const result = Number.isSafeInteger(size) && size >= 0 ? Buffer.allocUnsafe(size) : null
+  const chunks = []
+  let count = 0
+  for await (const chunk of body) {
+    if (count + chunk.length > limit) throw oversize()
+    if (result) {
+      if (count + chunk.length > size) throw Error('Excess bytes in transfer')
+      result.set(chunk, count)
+    } else chunks.push(chunk)
+    count += chunk.length
+  }
+  if (result && count !== size) throw Error('Incomplete transfer')
+  return result || Buffer.concat(chunks, count)
+}
+function atomic(file, txt) {
+  const tmp = file + '.' + token() + '.tmp'
+  try {
+    fs.writeFileSync(tmp, txt, { flag: 'wx' })
+    fs.renameSync(tmp, file)
+  } finally {
+    fs.rmSync(tmp, { force: true })
+  }
+}
+function load(file) {
+  let str = read(file)
+  return { doc: JSON.parse(str), revision: hash(str) }
+}
+function writeScene(file, doc, expected) {
+  const txt = json(doc),
+    lock = file + '.lock'
+  let fd
+  try {
+    fd = fs.openSync(lock, 'wx')
+    if (fs.existsSync(file)) {
+      const old = read(file)
+      assert(
+        expected && expected === hash(old),
+        'Revision conflict. Re-read the scene before applying changes.',
+      )
+      atomic(file + '.previous', old)
+    } else assert(!expected, 'File no longer exists')
+    atomic(file, txt)
+    return hash(txt)
+  } finally {
+    if (fd !== undefined) {
+      fs.closeSync(fd)
+      fs.rmSync(lock, { force: true })
+    }
+  }
+}
+export function report(doc, { clip, frame = 0, detail = false, frames, ids } = {}) {
+  let model = E.build(doc),
+    c = clip ? doc.clips.find((c) => c.name === clip) : doc.clips[0]
+  assert(c, 'Unknown clip')
+  const issues = [],
+    samples = []
+  let set = frames || [frame]
+  assert(set.length > 0 && set.length <= 1000, 'Select 1–1000 frames')
+  for (let f of set) {
+    assert(Number.isFinite(f) && f >= 0 && f <= c.end, 'Frame outside the clip')
+    E.pose(model, c, f)
+    const metrics = E.stats(model, true)
+    if (metrics.bounds && !metrics.bounds.flat().every(Number.isFinite)) throw Error('Nonfinite pose at ' + f)
+    samples.push({ frame: f, bounds: metrics.bounds })
+  }
+  const a = E.stats(model, true)
+  if (!a.meshes) issues.push('No meshes')
+  for (let n of doc.nodes) {
+    let o = model.objects[n.id]
+    if (!o.isMesh) continue
+    let g = o.geometry
+    if (n.skin && doc.clips.some((c) => c.keys[n.id]?.some((k) => k.p || k.s || k.r)))
+      issues.push(n.id + ' · drive a skinned surface through the bones, not surface keys')
+    if (!g.attributes.uv && Object.keys(doc.materials[n.mat]).some((k) => /map$/i.test(k)))
+      issues.push(n.id + ' · textures need UVs')
+    if (g.attributes.normal.array.some((x) => !Number.isFinite(x))) throw Error('Non-finite normals on ' + n.id)
+    if (!detail) continue
+    const p = g.attributes.position,
+      ind = g.index
+    let bad = 0,
+      edges = new Map(),
+      vertex = []
+    for (let i = 0; i < p.count; i++)
+      vertex.push([p.getX(i), p.getY(i), p.getZ(i)].map((x) => Math.round(x * 1e6)).join(','))
+    for (let i = 0; i < (ind || p).count; i += 3) {
+      let [a, b, c] = [0, 1, 2].map((j) => (ind ? ind.getX(i + j) : i + j))
+      if (vertex[a] === vertex[b] || vertex[b] === vertex[c] || vertex[a] === vertex[c]) bad++
+      for (let [x, y] of [
+        [a, b],
+        [b, c],
+        [c, a],
+      ]) {
+        let k = [vertex[x], vertex[y]].sort().join('|')
+        edges.set(k, (edges.get(k) || 0) + 1)
+      }
+    }
+    let non = [...edges.values()].filter((n) => n !== 2).length
+    if (bad || non)
+      issues.push(n.id + ' · ' + bad + ' collapsed faces, ' + non + ' edges without exactly two adjacent faces')
+  }
+  const result = { name: doc.name, ...a, clip: c.name, samples, issues }
+  if (ids)
+    result.transforms = Object.fromEntries(
+      ids.map((id) => {
+        const o = model.objects[id]
+        assert(o, 'Missing node ' + id)
+        return [id, { ...E.readTransform(o), world: o.matrixWorld.elements.slice(12, 15) }]
+      }),
+    )
+  E.dispose(model)
+  return result
+}
+function browserPath() {
+  const dirs = [
+    process.env.VOIDWELD_BROWSER || process.env.ASTRA_BROWSER,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  ]
+  for (let folder of [
+    path.join(os.homedir(), 'Library/Caches/ms-playwright'),
+    path.join(os.homedir(), '.cache/ms-playwright'),
+  ])
+    if (fs.existsSync(folder))
+      for (let c of fs.readdirSync(folder).sort().reverse())
+        if (c.startsWith('chromium-'))
+          for (let b of [
+            'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+            'chrome-linux64/chrome',
+          ])
+            dirs.push(path.join(folder, c, b))
+  const p = dirs.find((f) => f && fs.existsSync(f))
+  assert(p, 'Set VOIDWELD_BROWSER to the Chrome, Edge or Chromium executable')
+  return p
+}
+const listen = (server, port = 0) =>
+  new Promise((ok, no) => {
+    server.once('error', no)
+    server.listen(port, '127.0.0.1', () => ok('http://127.0.0.1:' + server.address().port))
+  })
+export async function render(doc, opts = {}, assetPath) {
+  const browser = browserPath(),
+    nonce = '?id=' + token(),
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voidweld-'))
+  let child,
+    timer,
+    ok,
+    no,
+    job = new Promise((yes, fail) => {
+      ok = yes
+      no = fail
+    })
+  for (let k of ['width', 'height'])
+    if (opts[k] != null)
+      assert(Number.isInteger(opts[k]) && opts[k] > 0 && opts[k] <= 8192, 'Invalid image dimensions')
+  if (opts.samples > 0)
+    assert(
+      Math.max(opts.width || 0, opts.height || 0) <= 4096,
+      'Use raster mode for images over 4096 pixels per side',
+    )
+  if (opts.samples != null)
+    assert(Number.isInteger(opts.samples) && opts.samples >= 0 && opts.samples <= 4096, 'Invalid samples')
+  const cancel = () => no(Error('Render cancelled'))
+  const server = createServer(async (req, res) => {
+    try {
+      if (!req.url.endsWith(nonce)) {
+        res.writeHead(404).end()
+        return
+      }
+      const route = req.url.split('?')[0]
+      if (route === '/render') {
+        res.setHeader('Content-Type', 'text/html')
+        res.end(fs.readFileSync(asset('renderer.html')))
+      } else if (route === '/job') res.end(json({ doc, opts }))
+      else if (route === '/asset' && assetPath) res.end(fs.readFileSync(assetPath))
+      else if (route === '/result' && req.method === 'POST') {
+        const buf = await bytes(req, opts.export ? 1024 : 400)
+        res.end('ok')
+        if (req.headers['content-type'].startsWith('text/plain')) no(Error(buf.toString()))
+        else ok(buf)
+      } else res.writeHead(404).end()
+    } catch (e) {
+      no(e)
+      res.end()
+    }
+  })
+  try {
+    const url = await listen(server)
+    child = spawn(
+      browser,
+      [
+        '--headless=new',
+        '--disable-background-networking',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--enable-unsafe-swiftshader',
+        '--user-data-dir=' + tmp,
+        ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []),
+        url + '/render' + nonce,
+      ],
+      { stdio: 'ignore' },
+    )
+    process.once('SIGINT', cancel)
+    process.once('SIGTERM', cancel)
+    child.on('error', no)
+    child.on('exit', (code) => no(Error('Renderer exited with code ' + code)))
+    timer = setTimeout(
+      () => no(Error('Render timed out')),
+      opts.movie ? 3600000 : opts.samples ? 2400000 : opts.export ? 300000 : 100000,
+    )
+    return await job
+  } finally {
+    process.off('SIGINT', cancel)
+    process.off('SIGTERM', cancel)
+    clearTimeout(timer)
+    server.close()
+    server.closeAllConnections()
+    if (child && child.exitCode === null) {
+      child.kill()
+      await new Promise((resolve) => {
+        child.once('exit', resolve)
+        setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+          resolve()
+        }, 1600).unref()
+      })
+    }
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 4 })
+    } catch {}
+  }
+}
+export async function writeAsset(doc, fmt, opts = {}) {
+  if (fmt === 'mp4') return render(doc, { movie: { sound: doc.production ? 'studio' : 'off', ...opts } })
+  if (fmt === 'mid') return Buffer.from(midi(compile(doc, opts)))
+  if (fmt === 'wav' || fmt === 'zip')
+    return Buffer.from(
+      audioFile(compile(doc, opts), fmt, {
+        stem: opts.stem,
+        cue: opts.cue,
+        variants: opts.variants,
+        variant: opts.variant,
+      }),
+    )
+  if (fmt === 'svg') return Buffer.from(vectorFrame(compile(doc, opts), opts.time))
+  if (fmt === 'library') return Buffer.from(libraryJSON(doc.production ?? production(doc)))
+  if (fmt === 'json') {
+    const plan = compile(doc, opts)
+    return Buffer.from(
+      JSON.stringify(
+        inspection(doc, plan, audioReport(plan, mix(plan)), report(doc, { clip: plan.clip })),
+        null,
+        2,
+      ),
+    )
+  }
+  if (fmt === 'png') return render(doc, opts)
+  if (
+    fmt === 'glb' &&
+    Object.values(doc.materials).some((m) => m.finish || Object.keys(m).some((k) => /map$/i.test(k) && m[k]))
+  )
+    return render(doc, { export: true })
+  let m = E.build(doc)
+  try {
+    if (fmt !== 'glb') {
+      const c = opts.clip ? doc.clips.find((x) => x.name === opts.clip) : doc.clips[0]
+      assert(c, 'Unknown clip')
+      E.pose(m, c, opts.frame || 0)
+    }
+    return await E.exportAsset(m, fmt)
+  } finally {
+    E.dispose(m)
+  }
+}
+async function ensureFile(file, template) {
+  if (fs.existsSync(file)) return
+  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true })
+  try {
+    writeScene(file, template())
+  } catch (err) {
+    if (err.code !== 'EEXIST' && !fs.existsSync(file)) throw err
+    for (let i = 0; i < 40 && !fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 25))
+    if (!fs.existsSync(file)) throw err
+  }
+}
+async function serve(file, port, open) {
+  await ensureFile(file, examples.orbit)
+  let url
+  const server = createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      if ('http://' + req.headers.host !== url || (req.headers.origin && req.headers.origin !== url))
+        return res.writeHead(403).end()
+      if (req.url === '/' || req.url === '/studio') {
+        if (req.url === '/') return res.writeHead(302, { Location: '/studio' }).end()
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        return res.end(fs.readFileSync(asset('Voidweld.html')))
+      }
+      if (req.url !== '/scene') return res.writeHead(404).end()
+      if (req.method === 'GET') {
+        let d = read(file),
+          rev = hash(d)
+        res.setHeader('ETag', rev)
+        if (req.headers['if-none-match'] === rev) return res.writeHead(304).end()
+        res.setHeader('Content-Type', 'application/json')
+        res.end(d)
+      } else if (req.method === 'PUT' && req.headers['content-type'] === 'application/json') {
+        const doc = JSON.parse((await bytes(req)).toString())
+        E.dispose(E.build(doc))
+        res.setHeader('ETag', writeScene(file, doc, req.headers['if-match']))
+        res.end('ok')
+      } else res.writeHead(405).end()
+    } catch (e) {
+      res.writeHead(/Revision conflict/.test(e.message) ? 409 : 400).end(e.message)
+    }
+  })
+  url = await listen(server, port || 0)
+  console.log(
+    'Voidweld   ' +
+      url +
+      '/studio\n' +
+      path.resolve(file) +
+      '\nKeep this window open. Press Control C to stop.',
+  )
+  if (open)
+    spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url + '/studio'], { stdio: 'ignore' }).on(
+      'error',
+      () => {},
+    )
+  return server
+}
+function summary(doc) {
+  return {
+    name: doc.name,
+    ...(doc.production
+      ? {
+          production: {
+            mode: doc.production.mode,
+            seconds: doc.production.seconds,
+            tracks: doc.production.tracks.map((t) => [t.id, t.cues.length]),
+            assets: doc.production.library.map((a) => a.id),
+          },
+        }
+      : {}),
+    simulations: doc.nodes
+      .filter((n) => n.simulation)
+      .map(({ id, simulation: s }) => ({
+        id,
+        clip: s.clip,
+        frames: s.frames,
+        particles: s.length / 3,
+        type: s.roots ? 'guides' : 'cloth',
+      })),
+    channels: [...E.channelBindings(doc).keys()],
+    materials: Object.keys(doc.materials),
+    nodes: doc.nodes.map((n) => [n.id, n.kind, n.parent || null, n.geo?.type, n.mat]),
+    clips: doc.clips.map(({ name, end, fps, keys, assembly }) => ({
+      name,
+      end,
+      fps,
+      tracks: Object.keys(keys),
+      ...(assembly ? { parts: assembly.parts.map((p) => p.id) } : {}),
+    })),
+  }
+}
+function patch(file, ops, revision) {
+  const src = load(file)
+  if (revision) assert(src.revision === revision, 'Revision conflict. Read the scene again.')
+  const doc = E.applyOps(src.doc, ops),
+    check = report(doc)
+  return { ...check, revision: writeScene(file, doc, src.revision) }
+}
+
+export function attachTexture(file, id, channel, source, rev) {
+  const { doc, revision } = load(file)
+  assert(!rev || rev === revision, 'Revision conflict. Read the scene again.')
+  assert(Object.hasOwn(doc.materials, id), 'Unknown material ' + id)
+  assert(
+    ['map', 'roughnessMap', 'normalMap', 'metalnessMap', 'aoMap', 'bumpMap', 'emissiveMap'].includes(channel),
+    'Unknown texture channel',
+  )
+  const b = fs.readFileSync(source)
+  const mime = b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
+    ? 'png'
+    : b[0] === 255 && b[1] === 216 && b[2] === 255
+      ? 'jpeg'
+      : b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'
+        ? 'webp'
+        : null
+  assert(mime, 'Choose a PNG, JPEG or WebP file')
+  const props = { [channel]: 'data:image/' + mime + ';base64,' + b.toString('base64') }
+  if (channel === 'map') props.color = '#ffffff'
+  if (channel === 'emissiveMap') props.emissive = '#ffffff'
+  if (channel === 'metalnessMap') props.metalness = 1
+  if (channel === 'roughnessMap') props.roughness = 1
+  return patch(file, [{ op: 'material', id, props }], revision)
+}
+function undoFile(file, rev) {
+  const { doc, revision } = load(file + '.previous')
+  return { revision: writeScene(file, doc, rev), name: doc.name }
+}
+const str = { type: 'string' },
+  integer = { type: 'integer' },
+  arr = (items) => ({ type: 'array', items }),
+  obj = { type: 'object' }
+const param = { clip: str, frame: { type: 'number' }, frames: arr(integer) }
+const vis = {
+  ...param,
+  tileSize: integer,
+  view: str,
+  views: arr(str),
+  width: integer,
+  height: integer,
+  samples: integer,
+  balanced: { type: 'boolean' },
+  camera: str,
+  transparent: { type: 'boolean' },
+  position: arr({ type: 'number' }),
+  lookAt: arr({ type: 'number' }),
+  zoom: { type: 'number' },
+}
+const tools = [
+  ['voidweld_guide', 'Read the scene language, geometry, rigging, keyframe, shading and export reference.', {}],
+  [
+    'voidweld_read',
+    'Read scene summary and revision, or request specific node IDs, a material, one clip, or the full document.',
+    { ids: arr(str), material: str, clip: str, full: { type: 'boolean' } },
+  ],
+  [
+    'voidweld_create',
+    'Start a new document from blank, session, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
+    { template: str, revision: str },
+    ['template', 'revision'],
+  ],
+  [
+    'voidweld_apply',
+    'Apply an atomic operation array. Read voidweld_guide for schemas. Use the latest exact revision from voidweld_read.',
+    { operations: arr(obj), revision: str },
+    ['operations', 'revision'],
+  ],
+  [
+    'voidweld_texture',
+    'Embed a PNG, JPEG or WebP from the project textures folder in a material. Use the latest revision. Supply a filename only.',
+    { material: str, channel: str, filename: str, revision: str },
+    ['material', 'channel', 'filename', 'revision'],
+  ],
+  [
+    'voidweld_check',
+    'Evaluate bounds and transforms at sampled frames. detail checks welded edge counts and collapsed faces.',
+    { ...param, detail: { type: 'boolean' }, ids: arr(str) },
+  ],
+  [
+    'voidweld_preview',
+    'Return PNG contact sheet. Example views ["front","side","iso"]. Use samples 0 for raster or 8–128 for path tracing.',
+    vis,
+  ],
+  [
+    'voidweld_export',
+    'Write an export to the scene exports folder. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 product film set mode, seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
+    {
+      name: str,
+      ...vis,
+      mode: { type: 'string', enum: ['product', 'explainer', 'assembly', 'orbit'] },
+      sound: { type: 'string', enum: ['off', 'score', 'effects', 'studio'] },
+      seconds: { type: 'number' },
+      fps: integer,
+      stem: str,
+      cue: str,
+      variants: integer,
+      variant: integer,
+      time: { type: 'number' },
+      labels: { type: 'boolean' },
+      title: str,
+    },
+    ['name'],
+  ],
+  [
+    'voidweld_studio',
+    'Read the production timeline, sound and visual presets, resolved event times or asset checks. Change it through voidweld_apply using production, track, cue, graphic, effect, capture or instantiate.',
+    {
+      view: { type: 'string', enum: ['project', 'events', 'inspect', 'catalog'] },
+      mode: str,
+      clip: str,
+      seconds: { type: 'number' },
+    },
+  ],
+  ['voidweld_undo', 'Swap the last on-disk revision with this one.', { revision: str }, ['revision']],
+].map(([name, description, properties, required]) => ({
+  name,
+  description,
+  inputSchema: { type: 'object', properties, required: required || [] },
+}))
+async function mcp(file) {
+  await ensureFile(file, examples.blank)
+  async function call(name, a) {
+    const { doc, revision } = load(file)
+    // Only advertise the new names. Accept calls from existing agent scripts.
+    switch (name?.replace(/^astra_/, 'voidweld_')) {
+      case 'voidweld_guide':
+        return read(asset('Guide.md'))
+      case 'voidweld_read':
+        return {
+          revision,
+          scene: a.full
+            ? doc
+            : a.ids
+              ? doc.nodes.filter((n) => a.ids.includes(n.id))
+              : a.material
+                ? doc.materials[a.material]
+                : a.clip
+                  ? doc.clips.find((c) => c.name === a.clip)
+                  : summary(doc),
+        }
+      case 'voidweld_apply':
+        assert(a.revision, 'Revision required')
+        return patch(file, a.operations, a.revision)
+      case 'voidweld_create':
+        assert(Object.hasOwn(examples, a.template), 'Unknown template')
+        return { revision: writeScene(file, examples[a.template](), a.revision) }
+      case 'voidweld_undo':
+        return undoFile(file, a.revision)
+      case 'voidweld_texture': {
+        assert(
+          a.revision && /^[a-zA-Z0-9 _-]+\.(png|jpe?g|webp)$/i.test(a.filename),
+          'Use a revision and simple filename',
+        )
+        const dir = path.join(path.dirname(fs.realpathSync(file)), 'textures')
+        const tex = fs.realpathSync(path.join(dir, a.filename))
+        assert(path.dirname(tex) === dir, 'Choose a file inside textures')
+        return attachTexture(file, a.material, a.channel, tex, a.revision)
+      }
+      case 'voidweld_studio': {
+        if (a.view === 'catalog') return { revision, voices, surfaces, triggers, fxTypes, shapes }
+        const productionData = doc.production ?? production(doc)
+        if (!a.view || a.view === 'project') return { revision, production: productionData }
+        const plan = compile(doc, a)
+        if (a.view === 'events')
+          return { revision, plan: JSON.parse(JSON.stringify(plan, (k, v) => (k === 'pcm' ? undefined : v))) }
+        const stats = report(doc, { clip: plan.clip })
+        return { revision, inspection: inspection(doc, plan, audioReport(plan, mix(plan)), stats) }
+      }
+      case 'voidweld_check':
+        return report(doc, a)
+      case 'voidweld_preview':
+        return {
+          type: 'image',
+          mimeType: 'image/png',
+          data: (await render(doc, { width: 640, height: 560, ...a, import: null, export: null })).toString(
+            'base64',
+          ),
+        }
+      case 'voidweld_export': {
+        assert(
+          /^[a-z0-9_-]+\.(png|glb|obj|stl|mp4|wav|zip|svg|library|mid|json)$/i.test(a.name),
+          'Choose a simple filename including extension',
+        )
+        const dir = path.join(path.dirname(path.resolve(file)), 'exports')
+        fs.mkdirSync(dir, { recursive: true })
+        const p = path.join(dir, a.name),
+          data = await writeAsset(doc, path.extname(p).slice(1).toLowerCase(), {
+            ...a,
+            import: null,
+            export: null,
+          })
+        atomic(p, data)
+        return { path: p, bytes: data.length }
+      }
+      default:
+        throw Error('Unknown tool')
+    }
+  }
+  const send = (o) => process.stdout.write(json(o) + '\n')
+  const log = console.log
+  console.log = console.error
+  const lines = createInterface({ input: process.stdin })
+  for await (let line of lines) {
+    let id = null
+    try {
+      const msg = JSON.parse(line)
+      id = msg.id
+      if (id == null) continue
+      let result
+      if (msg.method === 'initialize')
+        result = {
+          protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'].includes(
+            msg.params.protocolVersion,
+          )
+            ? msg.params.protocolVersion
+            : '2025-06-18',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'voidweld', version: '2.0.0' },
+          instructions: 'Use voidweld_guide then voidweld_read. Inspect previews before and after editing.',
+        }
+      else if (msg.method === 'tools/list') result = { tools }
+      else if (msg.method === 'ping') result = {}
+      else if (msg.method === 'tools/call') {
+        try {
+          let data = await call(msg.params.name, msg.params.arguments || {})
+          result = {
+            content: [
+              data?.type === 'image'
+                ? data
+                : { type: 'text', text: typeof data === 'string' ? data : json(data) },
+            ],
+          }
+        } catch (e) {
+          result = { isError: true, content: [{ type: 'text', text: e.message }] }
+        }
+      } else {
+        send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } })
+        continue
+      }
+      send({ jsonrpc: '2.0', id, result })
+    } catch (e) {
+      send({ jsonrpc: '2.0', id, error: { code: -32603, message: e.message } })
+    }
+  }
+  console.log = log
+}
+async function main() {
+  const [cmd, file, arg, raw] = process.argv.slice(2)
+  if (!cmd || !file) {
+    console.log(
+      'node agent.mjs init|serve|mcp|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
+    )
+    return
+  }
+  if (cmd === 'serve') return serve(file, parseInt(arg) || 0, process.argv.includes('--open'))
+  if (cmd === 'mcp') return mcp(file)
+  if (cmd === 'init') {
+    let e = arg || 'blank'
+    assert(Object.hasOwn(examples, e), 'Use blank, session, dandelion, orbit, kelp, vessel or meridian')
+    let doc = examples[e]()
+    return out({ revision: writeScene(file, doc), ...report(doc) })
+  }
+  if (cmd === 'import') {
+    let doc = JSON.parse((await render(null, { import: path.basename(arg) }, arg)).toString())
+    let metrics = report(doc)
+    return out({ ...metrics, revision: writeScene(file, doc) })
+  }
+  if (cmd === 'texture') return out(attachTexture(file, arg, raw, process.argv[6]))
+  if (cmd === 'apply') {
+    const data = JSON.parse(arg === '-' ? (await bytes(process.stdin)).toString() : read(arg))
+    return out(patch(file, data.operations || data, data.revision))
+  }
+  const { doc, revision } = load(file)
+  if (cmd === 'read')
+    return out({
+      revision,
+      scene: arg === 'full' ? doc : arg ? doc.nodes.filter((n) => arg.split(',').includes(n.id)) : summary(doc),
+    })
+  if (cmd === 'check') return out({ revision, ...report(doc, arg ? JSON.parse(arg) : {}) })
+  if (cmd === 'undo') return out(undoFile(file, revision))
+  if (cmd === 'export' || cmd === 'render') {
+    const fmt = path.extname(arg).slice(1).toLowerCase()
+    assert(
+      ['png', 'glb', 'obj', 'stl', 'mp4', 'wav', 'zip', 'svg', 'library', 'mid', 'json'].includes(fmt),
+      'Use .png, .glb, .obj, .stl, .mp4, .wav, .zip, .svg, .library or .json',
+    )
+    assert(path.resolve(file) !== path.resolve(arg), 'Choose a separate output file')
+    const data = await writeAsset(doc, fmt, raw ? JSON.parse(raw) : {})
+    atomic(arg, data)
+    return out({ output: path.resolve(arg), bytes: data.length })
+  }
+  throw Error('Unknown command ' + cmd)
+}
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url)
+  main().catch((e) => {
+    console.error(e.message)
+    process.exitCode = 1
+  })

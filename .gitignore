@@ -1,0 +1,15 @@
+node_modules/
+dist/
+Workspace/
+exports/
+textures/
+*.voidweld.json
+*.astra.json
+*.previous
+*.tmp
+*.log
+.mcp.json
+.claude/
+.env
+.env.*
+.DS_Store

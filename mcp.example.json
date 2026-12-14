@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "voidweld": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["dist/agent.mjs", "mcp", "Workspace/scene.json"]
+    }
+  }
+}
