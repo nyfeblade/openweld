@@ -1,8 +1,9 @@
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isEntry } from './entry.js'
+import { fileURLToPath } from 'node:url'
 import * as local from './runtime.mjs'
 import { updater } from './updates.js'
 export * from './runtime.mjs'
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isEntry(import.meta.url)) {
   const updates = updater({
     folder: fileURLToPath(new URL('.', import.meta.url)),
     key: __PUBLISHER__,

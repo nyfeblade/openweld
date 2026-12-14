@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 
 const fromRoot = (name) => fileURLToPath(new URL('../' + name, import.meta.url))
 const fileJSON = (path) => JSON.parse(readFileSync(path, 'utf8'))
@@ -218,3 +218,13 @@ test(
     } else t.diagnostic('Set OPENWELD_TEST_RENDER=1 to test preview with a local browser')
   },
 )
+test('launching through a previous folder name still reaches the CLI', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'OpenWeld aliases '))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const link = join(dir, 'voidweld')
+  symlinkSync(fromRoot('dist'), link, process.platform === 'win32' ? 'junction' : 'dir')
+  const info = JSON.parse(
+    execFileSync(process.execPath, [join(link, 'agent.mjs'), 'update', 'status'], { encoding: 'utf8' }),
+  )
+  assert.equal(info.bundled, fileJSON(fromRoot('package.json')).version)
+})

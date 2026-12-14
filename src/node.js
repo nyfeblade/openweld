@@ -1,4 +1,5 @@
-export const VERSION = '2.2.0'
+export const VERSION = '2.2.1'
+import { isEntry } from './entry.js'
 import { guide, compactScene, compactTools } from './guide.js'
 import { plan, runQuality, assess } from './realism/quality.js'
 export { plan, runQuality, assess }
@@ -12,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { spawn } from 'node:child_process'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { randomBytes, createHash } from 'node:crypto'
 import { createInterface } from 'node:readline'
@@ -979,7 +980,7 @@ export async function main(updates) {
   }
   throw Error('Unknown command ' + cmd)
 }
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url)
+if (isEntry(import.meta.url))
   main().catch((e) => {
     console.error(e.message)
     process.exitCode = 1

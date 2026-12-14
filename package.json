@@ -1,6 +1,6 @@
 {
   "name": "openweld",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Open-source 3D and sound studio for AI agents",
   "main": "dist/agent.mjs",
   "scripts": {
