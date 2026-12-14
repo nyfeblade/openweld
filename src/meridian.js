@@ -113,7 +113,7 @@ export function dressWatch({ s, node, mesh, box, rod, mat, ring }) {
     'Engraving',
     body,
     [0, 0.041, -0.19],
-    { type: 'text', fontSize: 0.066, text: 'V O I D W E L D', depth: 0.003 },
+    { type: 'text', fontSize: 0.066, text: 'O P E N W E L D', depth: 0.003 },
     'Brushed',
   )
   mesh(
@@ -211,10 +211,13 @@ export function dressWatch({ s, node, mesh, box, rod, mat, ring }) {
         type: 'extrude',
         height: 0.006,
         points: [
-          [i * 0.055, 0.039],
-          [i * 0.029, 0.039],
-          [0, -0.017],
-          [0, -0.046],
+          [0, 0.026],
+          [i * 0.021, -0.013],
+          [i * 0.04, 0.03],
+          [i * 0.058, 0.04],
+          [i * 0.042, -0.028],
+          [i * 0.022, -0.042],
+          [0, -0.005],
         ],
       },
       'Champagne',

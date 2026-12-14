@@ -1,4 +1,4 @@
-export const VERSION = '2.2.1'
+export const VERSION = '2.2.2'
 import { isEntry } from './entry.js'
 import { guide, compactScene, compactTools } from './guide.js'
 import { plan, runQuality, assess } from './realism/quality.js'

@@ -547,7 +547,7 @@ export function meridian() {
     radial('Flute' + j, body, j, 0.994, 0.029, 0.026, 0.142, 0.05, 'Brushed')
   }
   ring('FineLine', face, [0, 0, 0.003], 0.555, 0.0025, 'Champagne')
-  print('Logo', face, 'V O I D W E L D', 0, 0.33, 0.011, 0.062, 'Champagne')
+  print('Logo', face, 'O P E N W E L D', 0, 0.33, 0.011, 0.062, 'Champagne')
   print('Wordmark', face, 'M E R I D I A N', 0, 0.235, 0.012, 0.031)
   print('Depth', face, '100 M', 0, -0.371, 0.011, 0.031, 'Signal')
   print('Movement', face, 'AUTOMATIC', 0, -0.299, 0.011, 0.035)
@@ -623,7 +623,7 @@ export function meridian() {
     )
   }
   box('Clasp', body, [0, 0, -1.235], [0.832, 0.382, 0.175], 0.048, 'Brushed')
-  print('Signature', body, 'V O I D W E L D', 0, 0, -1.327, 0.072, 'Champagne')
+  print('Signature', body, 'O P E N W E L D', 0, 0, -1.327, 0.072, 'Champagne')
   s.nodes.at(-1).r = [0, 180, 0]
   const hand = (id, angle, len, width, h) => {
     const p = node(id, root, [0, 0, h], 'bone', [0, 0, angle])

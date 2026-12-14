@@ -123,3 +123,11 @@ test('compact mode advertises the right tools and reads one topic at a time', ()
   assert.ok(compactScene(examples.orbit()).nodes.length <= 16)
   assert.equal(validate(examples.prism()).name, 'OpenWeld · Prism')
 })
+
+test('Meridian carries the OpenWeld name on the dial, signature and case engraving', () => {
+  const watch = examples.meridian()
+  for (const id of ['Logo', 'Signature', 'Engraving']) {
+    const node = watch.nodes.find((n) => n.id === id)
+    assert.equal(node.geo.text.replaceAll(' ', ''), 'OPENWELD')
+  }
+})
