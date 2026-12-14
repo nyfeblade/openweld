@@ -1,25 +1,26 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Voidweld</title><link rel="icon" href="data:image/svg+xml;base64,/*ICON*/"><style>/*STYLE*/</style></head>
 <body>
 <header>
-<button id="brand" data-do="project" title="Project menu"><!--LOGO--><b>VOIDWELD</b></button>
+<button id="brand" data-do="project" title="Project menu"><!--LOGO--><b><!--WORDMARK--></b></button>
 <div class="divider"></div><button id="filename" data-do="project"></button>
 <nav id="modes"></nav>
 <div id="toptools"></div>
 </header>
 <div id="studio">
 <aside id="left">
-<div class="paneltitle">Scene <span class="grow"></span><button data-do="search" title="Find a node">@Search</button><button data-do="add" title="Add object (Shift A)">@Plus</button></div>
+<div class="paneltitle"><span class="iconbg">@Layers</span> Scene <span class="node-count" id="nodecount"></span><span class="grow"></span><button data-do="search" title="Find a node">@Search</button><button data-do="add" title="Add object (Shift A)">@Plus</button></div>
 <div id="find" hidden><input id="search" placeholder="Search scene…" autocomplete="off"></div>
 <div id="tree" class="scroll"></div>
-<button class="bridge" data-do="agent"><span class="iconbg">@Terminal</span><span>Agent console</span><span class="grow"></span><span id="bridge-dot"></span>@ChevronRight</button>
-</aside>
+<div class="utilities"><button class="bridge" data-do="commands"><span class="iconbg">@Search</span>Find command<span class="grow"></span><kbd>/</kbd></button><button class="bridge" id="realcheck" data-do="realism"><span class="iconbg">@Sparkles</span>Realism review<span class="grow"></span>@ChevronRight</button>
+<button class="bridge" data-do="agent"><span class="iconbg">@Terminal</span><span>Agent console</span><span class="grow"></span><span id="bridge-dot"></span>@ChevronRight</button></div>
+<div class="split" aria-label="Resize panel" title="Drag to resize · Double-click to reset"></div></aside>
 <main id="viewport">
 <div class="viewrow"><button data-do="perspective" id="viewlabel">Perspective @ChevronDown</button><span class="grow"></span><div id="shading" class="floating"></div><div id="viewextra" class="floating"></div></div>
 <div id="tools" class="floating"></div><svg id="axes" viewBox="0 0 90 90"></svg><svg id="bones"></svg>
 <div id="vstats"></div><button id="focusmode" data-do="focus" title="Maximize viewport (Tab)">@Maximize</button><div id="toast"></div>
 </main>
-<aside id="right"><div class="paneltitle" id="insHead"></div><div id="ins" class="scroll"></div></aside>
-<section id="timeline">
+<aside id="right"><div class="paneltitle" id="insHead"></div><div id="ins" class="scroll"></div><div class="split" aria-label="Resize panel" title="Drag to resize · Double-click to reset"></div></aside>
+<section id="timeline"><div class="split" aria-label="Resize timeline" title="Drag to resize · Double-click to reset"></div>
 <div id="playbar"></div><div id="tracks"></div>
 </section>
 </div>

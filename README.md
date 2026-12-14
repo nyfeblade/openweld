@@ -1,8 +1,32 @@
+![Voidweld — 3D and sound for AI agents](docs/banner.png)
+
 # Voidweld
 
 Voidweld is an open-source 3D editor and digital audio workstation for people and coding agents. Model a prop, animate its parts, attach sounds to the motion, and render the finished film locally. The browser editor, command line and Model Context Protocol (MCP) server all read and write the same JSON scene.
 
 ![Voidweld Sound playing a six-track watch project](docs/sound.jpg)
+
+[Download the app](https://raw.githubusercontent.com/nyfeblade/voidweld/main/releases/Voidweld-App.zip) · [Read the guide](Guide.md) · [Connect Claude Code](#connect-claude-code) · [Build from source](#run-from-source)
+
+Unzip the app and open **Voidweld.html** to work offline. For a connected editor, run `node agent.mjs serve Workspace/scene.json --open` in the extracted folder using Node.js 22 or newer. The 2.1 launcher checks for [signed updates](Guide.md#updates) in the background. Disable them in **Software updates** or with `node agent.mjs update off`.
+
+![The Voidweld modeling workspace](docs/studio.jpg)
+
+## Realism review
+
+An agent can construct a subject, measure proportions and attachment points, refine curved surfaces, build a weighted joint chain and inspect four rendered views in one workflow. The editor exposes the same checks in **Realism review**. Press `/` for command search or drag a panel border to resize it.
+
+![Midnight, an animated anglerfish rendered in Voidweld](docs/anglerfish.jpg)
+
+Try **Examples/Anglerfish.html** in the download or use these commands in the app folder.
+
+```sh
+node agent.mjs realism midnight.json "Make an anglerfish"
+node agent.mjs export midnight.json midnight.glb
+node agent.mjs export midnight.json midnight.mp4 '{"stage":"abyss","width":1920,"height":1080,"seconds":8}'
+```
+
+Midnight is generated from an original parametric design. The generator builds the anatomy, materials and 14-bone rig, then measures surface error at successive resolutions. The [review sheet](docs/anglerfish-review.png) shows four views. For other subjects, the agent designs the scene using [operations and constraints](Guide.md#realism-review). Automated checks cannot certify photorealism. The CLI needs a local Chromium-based browser for rendered views and textured exports.
 
 ## Sound
 
@@ -46,7 +70,7 @@ This starts Claude Code with the [example configuration](mcp.example.json) for t
 
 Try this prompt on a fresh Orbit scene.
 
-> Use Voidweld to inspect the scene and make a preview. Change Orbit’s orange panels to cobalt blue and give it a short, curious head tilt in a new clip. Keep the existing clips. Check the head transform at the start, middle and end. Show a preview and export orbit-blue.glb.
+> Use Voidweld to inspect the scene and make a preview. Change Orbit’s blue panels to silver and give it a short, curious head tilt in a new clip. Keep the existing clips. Check the head transform at the start, middle and end. Show a preview and export orbit-blue.glb.
 
 The editor reloads saved changes while idle. The exported model appears in `Workspace/exports`. If MCP starts before the editor, it creates a blank scene. To start from Orbit in that case, use the project menu in the editor or ask the agent to create Orbit **only if the scene is empty**.
 
@@ -68,6 +92,7 @@ New connections use the server name `voidweld` and tools such as `voidweld_read`
 
 | Tools | Purpose |
 | --- | --- |
+| `voidweld_realism` | Plan, build, inspect and refine a realistic asset. Returns findings and rendered views. |
 | `voidweld_read`, `voidweld_guide` | Read the current scene revision, selected nodes and command reference. |
 | `voidweld_create`, `voidweld_apply`, `voidweld_undo` | Start a scene, submit a batch of edits, or swap the current and previous disk revisions. |
 | `voidweld_texture` | Embed local PNG, JPEG or WebP images from the scene's textures folder. |
@@ -92,3 +117,7 @@ See the [authoring reference](Guide.md) for geometry, materials, animation and i
 ## License
 
 Voidweld's original source is offered under the [MIT License](LICENSE). Bundled libraries, icons and fonts retain their own [notices and terms](Third-party%20notices.txt).
+
+## Brand assets
+
+The [vector logo](docs/voidweld.svg), [compact icon](docs/brand/mark-small.svg), [monochrome mark](docs/brand/mono.svg), [wordmark](docs/brand/wordmark.svg) and [banner](docs/banner.png) are available in this repository. Open **Voidweld · Prism** from the project menu for the editable 3D emblem. The banner is generated artwork. The anglerfish image comes from the engine.

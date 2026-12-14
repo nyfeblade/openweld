@@ -1,3 +1,5 @@
+import { stage } from './realism/stage.js'
+import { proofSheet } from './realism/proof.js'
 import { openFilm } from './film.js'
 import { encodeFilm } from './mp4.js'
 import { prepareProfile } from '../human/portrait.js'
@@ -9,12 +11,24 @@ const send = async (data, type) =>
 async function run() {
   const { doc, opts } = await (await fetch('/job' + location.search)).json()
   if (opts.movie) {
-    const film = await openFilm(doc, opts.movie)
+    const film = opts.movie.stage ? await stage(doc, opts.movie) : await openFilm(doc, opts.movie)
     try {
       const video = await encodeFilm(film)
       return await send(video, 'video/mp4')
     } finally {
       film.close()
+    }
+  }
+  if (opts.stage && !opts.import && !opts.export && !opts.proof) {
+    const setup = await stage(doc, opts)
+    try {
+      const clip = opts.clip ? doc.clips.find((c) => c.name === opts.clip) : doc.clips[0]
+      const frame = opts.frame ?? 0
+      if (!Number.isFinite(frame) || frame < 0 || frame > clip.end) throw Error('Invalid frame')
+      const canvas = setup.draw(frame / clip.end, { yaw: opts.yaw, pitch: opts.pitch })
+      return await send(await new Promise((ok) => canvas.toBlob(ok, 'image/png')), 'image/png')
+    } finally {
+      setup.close()
     }
   }
   const v = new View(document.querySelector('main'), { prepare: prepareProfile })
@@ -25,6 +39,7 @@ async function run() {
   }
   v.load(doc, true)
   await Promise.all(v.pending)
+  if (opts.proof) return send(JSON.stringify(await proofSheet(v, opts.proof)), 'application/json')
   const c = opts.clip ? doc.clips.find((c) => c.name === opts.clip) : doc.clips[0]
   if (!c) throw Error('Unknown clip ' + opts.clip)
   pose(v.model, c, opts.frame || 0)

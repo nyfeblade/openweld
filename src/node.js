@@ -1,3 +1,6 @@
+export const VERSION = '2.1.0'
+import { plan, runQuality, assess } from './realism/quality.js'
+export { plan, runQuality, assess }
 import { midi } from './studio/midi.js'
 import { compile, production, voices, surfaces, triggers, fxTypes, shapes } from './studio/plan.js'
 import { mix, audioFile, audioReport } from './studio/audio.js'
@@ -337,7 +340,7 @@ async function ensureFile(file, template) {
     if (!fs.existsSync(file)) throw err
   }
 }
-async function serve(file, port, open) {
+async function serve(file, port, open, updates) {
   await ensureFile(file, examples.orbit)
   let url
   const server = createServer(async (req, res) => {
@@ -349,6 +352,19 @@ async function serve(file, port, open) {
         if (req.url === '/') return res.writeHead(302, { Location: '/studio' }).end()
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         return res.end(fs.readFileSync(asset('Voidweld.html')))
+      }
+      if (req.url === '/updates' && updates) {
+        res.setHeader('Content-Type', 'application/json')
+        if (req.method === 'GET') return res.end(json(await updates('status')))
+        if (
+          req.method !== 'POST' ||
+          req.headers['content-type'] !== 'application/json' ||
+          req.headers.origin !== url
+        )
+          return res.writeHead(403).end()
+        const { action } = JSON.parse((await bytes(req, 0.002)).toString())
+        assert(['on', 'off', 'check', 'rollback'].includes(action), 'Unknown update command')
+        return res.end(json(await updates(action)))
       }
       if (req.url !== '/scene') return res.writeHead(404).end()
       if (req.method === 'GET') {
@@ -383,9 +399,43 @@ async function serve(file, port, open) {
     )
   return server
 }
+// Compute the candidate and render its proof before committing the same revision.
+export async function realism(file, a = {}) {
+  if (a.action === 'plan') return { result: plan(a) }
+  const mode = a.action || 'review',
+    exists = fs.existsSync(file)
+  if (!exists && mode !== 'build') throw Error('Scene not found')
+  const { doc, revision } = exists ? load(file) : { doc: E.blank(), revision: undefined }
+  if (mode !== 'review' && exists) assert(revision === a.revision, 'Revision conflict. Read the scene again.')
+  const candidate = runQuality(doc, a),
+    result = candidate.result
+  let png
+  if (a.proof !== false && result.metrics.meshes) {
+    try {
+      const sheet = JSON.parse(
+        (await render(candidate.doc, { proof: { ...result.brief, clip: result.clip } })).toString(),
+      )
+      result.views = sheet.metrics
+      png = Buffer.from(sheet.png.split(',')[1], 'base64')
+      for (const v of result.views)
+        for (const action of v.warnings)
+          result.issues.push({ code: 'view', id: v.name, action, level: 'inspect' })
+    } catch (error) {
+      result.proofError = error.message
+      result.next = 'Proof unavailable. Resolve the renderer error and run review before judging the visuals.'
+    }
+  }
+  if (!png) result.status = result.status === 'revise' ? 'revise' : 'unverified'
+  if (mode !== 'review') {
+    fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true })
+    result.revision = writeScene(file, candidate.doc, revision)
+  } else result.revision = revision
+  return { result, png }
+}
 function summary(doc) {
   return {
     name: doc.name,
+    ...(doc.realism ? { realism: doc.realism } : {}),
     ...(doc.production
       ? {
           production: {
@@ -422,6 +472,10 @@ function patch(file, ops, revision) {
   if (revision) assert(src.revision === revision, 'Revision conflict. Read the scene again.')
   const doc = E.applyOps(src.doc, ops),
     check = report(doc)
+  if (doc.realism) {
+    const { status, issues } = assess(doc)
+    check.realism = { status, issues, next: 'Use voidweld_realism review before delivering.' }
+  }
   return { ...check, revision: writeScene(file, doc, src.revision) }
 }
 
@@ -460,6 +514,9 @@ const str = { type: 'string' },
 const param = { clip: str, frame: { type: 'number' }, frames: arr(integer) }
 const vis = {
   ...param,
+  stage: { type: 'string', enum: ['abyss', 'portrait'] },
+  yaw: { type: 'number' },
+  pitch: { type: 'number' },
   tileSize: integer,
   view: str,
   views: arr(str),
@@ -474,6 +531,32 @@ const vis = {
   zoom: { type: 'number' },
 }
 const tools = [
+  [
+    'voidweld_realism',
+    'For realistic assets, start here. plan turns a subject into a modeling brief. build takes scene operations or generates an anglerfish in a blank scene. refine applies corrections and safe repairs. review is read-only. Both edit modes need revision. Inspect the returned PNG and address issues until the brief is met. Geometry tests cannot certify photorealism.',
+    {
+      action: { type: 'string', enum: ['plan', 'build', 'refine', 'review'] },
+      subject: str,
+      profile: { type: 'string', enum: ['animal', 'human', 'product', 'plant', 'general'] },
+      revision: str,
+      operations: arr(obj),
+      landmarks: arr(str),
+      focus: str,
+      clip: str,
+      motion: { type: 'boolean' },
+      proportions: arr(obj),
+      contacts: arr(obj),
+      pixels: integer,
+      passes: integer,
+      seed: integer,
+      gape: { type: 'number' },
+      lure: { type: 'number' },
+      proof: { type: 'boolean' },
+      detail: { type: 'boolean' },
+    },
+    ['action'],
+  ],
+
   ['voidweld_guide', 'Read the scene language, geometry, rigging, keyframe, shading and export reference.', {}],
   [
     'voidweld_read',
@@ -482,7 +565,7 @@ const tools = [
   ],
   [
     'voidweld_create',
-    'Start a new document from blank, session, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
+    'Start a new document from blank, session, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
     { template: str, revision: str },
     ['template', 'revision'],
   ],
@@ -550,6 +633,10 @@ async function mcp(file) {
     const { doc, revision } = load(file)
     // Only advertise the new names. Accept calls from existing agent scripts.
     switch (name?.replace(/^astra_/, 'voidweld_')) {
+      case 'voidweld_realism': {
+        const { result, png } = await realism(file, a)
+        return { proofResult: result, png }
+      }
       case 'voidweld_guide':
         return read(asset('Guide.md'))
       case 'voidweld_read':
@@ -594,7 +681,7 @@ async function mcp(file) {
         return { revision, inspection: inspection(doc, plan, audioReport(plan, mix(plan)), stats) }
       }
       case 'voidweld_check':
-        return report(doc, a)
+        return { ...report(doc, a), ...(doc.realism ? { realism: assess(doc) } : {}) }
       case 'voidweld_preview':
         return {
           type: 'image',
@@ -617,7 +704,7 @@ async function mcp(file) {
             export: null,
           })
         atomic(p, data)
-        return { path: p, bytes: data.length }
+        return { path: p, bytes: data.length, ...(doc.realism ? { review: assess(doc).issues } : {}) }
       }
       default:
         throw Error('Unknown tool')
@@ -642,21 +729,31 @@ async function mcp(file) {
             ? msg.params.protocolVersion
             : '2025-06-18',
           capabilities: { tools: {} },
-          serverInfo: { name: 'voidweld', version: '2.0.0' },
-          instructions: 'Use voidweld_guide then voidweld_read. Inspect previews before and after editing.',
+          serverInfo: { name: 'voidweld', version: VERSION },
+          instructions:
+            'Read voidweld_read and voidweld_guide. For realistic modeling use voidweld_realism plan, then build or refine. Inspect the proof images, correct anatomy, surfaces and movement, and review again before final export. Continue without requiring repeated detail prompts. Preserve intentional stylization.',
         }
       else if (msg.method === 'tools/list') result = { tools }
       else if (msg.method === 'ping') result = {}
       else if (msg.method === 'tools/call') {
         try {
           let data = await call(msg.params.name, msg.params.arguments || {})
-          result = {
-            content: [
-              data?.type === 'image'
-                ? data
-                : { type: 'text', text: typeof data === 'string' ? data : json(data) },
-            ],
-          }
+          result = data?.proofResult
+            ? {
+                content: [
+                  { type: 'text', text: json(data.proofResult) },
+                  ...(data.png
+                    ? [{ type: 'image', mimeType: 'image/png', data: data.png.toString('base64') }]
+                    : []),
+                ],
+              }
+            : {
+                content: [
+                  data?.type === 'image'
+                    ? data
+                    : { type: 'text', text: typeof data === 'string' ? data : json(data) },
+                ],
+              }
         } catch (e) {
           result = { isError: true, content: [{ type: 'text', text: e.message }] }
         }
@@ -671,19 +768,36 @@ async function mcp(file) {
   }
   console.log = log
 }
-async function main() {
+export async function main(updates) {
   const [cmd, file, arg, raw] = process.argv.slice(2)
   if (!cmd || !file) {
     console.log(
-      'node agent.mjs init|serve|mcp|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
+      'node agent.mjs update status|on|off|check|rollback\nnode agent.mjs init|serve|mcp|realism|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
     )
     return
   }
-  if (cmd === 'serve') return serve(file, parseInt(arg) || 0, process.argv.includes('--open'))
+  if (cmd === 'serve') return serve(file, parseInt(arg) || 0, process.argv.includes('--open'), updates)
   if (cmd === 'mcp') return mcp(file)
+  if (cmd === 'realism') {
+    const opts = arg?.trim().startsWith('{')
+      ? JSON.parse(arg)
+      : arg
+        ? { action: 'build', subject: arg }
+        : { action: 'review' }
+    if (raw && path.resolve(raw) === path.resolve(file)) throw Error('Choose a separate file for the proof')
+    const { result, png } = await realism(file, opts)
+    if (png) {
+      result.proof = raw || file + '.proof.png'
+      atomic(result.proof, png)
+    }
+    return out(result)
+  }
   if (cmd === 'init') {
     let e = arg || 'blank'
-    assert(Object.hasOwn(examples, e), 'Use blank, session, dandelion, orbit, kelp, vessel or meridian')
+    assert(
+      Object.hasOwn(examples, e),
+      'Use blank, session, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian',
+    )
     let doc = examples[e]()
     return out({ revision: writeScene(file, doc), ...report(doc) })
   }

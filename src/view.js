@@ -7,7 +7,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { WebGLPathTracer } from 'three-gpu-pathtracer'
 import { V, stats, pose, staticMeshes, dispose, build, readTransform } from './engine.js'
 export const presets = {
-  Studio: ['#3b404d', '#17191e', '#ffeed9', '#c7ddff'],
+  Studio: ['#3c485b', '#141922', '#ffeed9', '#c7ddff'],
   Dusk: ['#393341', '#191723', '#ffba95', '#946dff'],
   Arctic: ['#304153', '#0f1722', '#deefff', '#6bdfff'],
   Paper: ['#ffffff', '#bfc3cb', '#fff4ed', '#d3e0ff'],
@@ -197,7 +197,7 @@ export class View {
     this.scene.add(...this.lights)
     this.clay = new T.MeshStandardMaterial({ color: 0xbfc0c5, roughness: 0.58 })
     this.wire = new T.MeshBasicMaterial({ color: 0xb4dbec, wireframe: true })
-    this.outline = new T.BoxHelper(new T.Group(), 0xff8a46)
+    this.outline = new T.BoxHelper(new T.Group(), 0x91baff)
     this.outline.material.transparent = true
     this.outline.material.opacity = 0.58
     this.outline.visible = false

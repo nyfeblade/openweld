@@ -21,7 +21,7 @@ import { toPCM, rate } from './synth.js'
 import { vectorFrame } from './design.js'
 import { validate } from '../engine.js'
 import { midi, readMidi } from './midi.js'
-const shades = ['#ff915c', '#52d4bb', '#7bb8ff', '#c5a1ff', '#efa6cc', '#e8c461', '#69d8e9', '#9ed675']
+const shades = ['#a9c4ff', '#52d4bb', '#7bb8ff', '#c5a1ff', '#efa6cc', '#e8c461', '#69d8e9', '#9ed675']
 const tabs = {
   Sound: 'AudioWaveform',
   Mixer: 'SlidersVertical',
@@ -169,7 +169,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   dialog.style.width = '100vw'
   dialog.innerHTML = `<div id="psRoot">
  <div class="psNav">
- <div class="psBrand">${button('back', 'ChevronLeft', '', '', 'Return to 3D editor')}${icon('AudioWaveform')}<b>VOIDWELD</b><span>Sound</span></div>
+ <div class="psBrand">${button('back', 'ChevronLeft', '', '', 'Return to 3D editor')}${document.querySelector('#brand').innerHTML.replaceAll('vwSteel', 'psSteel').replaceAll('vwGlass', 'psGlass')}<span>Sound</span></div>
  <div class="psNavTabs">${Object.entries(tabs)
    .map(([name, i]) => button('tab:' + name, i, '<span>' + name + '</span>', '', name))
    .join('')}</div>
@@ -496,7 +496,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       target = clamp(mid, 0, Math.max(0, data.length / 2 - 2000))
     for (let channel = 0; channel < 2; channel++) {
       const cy = h * (channel ? 0.69 : 0.31),
-        color = channel ? '#ed995d' : '#6adecc'
+        color = channel ? '#9bbcff' : '#6adecc'
       g.strokeStyle = color
       g.lineWidth = 2
       g.beginPath()
@@ -527,7 +527,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           peak = Math.max(peak, Math.abs(data[i]))
       const u = clamp(1 + (20 * Math.log10(peak || 0.0001)) / 54)
       for (let j = 0; j < 38; j++) {
-        g.fillStyle = j / 38 < u ? (j >= 33 ? '#ff9650' : '#58d4ad') : '#454852'
+        g.fillStyle = j / 38 < u ? (j >= 33 ? '#f9df86' : '#58d4ad') : '#454852'
         g.fillRect(j * 6, 2 + k * 15, 5, 11)
       }
     }

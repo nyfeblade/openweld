@@ -13,3 +13,4 @@ textures/
 .env
 .env.*
 .DS_Store
+.voidweld/

@@ -10,13 +10,13 @@ dialog.psDesk {
   border: none;
   border-radius: 0;
   box-shadow: none;
-  background: #141518;
+  background: #0f1219;
 }
 #psRoot {
   --side: clamp(210px, 19.5vw, 326px);
   --light: #f1f1f4;
-  --gray: #999daa;
-  --edge: #303237;
+  --gray: #9fabbd;
+  --edge: #292f3b;
   min-height: 670px;
   height: 100%;
   display: grid;
@@ -54,10 +54,10 @@ dialog.psDesk {
   border-bottom: 1px solid var(--edge);
   padding: 0 16px;
   justify-content: space-between;
-  background: #17181c;
+  background: #10131a;
 }
 .psBrand > svg.lucide {
-  color: var(--orange);
+  color: var(--accent);
   width: 26px;
   height: 26px;
   stroke-width: 2.35;
@@ -83,21 +83,21 @@ dialog.psDesk {
   border-radius: 0;
 }
 .psNavTabs button.active {
-  color: #ff9864;
+  color: #b1caff;
 }
 .psNavTabs button.active:after {
   content: '';
   position: absolute;
   height: 2px;
   inset: auto 6px 0;
-  background: var(--orange);
+  background: var(--accent);
 }
 #psExports {
   position: absolute;
   top: 52px;
   right: 15px;
   z-index: 9;
-  background: #24252a;
+  background: #1d2330;
   border: 1px solid #44464d;
   box-shadow: 0 20px 55px #0008;
   padding: 7px;
@@ -122,7 +122,7 @@ dialog.psDesk {
 .psMonitor {
   position: relative;
   min-height: 0;
-  background: #090a0d;
+  background: #0b0e15;
   display: grid;
   grid-template-rows: minmax(0, 1fr) 36px;
   border-right: 1px solid var(--edge);
@@ -143,7 +143,7 @@ dialog.psDesk {
 #psCaption {
   justify-content: space-between;
   padding: 0 16px;
-  background: #191b20;
+  background: #161b25;
   font-size: 12px;
   font-weight: 570;
 }
@@ -158,7 +158,7 @@ dialog.psDesk {
   min-width: 0;
   min-height: 0;
   display: flex;
-  background: #1c1d22;
+  background: #171c26;
 }
 #psPanel {
   padding: 16px 22px 19px;
@@ -194,7 +194,7 @@ dialog.psDesk {
   gap: 1px;
   border-radius: 7px;
   padding: 3px;
-  background: #111216;
+  background: #10131a;
 }
 .psSegment button {
   font-size: 11px;
@@ -224,7 +224,7 @@ dialog.psDesk {
 .psForm label :is(select, input:not([type='range'], [type='checkbox'])) {
   width: 100%;
   font-size: 12px;
-  background: #282a31;
+  background: #242b39;
   color: #e4e6eb;
   min-height: 31px;
   padding: 6px 9px;
@@ -281,7 +281,7 @@ dialog.psDesk {
   padding: 12px;
   border: 1px solid #383a41;
   border-radius: 7px;
-  background: #22242a;
+  background: #1d2431;
 }
 .psMetrics b {
   font: 17px Mono;
@@ -308,12 +308,12 @@ dialog.psDesk {
 }
 .psAssets > div {
   padding: 8px 10px;
-  background: #25272c;
+  background: #202736;
   border-radius: 7px;
   overflow: hidden;
 }
 .psAssets > div > svg {
-  color: #ff995c;
+  color: #96bbff;
 }
 .psAssets span {
   flex: 1;
@@ -336,7 +336,7 @@ dialog.psDesk {
 }
 .psMixer > div {
   min-width: 82px;
-  background: #24262c;
+  background: #202736;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -376,8 +376,8 @@ dialog.psDesk {
   flex: none;
   height: 100%;
   width: 5px;
-  background: #111216;
-  box-shadow: 0 0 0 1px #383941;
+  background: #10131a;
+  box-shadow: 0 0 0 1px #303848;
 }
 .psFader input[type='range']::-webkit-slider-thumb {
   background: linear-gradient(#94979e, #4c5058 45%, #fff 45%, #fff 55%, #42474e 55%, #777984);
@@ -400,11 +400,11 @@ dialog.psDesk {
   padding-right: 5px;
 }
 .psNotes button {
-  background: #2b2d34;
+  background: #242b39;
   border-radius: 2px;
 }
 .psNotes button.psSharp {
-  background: #202126;
+  background: #1c2029;
 }
 .psNotes button:hover {
   background: #fff3;
@@ -413,7 +413,7 @@ dialog.psDesk {
   background: var(--ink);
 }
 .psBar {
-  background: #191a20;
+  background: #161b25;
   padding: 0 17px;
   justify-content: space-between;
   border-bottom: 1px solid var(--edge);
@@ -429,8 +429,8 @@ dialog.psDesk {
 }
 .psBar .psPlay {
   border-radius: 100%;
-  color: #211206;
-  background: var(--orange);
+  color: #0d1931;
+  background: var(--accent);
   width: 35px;
   height: 35px;
 }
@@ -456,7 +456,7 @@ dialog.psDesk {
 #psRoll {
   overflow: auto;
   min-height: 0;
-  background: #14151a;
+  background: #0f1219;
 }
 #psLines {
   position: relative;
@@ -466,7 +466,7 @@ dialog.psDesk {
 .psRuler {
   display: grid;
   grid-template-columns: var(--side) minmax(0, 1fr);
-  border-bottom: 1px solid #303139;
+  border-bottom: 1px solid #2c3545;
 }
 .psLane {
   height: clamp(45px, 6.6vh, 76px);
@@ -480,7 +480,7 @@ dialog.psDesk {
   top: 0;
   height: 30px;
   font: 10px Mono;
-  background: #202128;
+  background: #1a202b;
   color: #9ea1af;
 }
 .psRuler > div:first-child {
@@ -498,20 +498,20 @@ dialog.psDesk {
 .psLane > div:first-child,
 .psRuler > div:first-child {
   padding-inline: 12px;
-  border-right: 1px solid #383940;
+  border-right: 1px solid #2a3241;
 }
 #psRoot .psLane > div:first-child {
   gap: 5px;
-  background: #1b1d22;
+  background: #171c26;
 }
 #psRoot .psChosen > div:first-child {
-  background: #282a31;
+  background: #242b39;
   box-shadow: inset 3px 0 var(--ink);
 }
 .psLane button:not(.psName),
 .psMixer > div > div:last-child button {
   font: 11px Mono;
-  background: #31333c;
+  background: #303848;
   color: #bdc0cb;
   border-radius: 4px;
   min-width: 24px;
@@ -552,7 +552,7 @@ dialog.psDesk {
 }
 #psRoot button.solo {
   background: #d5a446;
-  color: #161415;
+  color: #0e1621;
 }
 [data-seek] {
   position: relative;
@@ -604,12 +604,12 @@ dialog.psDesk {
   top: 0;
   bottom: 0;
   pointer-events: none;
-  border-left: 1.5px solid #ff8246;
+  border-left: 1.5px solid #8db9ff;
   z-index: 3;
 }
 .psLine i {
   display: block;
-  background: #ff8246;
+  background: #8db9ff;
   clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
   width: 11px;
   height: 15px;
@@ -621,8 +621,8 @@ dialog.psDesk {
   padding: 0 16px;
   font-size: 11px;
   color: #abadb8;
-  border-top: 1px solid #303139;
-  background: #1c1d22;
+  border-top: 1px solid #2c3545;
+  background: #171c26;
 }
 .psFoot i {
   border-left: 1px solid #44464f;
@@ -635,7 +635,7 @@ dialog.psDesk {
   border-radius: 50%;
 }
 .psError {
-  color: #ff9979;
+  color: #98b3f4;
 }
 .psBusy :is(.psStage, .psBar, #psRoll) {
   pointer-events: none;
@@ -749,5 +749,30 @@ dialog.psDesk {
   }
   .psNav button {
     min-width: 18px;
+  }
+}
+
+#psRoot .psHead strong {
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+#psRoot .psNavTabs button.active {
+  background: linear-gradient(transparent, #7eafff0e);
+}
+#psRoot .psBrand > svg {
+  margin-left: 4px;
+}
+#psRoot .psFoot {
+  background: var(--dark);
+  color: #9daec7;
+}
+#psRoot .psBrand span {
+  color: #c1cee7;
+  font-weight: 500;
+  border-color: #394454;
+}
+@media (max-width: 750px) {
+  .psBrand > svg {
+    display: none;
   }
 }

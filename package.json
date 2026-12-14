@@ -1,15 +1,16 @@
 {
   "name": "voidweld",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Local agent-driven 3D authoring environment",
   "main": "dist/agent.mjs",
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node --test test.mjs test/realism.test.mjs test/updates.test.mjs",
     "build": "node build.mjs",
     "start": "node dist/agent.mjs serve Workspace/scene.json --open",
     "claude": "claude --mcp-config mcp.example.json",
     "test:mcp": "node --test test/mcp.test.mjs",
-    "verify": "npm test && npm run build && npm run test:mcp"
+    "verify": "npm test && npm run build && npm run test:mcp",
+    "release:pack": "npm run build && node scripts/release.mjs"
   },
   "keywords": [
     "3d",

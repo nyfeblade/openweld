@@ -1,3 +1,4 @@
+import { anatomy, sweep, rigChain, cleanFaces } from './realism/forms.js'
 import { dandelionGeometry } from './dandelion.js'
 import { editProduction, validateProduction } from './studio/plan.js'
 import { capture, instantiate } from './studio/library.js'
@@ -120,6 +121,24 @@ export function geometry(d, depth = 0) {
   count(detail, 0, 32)
   let g
   switch (type) {
+    case 'anatomy':
+    case 'sweep': {
+      const data =
+        type === 'anatomy' ? anatomy(d) : sweep(d.points, d.radii, d.rows, segments, { cap: d.caps !== false })
+      g = geometry(data, depth + 1)
+      const n = g.attributes.normal
+      for (let i = 0; i < (d.rows ?? (type === 'anatomy' ? 84 : 36)) + 1; i++) {
+        const a = i * ((d.segments ?? (type === 'anatomy' ? 64 : 40)) + 1),
+          b = a + (d.segments ?? (type === 'anatomy' ? 64 : 40))
+        const normal = new T.Vector3()
+          .fromBufferAttribute(n, a)
+          .add(new T.Vector3().fromBufferAttribute(n, b))
+          .normalize()
+        n.setXYZ(a, ...normal)
+        n.setXYZ(b, ...normal)
+      }
+      break
+    }
     case 'dandelion':
       g = dandelionGeometry(d)
       break
@@ -908,6 +927,25 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
           n.simulation.stats = metrics
         } finally {
           dispose(m)
+        }
+        break
+      }
+      case 'cleanFaces': {
+        requireOk(n?.kind === 'mesh', 'Select a triangle mesh to clean')
+        const g = geometry(n.geo)
+        try {
+          cleanFaces(n, g)
+        } finally {
+          g.dispose()
+        }
+        break
+      }
+      case 'rigChain': {
+        const model = build(s)
+        try {
+          rigChain(s, model, c, a)
+        } finally {
+          dispose(model)
         }
         break
       }

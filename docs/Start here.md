@@ -4,6 +4,12 @@ Open **Voidweld.html** in a WebGL 2 browser for the standalone editor. It keeps 
 
 Existing v1 scenes open directly. Exports use the new `.voidweld.json` extension. Browser drafts can be local to a single page, so export any existing draft before switching to the new editor.
 
+## Realism and updates
+
+Open **Examples/Anglerfish.html** for an interactive deep-sea study. Choose **Midnight · Anglerfish** or **Voidweld · Prism** from the project menu in the editor. Press `/` to find a command. Use **Realism review** to plan, inspect or run targeted repairs. The [guide](Guide.md#realism-review) includes an agent example.
+
+Launch the local app for signed [automatic updates](Guide.md#updates). The project menu has **Software updates**. Opening an HTML file alone uses the version on disk.
+
 ## Sound and dandelion
 
 Use the project menu for a new audio session or click **Sound** to score the current animation. Open **Examples/Dandelion.html** to inspect the botanical model. See the [studio guide](Guide.md#sound-studio) for controls and export settings.
@@ -30,7 +36,7 @@ claude --mcp-config mcp.example.json
 
 Check `/mcp` in Claude Code. Then try the following prompt on the sample project.
 
-> Use Voidweld to inspect Orbit. Make the orange panels cobalt blue and add a curious head tilt. Keep the original clips, render a preview and export orbit-blue.glb.
+> Use Voidweld to inspect Orbit. Make the blue panels silver and add a curious head tilt. Keep the original clips, render a preview and export orbit-blue.glb.
 
 The export goes into **Workspace/exports**. Keep the first terminal open to see live edits. Close it with Control C when finished. The session configuration leaves your persistent Claude Code settings unchanged.
 

@@ -1,3 +1,4 @@
+import { runQuality } from './realism/quality.js'
 import { production, track } from './studio/plan.js'
 import { dandelion } from './dandelion.js'
 import { dressWatch } from './meridian.js'
@@ -36,20 +37,20 @@ function kit(name) {
 export function orbit() {
   const { s, mat, node, mesh, box, ball, rod, line, ring, shell, clip } = kit('Orbit-07')
   const white = 'Ceramic',
-    orange = 'Tangerine',
+    enamel = 'Tangerine',
     rub = 'Graphite',
     black = 'Gasket',
     metal = 'Titanium',
     glass = 'Obsidian',
     led = 'Ion'
   mat(white, '#dcdcd7', 0.29, 0.12, { clearcoat: 0.22 })
-  mat(orange, '#ff6514', 0.29, 0.22, { clearcoat: 0.48 })
+  mat(enamel, '#436bbf', 0.29, 0.22, { clearcoat: 0.48 })
   mat(rub, '#30343c', 0.38, 0.52)
   mat(black, '#13161d', 0.5, 0.13)
   mat(metal, '#84939f', 0.24, 0.85)
   mat(glass, '#0c1b2b', 0.235, 0.42, { clearcoat: 0.25, clearcoatRoughness: 0.17 })
   mat(led, '#70fbff', 0.2, 0.1, { emissive: '#2cfcff', glow: 1.85 })
-  mat('Amber', '#ff9742', 0.25, 0.1, { emissive: '#ff4d00', glow: 1.3 })
+  mat('Amber', '#8cd0ff', 0.25, 0.1, { emissive: '#3875ea', glow: 1.3 })
   mat('Ink', '#29303c', 0.55, 0)
   delete s.materials.Porcelain
   const root = node('Orbit', null, [0, 0, 0], 'group', undefined, { label: 'Orbit-07' })
@@ -59,7 +60,7 @@ export function orbit() {
   box('HipCasing', pelvis, [0, 0.025, 0], [0.85, 0.36, 0.58], 0.16, rub)
   box('Belt', pelvis, [0, 0.025, 0.04], [0.92, 0.205, 0.6], 0.1, white)
   box('Buckle', pelvis, [0, 0.04, 0.342], [0.23, 0.128, 0.05], 0.025, black)
-  box('BuckleBar', pelvis, [0, 0.04, 0.373], [0.122, 0.04, 0.02], 0.01, orange)
+  box('BuckleBar', pelvis, [0, 0.04, 0.373], [0.122, 0.04, 0.02], 0.01, enamel)
   rod('Waist', chest, [0, 0.025, 0], 0.336, 0.2, black)
   ring('Trim', chest, [0, 0.04, 0], 0.333, 0.03, metal, [90, 0, 0])
   shell(
@@ -82,9 +83,9 @@ export function orbit() {
   )
   rod('Neck', chest, [0, 0.716, 0], 0.252, 0.25, rub)
   for (let i = 0; i < 3; i++)
-    ring('Collar' + i, chest, [0, 0.68 + i * 0.038, 0], 0.267, 0.018, i === 1 ? orange : black, [90, 0, 0])
+    ring('Collar' + i, chest, [0, 0.68 + i * 0.038, 0], 0.267, 0.018, i === 1 ? enamel : black, [90, 0, 0])
   box('ChestSeal', chest, [0, 0.355, 0.347], [0.616, 0.391, 0.107], 0.053, black, [-5, 0, 0])
-  box('ChestPlate', chest, [0, 0.358, 0.379], [0.574, 0.35, 0.095], 0.047, orange, [-5, 0, 0])
+  box('ChestPlate', chest, [0, 0.358, 0.379], [0.574, 0.35, 0.095], 0.047, enamel, [-5, 0, 0])
   for (let i = 0; i < 3; i++)
     box(
       'Vane' + i,
@@ -107,12 +108,12 @@ export function orbit() {
       [-5, 0, 0],
     )
   box('PackSeal', chest, [0, 0.36, -0.353], [0.889, 0.752, 0.371], 0.119, rub)
-  box('PackShell', chest, [0, 0.364, -0.491], [0.83, 0.69, 0.281], 0.113, orange)
+  box('PackShell', chest, [0, 0.364, -0.491], [0.83, 0.69, 0.281], 0.113, enamel)
   for (let i = 0; i < 5; i++)
     box('PackVent' + i, chest, [0, 0.236 + i * 0.063, -0.63], [0.466, 0.03, 0.016], 0.007, black)
   const dome = node('Helmet', head, [0, 0.526, 0], 'group')
   box('Crown', dome, [0, 0.02, -0.069], [1.684, 1.225, 1.351], 0.467, white)
-  box('DorsalPanel', dome, [0, 0.065, -0.225], [1.573, 1.102, 1.088], 0.393, orange)
+  box('DorsalPanel', dome, [0, 0.065, -0.225], [1.573, 1.102, 1.088], 0.393, enamel)
   box('Hood', dome, [0, 0.04, -0.269], [1.59, 1.105, 1.043], 0.385, white)
   // A sequence of superelliptical sections gives the visor a curved, continuous highlight.
   const visor = (id, m, width, height, z, depth, power) =>
@@ -147,9 +148,9 @@ export function orbit() {
     const ear = (id, dx, ra, len, m) => rod(id + k, dome, [dx * x, 0.027, -0.048], ra, len, m, [0, 0, 90])
     ear('Cup', 0.817, 0.38, 0.167, black)
     ear('Cuff', 0.867, 0.358, 0.145, metal)
-    ear('Audio', 0.907, 0.336, 0.167, orange)
+    ear('Audio', 0.907, 0.336, 0.167, enamel)
     ear('Inset', 0.994, 0.24, 0.012, rub)
-    ear('Cap', 1.004, 0.217, 0.028, orange)
+    ear('Cap', 1.004, 0.217, 0.028, enamel)
     ear('Hub', 1.021, 0.106, 0.017, black)
     ear('Signal', 1.031, 0.066, 0.017, led)
     for (let j = 0; j < 4; j++) {
@@ -184,7 +185,7 @@ export function orbit() {
         [x * (0.44 + 0.044 * i), -0.168, 0.754 - i * 0.011],
         [0.019, 0.043, 0.014],
         0.006,
-        orange,
+        enamel,
         [0, x * 16, -x * 18],
       )
     for (let j = 0; j < 3; j++)
@@ -200,7 +201,7 @@ export function orbit() {
     ball('Shoulder' + k, limb, [0, 0, 0], [0.163, 0.164, 0.181], rub)
     rod('Joint' + k, limb, [x * 0.147, 0, 0], 0.156, 0.18, black, [0, 0, 90])
     rod('Disk' + k, limb, [x * 0.164, 0, 0], 0.108, 0.068, metal, [0, 0, 90])
-    box('Pauldron' + k, limb, [x * 0.061, -0.039, 0], [0.423, 0.446, 0.491], 0.169, orange)
+    box('Pauldron' + k, limb, [x * 0.061, -0.039, 0], [0.423, 0.446, 0.491], 0.169, enamel)
     box('Strip' + k, limb, [x * 0.272, -0.072, 0], [0.018, 0.054, 0.21], 0.009, black)
     box('Indicator' + k, limb, [x * 0.283, -0.072, 0.042], [0.01, 0.021, 0.074], 0.004, led)
     rod('Sleeve' + k, limb, [0, -0.305, 0], 0.147, 0.26, metal)
@@ -224,7 +225,7 @@ export function orbit() {
       2.67,
       white,
     )
-    rod('CuffBand' + k, fore, [0, -0.358, 0], 0.193, 0.052, orange)
+    rod('CuffBand' + k, fore, [0, -0.358, 0], 0.193, 0.052, enamel)
     rod('Wrist' + k, fore, [0, -0.419, 0], 0.14, 0.087, rub)
     const hand = node('Hand_' + k, fore, [0, -0.423, 0], 'bone')
     box('Palm' + k, hand, [0, -0.093, 0], [0.285, 0.23, 0.304], 0.082, rub)
@@ -238,15 +239,15 @@ export function orbit() {
     const hip = node('Thigh_' + k, pelvis, [x * 0.262, -0.046, 0], 'bone', [0, -x * 6, x * 8])
     rod('Actuator' + k, hip, [0, -0.135, 0], 0.147, 0.273, black)
     rod('UpperLeg' + k, hip, [0, -0.167, 0], 0.196, 0.19, white, undefined, 0.216)
-    rod('LegBand' + k, hip, [0, -0.235, 0], 0.202, 0.036, orange)
+    rod('LegBand' + k, hip, [0, -0.235, 0], 0.202, 0.036, enamel)
     const knee = node('Knee_' + k, hip, [0, -0.347, 0], 'bone', [8, 0, -x * 6])
     ball('Hinge' + k, knee, [0, 0, 0], [0.203, 0.185, 0.192], black)
     rod('KneePin' + k, knee, [x * 0.168, 0, 0], 0.12, 0.082, metal, [0, 0, 90])
-    box('KneeShell' + k, knee, [0, -0.065, 0.106], [0.349, 0.24, 0.234], 0.091, orange)
+    box('KneeShell' + k, knee, [0, -0.065, 0.106], [0.349, 0.24, 0.234], 0.091, enamel)
     rod('Shin' + k, knee, [0, -0.204, 0], 0.17, 0.239, rub)
     const foot = node('Foot_' + k, knee, [0, -0.313, 0], 'bone', [-8, x * 10, -x * 2])
     box('Sole' + k, foot, [0, -0.192, 0.087], [0.531, 0.153, 0.778], 0.074, black)
-    box('Tread' + k, foot, [0, -0.105, 0.087], [0.528, 0.096, 0.773], 0.047, orange)
+    box('Tread' + k, foot, [0, -0.105, 0.087], [0.528, 0.096, 0.773], 0.047, enamel)
     box('Boot' + k, foot, [0, -0.004, 0.07], [0.519, 0.312, 0.723], 0.14, white)
     box('Toe' + k, foot, [0, -0.016, 0.25], [0.486, 0.238, 0.442], 0.113, white)
     box('Lace' + k, foot, [0, 0.113, 0.145], [0.343, 0.049, 0.11], 0.023, rub, [8, 0, 0])
@@ -255,7 +256,7 @@ export function orbit() {
   rod('Socket', dome, [0.485, 0.588, -0.134], 0.103, 0.116, rub)
   rod('Antenna', dome, [0.526, 0.804, -0.134], 0.029, 0.393, metal, [0, 0, -12])
   rod('Base', dome, [0.499, 0.679, -0.134], 0.049, 0.115, black, [0, 0, -12])
-  ball('Beacon', dome, [0.566, 1.003, -0.134], [0.091, 0.091, 0.091], orange)
+  ball('Beacon', dome, [0.566, 1.003, -0.134], [0.091, 0.091, 0.091], enamel)
   ring('BeaconRing', dome, [0.566, 1.003, -0.134], 0.087, 0.008, 'Amber', [90, 0, -12])
   for (let i = 0; i < 3; i++)
     box(
@@ -264,7 +265,7 @@ export function orbit() {
       [-0.09 + i * 0.09, 0.632, 0.089],
       [0.052, 0.004, 0.179],
       0.001,
-      orange,
+      enamel,
       [0, -18, 0],
     )
   function blink(a, t) {
@@ -676,3 +677,7 @@ export function meridian() {
   return dressWatch({ s, node, mesh, box, rod, mat, ring })
 }
 examples.meridian = meridian
+
+examples.anglerfish = () => runQuality(blank(), { subject: 'An anglerfish', action: 'build' }).doc
+import { emblem } from './emblem.js'
+examples.prism = emblem

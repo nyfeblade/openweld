@@ -1,3 +1,6 @@
+import { panels, commands } from './workspace.js'
+import { runQuality, plan } from './realism/quality.js'
+import { proofSheet } from './realism/proof.js'
 import { desk } from './studio/desk.js'
 import { assemblyPanel, filmPanel } from './filmPanel.js'
 import { resolvePose } from './performance.js'
@@ -346,6 +349,7 @@ function note(msg) {
   if (agent) inspect()
 }
 function top() {
+  $('#nodecount').textContent = state.nodes.length
   document.title = state.name + ' · Voidweld'
   put('#filename', '<span>' + esc(state.name) + '</span>' + icon('ChevronDown'))
   put(
@@ -511,7 +515,10 @@ function inspect() {
     return
   }
   const n = sel()
-  put('#insHead', 'Inspector' + grow + btn('studio', 'SlidersHorizontal', 'Studio settings'))
+  put(
+    '#insHead',
+    icon('Settings2') + 'Inspector' + grow + btn('studio', 'SlidersHorizontal', 'Studio settings'),
+  )
   let html = ''
   if (n) {
     let t = E.sample(n, mode === 'Rig' ? null : c(), frame)
@@ -883,7 +890,7 @@ function overlay() {
       if (n.kind === 'bone') {
         const o = view.model.objects[n.id],
           [x, y] = point(o),
-          color = n.id === selected ? '#ff8844' : '#90e4ff'
+          color = n.id === selected ? '#8aaeff' : '#90e4ff'
         if (o.parent.isBone) {
           let [a, b] = point(o.parent),
             dx = x - a,
@@ -1752,21 +1759,175 @@ async function act(action, el) {
       }
       break
     }
+    case 'updates': {
+      modal(
+        'Software updates',
+        connected
+          ? '<div id="upgrades" aria-live="polite">Reading the installed version…</div>'
+          : '<p>Standalone mode runs the HTML file you opened. To receive automatic updates, open the app with Launch Voidweld.command or start the local server.</p><p><a target="_blank" rel="noopener" href="https://github.com/nyfeblade/voidweld">Get the latest Voidweld app</a></p>',
+        null,
+      )
+      if (!connected) break
+      const area = $('#upgrades')
+      async function settings(action) {
+        try {
+          for (const b of area.querySelectorAll('button')) b.disabled = true
+          const response = await fetch(
+            '/updates',
+            action
+              ? {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action }),
+                }
+              : {},
+          )
+          if (!response.ok) throw Error((await response.text()) || 'Update unavailable')
+          const r = await response.json()
+          if (!area.isConnected) return
+          area.innerHTML =
+            '<h3>Voidweld ' +
+            esc(r.running) +
+            '</h3><p>' +
+            esc(r.message || 'No recent checks') +
+            '</p>' +
+            (r.restart
+              ? '<p>Restart the local server and reconnect any agents to use ' + esc(r.installed) + '.</p>'
+              : '') +
+            '<p>On launch the app checks signed releases from GitHub at most twice a day. Projects stay in place.</p>' +
+            '<label><input type="checkbox" id="autoUpdate" ' +
+            (r.auto ? 'checked ' : '') +
+            (r.disabled ? 'disabled' : '') +
+            '> Automatic updates' +
+            (r.disabled ? ' · paused by environment' : '') +
+            '</label>' +
+            '<div class="line"><button class="primary" id="checkUpdate">Check and install</button>' +
+            (r.canRollback ? '<button id="rollback" class="border">Restore previous</button>' : '') +
+            '</div>'
+          $('#autoUpdate').onchange = (e) => settings(e.target.checked ? 'on' : 'off')
+          $('#checkUpdate').onclick = () => settings('check')
+          if ($('#rollback')) $('#rollback').onclick = () => settings('rollback')
+          $('#modalerr').textContent = ''
+        } catch (e) {
+          if (area.isConnected) warn(e)
+        } finally {
+          for (const b of area.querySelectorAll('button')) b.disabled = false
+        }
+      }
+      await settings()
+      break
+    }
+    case 'commands':
+      commands({ modal, icon, act, warn })
+      break
+    case 'realism': {
+      const setting = plan(state.realism ?? { subject: state.name }).brief
+      modal(
+        'Realism review',
+        '<div id="quality"><div class="qualityLine"><label>Subject<input id="qsubject" maxlength="500" value="' +
+          esc(setting.subject) +
+          '"></label><label>Profile<select id="qtype">' +
+          ['animal', 'human', 'plant', 'product', 'general']
+            .map((n) => '<option ' + (n === setting.profile ? 'selected' : '') + '>' + n + '</option>')
+            .join('') +
+          '</select></label><label><input type="checkbox" id="qmotion" ' +
+          (setting.motion ? 'checked' : '') +
+          '> Motion</label></div><div class="line"><button type="button" id="qplan">Plan</button><button type="button" id="qreview">Review views</button><button type="button" id="qfix" class="primary">Run repairs</button></div><div id="qresult" aria-live="polite"></div></div>',
+        null,
+        '',
+        true,
+      )
+      const result = $('#qresult')
+      async function scan(action) {
+        const buttons = all('#quality button')
+        const opts = {
+          action,
+          subject: $('#qsubject').value,
+          profile: $('#qtype').value,
+          motion: $('#qmotion').checked,
+          clip: c().name,
+        }
+        if (!state.realism?.focus && sel()?.kind === 'mesh') opts.focus = selected
+        buttons.forEach((b) => (b.disabled = true))
+        $('#modalerr').textContent = ''
+        try {
+          if (action === 'plan') {
+            const { steps } = plan(opts)
+            result.innerHTML =
+              '<ol>' +
+              steps.map((x) => '<li>' + esc(x) + '</li>').join('') +
+              '</ol><p>Review is read-only. Run repairs saves this brief and applies compatible edits as one undo step. Select a surface before opening to inspect it in detail.</p>'
+            return
+          }
+          result.textContent = 'Inspecting geometry and rendering four angles…'
+          await new Promise((r) => setTimeout(r, 30))
+          if (!dialog.open || !result.isConnected) return
+          const { doc, result: q } = runQuality(state, opts)
+          if (action === 'refine') commit(doc, 'Realism repairs')
+          const m = q.metrics
+          const detail = q.history
+            .filter((h) => h.accepted)
+            .flatMap((h) => h.operations)
+            .map((o) => esc(o.id) + ' · ' + esc(JSON.stringify(o.props)))
+          const rows = q.issues.map((i) => '<li><b>' + esc(i.id) + '</b> · ' + esc(i.action) + '</li>')
+          result.innerHTML =
+            '<div class="qmetrics">' +
+            m.triangles.toLocaleString() +
+            ' triangles · ' +
+            m.texturedMajorSurfaces +
+            ' textured surfaces · ' +
+            m.bones +
+            ' bones · ' +
+            q.frames.length +
+            ' poses</div>' +
+            (detail.length ? '<p>Applied ' + detail.join('<br>') + '</p>' : '') +
+            (rows.length
+              ? '<ul>' + rows.join('') + '</ul>'
+              : '<p>Geometry checks complete. Inspect the form and lighting below.</p>') +
+            '<p>' +
+            esc(q.visualChecks[0]) +
+            '</p>'
+          if (!m.meshes) return
+          const review = await proofSheet(view, opts.focus ? opts : { ...opts, focus: q.brief.focus })
+          const warnings = review.metrics.flatMap((v) => v.warnings.map((w) => v.name + ' · ' + w))
+          result.innerHTML +=
+            '<img alt="Four views of the scene" src="' +
+            review.png +
+            '"><p>' +
+            warnings.map(esc).join('<br>') +
+            '</p>'
+        } catch (e) {
+          warn(e)
+        } finally {
+          buttons.forEach((b) => (b.disabled = false))
+          seek(frame, false)
+        }
+      }
+      $('#qplan').onclick = () => scan('plan')
+      $('#qreview').onclick = () => scan('review')
+      $('#qfix').onclick = () => scan('refine')
+      await scan('plan')
+      break
+    }
     case 'project':
       menu(el, [
         ['rename', 'Rename project', 'Pencil'],
         ['open', 'Open / import…', 'FolderOpen'],
         ['out:json', 'Save project', 'Save'],
+        ['realism', 'Realism review', 'Sparkles'],
         null,
         'Start a scene',
         ['example:blank', 'Blank scene', 'FilePlus'],
         ['example:session', 'New audio session', 'AudioWaveform'],
+        ['example:prism', 'Voidweld · Prism', 'Diamond'],
+        ['example:anglerfish', 'Midnight · Anglerfish', 'Sparkles'],
         ['example:dandelion', 'Dandelion at dusk', 'Sparkles'],
         ['example:orbit', 'Orbit-07', 'Boxes'],
         ['example:kelp', 'Ribbon bloom', 'Sparkles'],
         ['example:vessel', 'Helix vessel', 'Cylinder'],
         ['example:meridian', 'Meridian 36', 'Disc'],
         null,
+        ['updates', 'Software updates', 'RefreshCw'],
         ['keys', 'Keyboard shortcuts', 'Keyboard'],
       ])
       break
@@ -2459,6 +2620,7 @@ async function act(action, el) {
           ['Previous / next frame', '← · →'],
           ['Save project', '⌘ S'],
           ['Undo / redo', '⌘ Z · ⌘ ⇧ Z'],
+          ['Find command', '/'],
           ['Agent console', '⌘ K'],
         ]
           .map(([n, k]) => '<div class="line">' + n + grow + '<kbd>' + k + '</kbd></div>')
@@ -2771,6 +2933,7 @@ document.addEventListener('keydown', (e) => {
       e.metaKey || e.ctrlKey
         ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', s: 'out:json', k: 'agent', d: 'duplicate' }[k]
         : {
+            '/': 'commands',
             v: 'tool:select',
             g: 'tool:translate',
             s: 'tool:scale',
@@ -2947,3 +3110,5 @@ window.addEventListener('beforeunload', (e) => {
   }
 })
 init().catch(warn)
+
+panels()

@@ -21,6 +21,7 @@ test(
     const scene = join(dir, relative)
     const proc = spawn(process.execPath, [fromRoot(entry), mode, scene], {
       cwd: dir,
+      env: { ...process.env, VOIDWELD_AUTO_UPDATE: '0' },
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     const done = once(proc, 'exit')
@@ -67,15 +68,49 @@ test(
     const list = (await request('tools/list')).tools.map((x) => x.name).sort()
     assert.deepEqual(
       list,
-      ['apply', 'check', 'create', 'export', 'guide', 'preview', 'read', 'studio', 'texture', 'undo'].map(
-        (x) => 'voidweld_' + x,
-      ),
+      [
+        'apply',
+        'check',
+        'create',
+        'export',
+        'guide',
+        'preview',
+        'read',
+        'realism',
+        'studio',
+        'texture',
+        'undo',
+      ].map((x) => 'voidweld_' + x),
     )
     assert.match(await call('guide'), /voidweld_apply/)
     const start = await call('read')
     assert.equal(start.scene.nodes.length, 0)
     const legacy = await request('tools/call', { name: 'astra_read', arguments: {} })
     assert.deepEqual(JSON.parse(legacy.content[0].text), start)
+    const brief = await call('realism', { action: 'plan', subject: 'Make an anglerfish' })
+    assert.equal(brief.generator, 'anglerfish')
+    const live = process.env.VOIDWELD_TEST_RENDER === '1'
+    const fish = await request('tools/call', {
+      name: 'voidweld_realism',
+      arguments: { action: 'build', subject: 'Make an anglerfish', revision: start.revision, proof: live },
+    })
+    const result = JSON.parse(fish.content[0].text)
+    assert.equal(result.metrics.bones, 14)
+    assert.ok(result.history.length > 1)
+    if (live) {
+      assert.equal(fish.content[1].mimeType, 'image/png')
+      assert.equal(result.views.length, 4)
+      assert.ok(result.views.every((x) => x.pixels > 1000))
+    }
+    assert.match(
+      await call('realism', { action: 'refine', revision: start.revision, proof: false }, true),
+      /conflict/,
+    )
+    const review = await call('realism', { action: 'review', proof: false })
+    assert.equal(review.revision, result.revision)
+    assert.deepEqual(review.issues, [])
+    const restoredBlank = await call('undo', { revision: result.revision })
+    assert.equal(restoredBlank.revision, start.revision)
     const orbit = await call('create', { template: 'orbit', revision: start.revision })
     const operations = fileJSON(fromRoot('Orbit-patch.json'))
     const edited = await call('apply', { operations, revision: orbit.revision })

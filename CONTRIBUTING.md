@@ -19,3 +19,11 @@ Start with a small scene that demonstrates the behavior you want to change. Desc
 2. Add a regression test to `test.mjs` or `test/mcp.test.mjs` as appropriate. Keep older scenes readable. A rejected edit should preserve the previous scene.
 3. For a visual change, compare a fixed camera and pose before and after. Check the standalone editor and the local server. For a new operation, include a small example in Guide.md.
 4. Keep generated builds, local settings, private scenes and logs out of the patch. If dependencies change, review their terms and update the build's notices and checked-in notices together.
+
+## Stable builds
+
+Run `npm run verify` and inspect the examples before packaging. Use `VOIDWELD_AUTO_UPDATE=0` while testing a local development server to suppress network checks. A build from source requires no release credentials.
+
+The official distribution uses a pinned Ed25519 public key in `scripts/release-public.pem`. A maintainer increments the package version and the runtime VERSION together, then runs `npm run release:pack` with the matching private key file outside the checkout. The default is `~/.config/voidweld/release-signing.pem`. Set `VOIDWELD_SIGNING_KEY` to use another file. Commit the two files under `releases` together with the corresponding source. Never commit the private key.
+
+Forks distributing independent updates should set their own HTTPS origin in `src/updates.js` and replace the public key before building. Only a new app download changes the trusted launcher, its origin and verification key. Changes to the launcher itself require a fresh installation.

@@ -18,8 +18,9 @@ const sound = await pack('src/studio/soundWorker.js')
 const score = await pack('src/scoreWorker.js')
 const drape = await pack('src/clothWorker.js')
 let html = readFileSync('index.html', 'utf8')
-    .replace('/*ICON*/', Buffer.from(logo).toString('base64'))
-    .replace('<!--LOGO-->', logo.replace('<svg ', '<svg width="32" height="30" aria-hidden="true" ')),
+    .replace('/*ICON*/', readFileSync('docs/brand/mark-small.svg').toString('base64'))
+    .replace('<!--LOGO-->', logo.replace('<svg ', '<svg width="32" height="30" aria-hidden="true" '))
+    .replace('<!--WORDMARK-->', readFileSync('docs/brand/wordmark.svg', 'utf8')),
   js = await pack('src/ui.js', {
     define: {
       __AUDIO_SOURCE__: JSON.stringify(sound),
@@ -34,7 +35,7 @@ writeFileSync(
 )
 if (!process.argv.includes('--ui'))
   writeFileSync(
-    out + 'agent.mjs',
+    out + 'runtime.mjs',
     await pack('src/node.js', {
       format: 'esm',
       platform: 'node',
@@ -46,6 +47,16 @@ if (!process.argv.includes('--ui'))
     }),
   )
 if (!process.argv.includes('--ui')) {
+  writeFileSync(
+    out + 'agent.mjs',
+    await pack('src/launcher.js', {
+      format: 'esm',
+      platform: 'node',
+      target: 'node22',
+      external: ['./runtime.mjs'],
+      define: { __PUBLISHER__: JSON.stringify(readFileSync('scripts/release-public.pem', 'utf8')) },
+    }),
+  )
   let worker = await pack('src/worker.js')
   writeFileSync(
     out + 'renderer.html',
@@ -89,3 +100,11 @@ writeFileSync(out + 'Start here.md', readFileSync('docs/Start here.md'))
 const config = JSON.parse(readFileSync('mcp.example.json', 'utf8'))
 config.mcpServers.voidweld.args[0] = 'agent.mjs'
 writeFileSync(out + 'mcp.example.json', JSON.stringify(config, null, 2) + '\n')
+
+const fishViewer = await pack('examples/anglerfish/view.js')
+writeFileSync(
+  out + 'Examples/Anglerfish.html',
+  readFileSync('examples/anglerfish/template.html', 'utf8')
+    .replace('<!--MARK-->', () => logo)
+    .replace('/*viewer*/', () => fishViewer.replace(/<\/script/gi, '<\\/script')),
+)

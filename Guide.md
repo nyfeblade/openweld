@@ -2,6 +2,85 @@
 
 Voidweld is a local 3D authoring studio with a versioned JSON scene format. An agent can read a scene, change it in one transaction, evaluate poses, inspect rendered images and export the result. The editor and the agent use the same geometry and motion code. No login, API key, cloud renderer or bundled language model is involved.
 
+## Realism review
+
+Try the examples **Midnight · Anglerfish** or **Voidweld · Prism** from the project menu. Press `/` for command search. Drag a panel edge to resize it or double-click to reset. Choose **Realism review** for the selected project. **Plan** suggests modeling steps, **Review views** inspects the current scene, and **Run repairs** stores the brief and applies compatible changes in one undo step. A selected mesh supplies a default close-up when the saved brief has no focus.
+
+### For agents
+
+Use this workflow for a realistic brief. Respect stylized requests. Read the scene and preserve existing work first. Run `voidweld_realism` even when the user gives only a subject. Use the following loop without asking for more detail after every step.
+
+1. Call `plan` with a specific subject. Choose `animal`, `human`, `plant`, `product` or `general` if automatic classification misses. Identify the reference silhouette, scale, distinctive parts, contacts and motion requirements. State any inferred proportions.
+2. Call `build` with the current revision and an operations array. Include the major sections, secondary forms, material assignments and UVs. Set `landmarks` to required node IDs. Use `proportions` to check aspect ratios and `contacts` for landmarks that must stay together in motion. Set `focus` to the most distinctive part. The anglerfish generator can build directly in an empty scene. For other subjects the agent supplies the design. Use `refine` with operations for existing work.
+3. Study both the text report and image. Look at proportions and negative space before surface detail. Check intersections, silhouette faceting, material separation, texture scale, deformation and lighting. Compare against references from more than one angle. If the client cannot see images, save a PNG for a vision-capable reviewer and disclose the gap.
+4. Address repair findings in order of visual importance. Use `refine` with the latest revision. Finish shape edits before binding a mesh. Inspect the result again with `review` and use additional views or frames via `voidweld_preview` for anything obscured. Continue until remaining differences are resolved or report the specific limitation. Export the editable scene and requested assets. A technical pass is never a claim of photographic accuracy.
+
+The following commands run from the application directory. A new file needs no revision. For existing scenes use the revision returned by `read` or the previous update, including its embedded quotes. MCP uses the same options as the JSON argument. The updater and project commands keep the working directory unchanged.
+
+```sh
+node agent.mjs realism midnight.json "Make an anglerfish"
+node agent.mjs realism midnight.json '{"action":"review","detail":true}' views.png
+node agent.mjs export midnight.json midnight.glb
+node agent.mjs export midnight.json midnight.png '{"stage":"abyss","yaw":-0.63,"frame":25,"width":2560,"height":1664}'
+node agent.mjs export midnight.json midnight.mp4 '{"stage":"abyss","seconds":8,"fps":30,"width":1920,"height":1080}'
+```
+
+Here is an example for a new flexible form. The first pass creates a tapered section and a local ridge. The second pass binds the refined surface to an animated chain. Replace the revision with the exact response value from the first pass. For MCP include a revision on both calls.
+
+```json
+{
+  "action": "build",
+  "subject": "A flexible antenna",
+  "profile": "animal",
+  "motion": false,
+  "landmarks": ["Body"],
+  "focus": "Body",
+  "proportions": [{"id":"Body","axes":["y","x"],"min":2.3,"max":4.5}],
+  "operations": [
+    {"op":"material","id":"Hide","props":{"color":"#6a645e","roughness":0.49}},
+    {"op":"add","node":{"id":"Body","kind":"mesh","mat":"Hide","geo":{"type":"anatomy","rings":[[-1,0.04,0.06],[0,0.33,0.25],[1,0.08,0.09]],"forms":[[0.48,0.23,0.16,0.12,0.08]],"rows":8,"segments":12}}}
+  ]
+}
+```
+
+```json
+{
+  "action": "refine",
+  "revision": "REPLACE_WITH_REVISION",
+  "motion": true,
+  "operations": [{"op":"rigChain","id":"Bend","meshes":["Body"],"points":[[0,-1,0],[0,0,0],[0,1,0]],"axis":2,"degrees":8,"cycles":2}]
+}
+```
+
+### Shapes and review options
+
+- **anatomy** interpolates rings of height, X radius, Z radius and optional X and Z center. Each localized form is an array of height fraction, angular fraction in turns, height spread, angular spread and signed depth. Increasing height gives outward normals. Use positive radii.
+- **sweep** accepts XYZ `points` and varying positive `radii`. It transports the cross section along the path. Both forms use `rows`, `segments` and `caps`. Use the **Mottled hide**, **Cuticle** and **Fin membrane** finishes for baked color, roughness and tangent-space normals.
+- **rigChain** creates 2–64 bones from world-space points, binds unparented meshes without existing tracks or skin, and adds a phase-shifted loop. Rotation axis is 0, 1 or 2. Use `degrees`, `cycles` and `phase` for amplitude, loop count and phase lag in radians.
+- **cleanFaces** filters zero-area triangles from direct mesh indices. Vertices and bindings stay in order. Check non-manifold edges and winding manually. Open boundaries can be intentional.
+- **contacts** accepts entries like `{"a":{"id":"Tip","vertex":71},"b":{"id":"Socket"},"max":0.002}`. Omit a vertex index to use the node origin. The report measures maximum sampled world distance. Proportions use the world-aligned box at frame zero. Motion samples up to nine evenly spaced frames on the selected clip. A passing sample can miss an issue between frames.
+- **pixels** sets an approximate subject size of 256–8192 pixels, default 1800. Curvature estimates control tessellation. The anglerfish also accepts an integer `seed` and `gape` and `lure` multipliers from 0.75 to 1.25. Its surface loop measures a sampled 97.5th percentile deviation against the analytic body at up to three densities. Generic section and sweep curves use local second differences.
+- **passes** limits the automatic edit loop to 1–5 iterations, default 3. It can add UV projection, apply finishes inferred from names, improve primitive sampling, soften product edges and clean collapsed faces. It avoids resampling pinned or bound vertex layouts. Candidate edits are discarded if new repair categories appear or measured problems fail to improve. Topology inspection is limited to 350,000 triangles per surface and 1.1 million per pass. Skips are reported.
+- **proof** defaults to true. A local Chromium renderer fits four views and measures silhouette coverage, cropping, contrast and high or low clipping. It adjusts wide-shot zoom up to twice. PNGs appear alongside the scene or directly in MCP. `proof:false` skips rendering. A renderer failure leaves geometry available and reports the problem. A focus crop intentionally includes surrounding parts.
+- **stage** can be `abyss` or `portrait` on a single PNG or MP4 export. This separate real-time pass uses an orbit camera, shadows, and optional marine haze and particles. Use `yaw` and `pitch` in radians for a still and `zoom` for framing. Export regular contact sheets without a stage. Stage video uses `off` or `studio` for sound. It supports 64–4096 pixels per side and 1–60 fps up to 60 seconds. GLB carries the model, materials and animation. The camera treatment and atmospheric effects are rendered separately.
+
+## Updates
+
+The launcher in 2.1 and later checks the stable release in this project's GitHub repository when you start the local server or MCP, at most once per 12 hours. It sends no scene data. Updates are downloaded in the background, signature and file hashes are verified, and a runtime self-test runs before activation. Restart the server and reconnect MCP to pick up a new version. Projects and application source are never overwritten. A downloaded runtime lives under `.voidweld` next to `agent.mjs`. Direct imports from source use the checkout. Opening the standalone HTML file directly always uses that file's bundled version.
+
+Open **Software updates** in the connected editor's project menu. You can also use these commands.
+
+```sh
+node agent.mjs update status
+node agent.mjs update check
+node agent.mjs update off
+node agent.mjs update on
+node agent.mjs update rollback
+```
+
+The manual check also installs a newer verified version. Rollback restores the prior runtime and turns automatic updates off. Set `VOIDWELD_AUTO_UPDATE=0` before starting a process to suppress background checks. Offline launches keep working. To upgrade an earlier app, extract the latest package in a separate folder and point the new agent and editor at your existing scene.
+
+
 ## Start
 
 These commands run from the built distribution. From a source checkout, run `npm ci` and `npm run build` in the repository first, then change into `dist`. The Nova and Solace examples below document controls for compatible character rigs. The personal project files are separate from this engine distribution.
@@ -178,10 +257,11 @@ The server works without a browser window. Start the editor separately if you wa
 | --- | --- |
 | voidweld_guide | Read this manual. |
 | voidweld_read | Return a revision and summary. Request ids, material, clip, or full for details. Summary rows contain ID, kind, parent, geometry type and material. |
-| voidweld_create | Replace the current document using template and revision. Templates are blank, session, dandelion, orbit, kelp, vessel and meridian. |
+| voidweld_create | Replace the current document using template and revision. Templates are blank, session, anglerfish, prism, dandelion, orbit, kelp, vessel and meridian. |
 | voidweld_apply | Submit operations and the exact revision string returned by read, including any embedded quotes. The full batch must build successfully before a write. |
 | voidweld_texture | Embed a file from the textures folder using material, channel, filename and revision. |
 | voidweld_studio | Read the editable arrangement, resolved cues, instrument catalog or measured levels. |
+| voidweld_realism | Plan, build, refine or review the scene using the realism workflow. |
 | voidweld_check | Pass clip, frames, ids and optional detail. Inspect world bounds per frame and requested transforms at the final sample. Detail checks for welded edge counts and coincident triangle vertices. |
 | voidweld_preview | Return a PNG directly to the client. Supports camera, position, lookAt, zoom, views, frames, samples, width, height and transparent. |
 | voidweld_export | Supply name such as prototype.glb, sheet.png or spot.mp4. Writes to exports beside the project. Reusing a name replaces that export. |

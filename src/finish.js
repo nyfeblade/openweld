@@ -17,6 +17,9 @@ export const finishes = [
   'Skin pores',
   'Knurled',
   'Scuffed',
+  'Mottled hide',
+  'Fin membrane',
+  'Cuticle',
 ]
 export function bake(finish, amount = 0.56) {
   if (!finish || finish === 'Plain' || !finishes.includes(finish)) return {}
@@ -30,8 +33,11 @@ export function bake(finish, amount = 0.56) {
     'Skin pores',
     'Knurled',
     'Scuffed',
+    'Mottled hide',
+    'Fin membrane',
+    'Cuticle',
   ].includes(finish)
-  const n = 512,
+  const n = finish === 'Mottled hide' ? 1024 : 512,
     tau = Math.PI * 2,
     values = new Float32Array(n * n)
   let seed = 1729
@@ -69,6 +75,39 @@ export function bake(finish, amount = 0.56) {
         c = noise(u, v, 64),
         d = noise(u, v, 190),
         f
+      if (finish === 'Mottled hide' || finish === 'Cuticle' || finish === 'Fin membrane') {
+        const wet = finish === 'Mottled hide',
+          web = finish === 'Fin membrane'
+        const ridge = web ? Math.cos(tau * (v * 37 + a * 0.42)) : Math.sin(tau * (u * 23 + a + 2 * b))
+        const pore = Math.max(0, (0.42 - d) * 2) ** 1.65,
+          freckle = Math.min(1, Math.max(0, (c + 0.32 * b - 0.95) * 7))
+        const crease = Math.exp(-(((b + 0.24 * c - 0.6) * 25) ** 2))
+        const fleck = noise(u, v, 310) - 0.5
+        const pigment =
+          0.38 * (a - 0.5) +
+          0.42 * (b - 0.5) +
+          0.29 * (c - 0.5) +
+          0.25 * (d - 0.5) +
+          0.23 * fleck -
+          0.28 * pore +
+          0.33 * freckle -
+          0.11 * crease
+        const value = web ? 0.75 + 0.15 * ridge + 0.26 * pigment : 0.62 + pigment
+        const warm = wet ? 44 * (b - 0.5) + 23 * freckle : 0
+        const shade = 255 * (1 + amount * (value - 1))
+        color.data.set([shade + warm, shade, shade - warm, 255], 4 * i)
+        h[i] =
+          0.23 * c +
+          0.34 * d +
+          0.155 * grain +
+          0.22 * fleck +
+          0.1 * freckle -
+          0.28 * pore -
+          0.16 * crease +
+          (web ? 0.28 : 0.031) * ridge
+        strength = wet ? 1.18 : web ? 0.41 : 0.55
+        continue
+      }
       if (finish === 'Brushed') {
         f = 0.65 * values[y] + grain * 0.14 + d * 0.21
         strength = 0.14
