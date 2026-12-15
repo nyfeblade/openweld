@@ -1,4 +1,4 @@
-import { field } from './field.js'
+import './player.js'
 const $ = (s) => document.querySelector(s)
 const all = (s) => [...document.querySelectorAll(s)]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -25,7 +25,9 @@ matchMedia('(max-width:790px)').onchange = () => menu(false)
 
 const gallery = $('#gallery')
 function slide(direction) {
-  const width = gallery.children[1].offsetLeft - gallery.children[0].offsetLeft
+  const projects = all('.project:not([hidden])')
+  if (projects.length < 2) return
+  const width = projects[1].offsetLeft - projects[0].offsetLeft
   const end = gallery.scrollWidth - gallery.clientWidth
   const at = gallery.scrollLeft
   const next = direction > 0 && at >= end - 2 ? 0 : direction < 0 && at <= 2 ? end : at + width * direction
@@ -42,6 +44,17 @@ function choices(key, select) {
       select(button.dataset[key])
     }
 }
+function arrows() {
+  const disabled = gallery.scrollWidth <= gallery.clientWidth + 1
+  $('.arrows').setAttribute('aria-disabled', String(disabled))
+  $('#prev').disabled = $('#next').disabled = disabled
+}
+new ResizeObserver(arrows).observe(gallery)
+choices('filter', (type) => {
+  for (const card of all('.project')) card.hidden = type !== 'all' && card.dataset.type !== type
+  gallery.scrollLeft = 0
+  arrows()
+})
 choices('preview', (name) => {
   for (const img of all('[data-screen]')) img.hidden = img.dataset.screen !== name
   $('.screen').setAttribute('aria-label', 'Enlarge ' + name + ' preview')
@@ -130,13 +143,6 @@ window.addEventListener('pagehide', () => {
   if (dialog.open) dialog.close()
 })
 
-const waves = $('#field')
-let repaint
-new ResizeObserver(() => {
-  clearTimeout(repaint)
-  repaint = setTimeout(() => field(waves), 60)
-}).observe(waves.parentElement)
-
 function fallback() {
   $('#bot').hidden = true
   $('.poster').hidden = false
@@ -163,4 +169,12 @@ async function orbit() {
   const { start } = await import('./orbit.js')
   start($('.stage'), context)
 }
-orbit().catch(fallback)
+const stage = $('#robot').content.firstElementChild
+let started = false
+$('#orbit').onclick = () => {
+  preview('Orbit-07', 'Drag to rotate. Double-click to reset the view.', stage)
+  if (!started) {
+    started = true
+    orbit().catch(fallback)
+  }
+}

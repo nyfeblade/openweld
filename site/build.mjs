@@ -1,8 +1,11 @@
 // Build from the same signed package visitors download. No server code is served.
 import { statSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, basename } from 'node:path'
 import { build } from 'esbuild'
-import { unzipSync } from 'fflate'
+import { unzipSync, gzipSync, strToU8 } from 'fflate'
+import { resonance } from './resonance.js'
+import { validate } from '../src/engine.js'
+import { arrange } from '../src/studio/craft.js'
 import * as icons from 'lucide'
 import { digest, manifest } from '../src/updates.js'
 
@@ -26,16 +29,26 @@ for (const [file, name] of Object.entries({
   mkdirSync(join(out, path, '..'), { recursive: true })
   writeFileSync(join(out, path), data)
 }
+// Use the editor's embedded project mode. It never overwrites a user's studio draft.
+const doc = resonance()
+doc.production = arrange(doc, { action: 'compose', style: 'tides' })
+validate(doc)
+const json = JSON.stringify(doc)
+const packed = Buffer.from(gzipSync(strToU8(json))).toString('base64')
+const editor = readFileSync(join(out, 'studio/index.html'), 'utf8')
+const tag = '<script type="application/octet-stream" id="bundledScene">' + packed + '</script>'
+const split = editor.lastIndexOf('<script>')
+if (split < 0) throw Error('Missing studio script')
+mkdirSync(join(out, 'resonance'))
+writeFileSync(join(out, 'resonance/index.html'), editor.slice(0, split) + tag + editor.slice(split))
+writeFileSync(join(out, 'resonance/Resonance.openweld.json'), json + '\n')
 writeFileSync(join(out, 'OpenWeld-App.zip'), zip)
 cpSync('site/media', join(out, 'media'), { recursive: true })
 for (const [from, to] of Object.entries({
   'docs/openweld.svg': 'openweld.svg',
   'docs/brand/mark-small.svg': 'favicon.svg',
-  'docs/banner.png': 'banner.png',
   'docs/dandelion.jpg': 'dandelion.jpg',
   'docs/anglerfish.jpg': 'midnight.jpg',
-  'docs/studio.jpg': 'studio.jpg',
-  'docs/sound.jpg': 'sound.jpg',
   'docs/sprites.png': 'sprites.png',
   'docs/meridian.jpg': 'meridian.jpg',
   'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2': 'inter.woff2',
@@ -56,20 +69,26 @@ function icon(_, name) {
     .join('')
   return `<svg class="icon i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`
 }
-const html = readFileSync('site/index.html', 'utf8')
+let html = readFileSync('site/index.html', 'utf8')
   .replaceAll('{{version}}', meta.version)
   .replace(/\{\{icon:(\w+)\}\}/g, icon)
-writeFileSync(join(out, 'index.html'), html)
-await build({
-  entryPoints: ['site/main.js', 'site/orbit.js', 'site/style.css'],
+const bundle = await build({
+  entryPoints: ['site/main.js', 'site/style.css'],
+  entryNames: '[name]-[hash]',
+  metafile: true,
   outdir: out,
   bundle: true,
   minify: true,
   format: 'esm',
   target: 'es2022',
-  external: ['./media/*', './orbit.js'],
+  splitting: true,
+  external: ['./media/*'],
   logLevel: 'info',
 })
+for (const [file, info] of Object.entries(bundle.metafile.outputs)) {
+  if (info.entryPoint) html = html.replace('./' + basename(info.entryPoint), './' + basename(file))
+}
+writeFileSync(join(out, 'index.html'), html)
 // Catch broken relative links, assets and section anchors before publication.
 if (html.includes('{{')) throw Error('Unresolved website placeholder')
 for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {

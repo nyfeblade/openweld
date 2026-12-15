@@ -138,7 +138,6 @@ export function start(stage, context) {
     pitch = 0,
     time = 0
   let visible = true,
-    covered = false,
     pending = 0,
     lastTime = 0
   const motion = stage.querySelector('.motion')
@@ -200,7 +199,7 @@ export function start(stage, context) {
     if (playing) request()
   }
   function request() {
-    if (!pending && visible && !covered && !document.hidden) pending = requestAnimationFrame(tick)
+    if (!pending && visible && !document.hidden) pending = requestAnimationFrame(tick)
   }
   function resize() {
     const { width, height } = canvas.getBoundingClientRect()
@@ -264,7 +263,7 @@ export function start(stage, context) {
     button.onclick = () => changeMode(button.dataset.mode)
   function visibility() {
     lastTime = 0
-    if (!visible || covered || document.hidden) {
+    if (!visible || document.hidden) {
       cancelAnimationFrame(pending)
       pending = 0
     } else request()
@@ -274,13 +273,8 @@ export function start(stage, context) {
     visible = entry.isIntersecting
     visibility()
   }).observe(stage)
-  const dialog = document.querySelector('dialog')
-  const watchDialog = () => {
-    covered = dialog.open
-    visibility()
-  }
-  new MutationObserver(watchDialog).observe(dialog, { attributes: true, attributeFilter: ['open'] })
-  watchDialog()
+  // This viewer only runs inside the Orbit dialog. Its intersection observer
+  // suspends rendering when the scene is detached from the page.
   canvas.addEventListener('webglcontextlost', () => {
     playing = false
   })
