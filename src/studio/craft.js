@@ -131,7 +131,10 @@ export function arrange(doc, options) {
     let end = 0
     for (const t of p.tracks)
       for (const q of t.cues) if (!q.trigger || q.trigger === 'time') end = Math.max(end, q.time + q.duration)
-    p.seconds = Math.max(!doc.production || replace === true ? 2 : p.seconds, Math.min(60, round(end + 0.55)))
+    p.seconds = Math.max(
+      !doc.production || replace === true ? 2 : p.seconds,
+      Math.min(180, round(end + 0.55)),
+    )
   }
   return validateProduction(p)
 }

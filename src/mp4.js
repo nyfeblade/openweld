@@ -210,7 +210,11 @@ export async function encodeFilm(film, { progress = () => {}, cancelled = () => 
     width,
     height,
     framerate: fps,
-    bitrate: Math.min(64000000, Math.ceil(width * height * fps * 0.415)),
+    bitrate: Math.min(
+      64000000,
+      Math.floor((290e6 * 8 * fps) / frames),
+      Math.ceil(width * height * fps * 0.415),
+    ),
     latencyMode: 'realtime',
     avc: { format: 'avc' },
   }

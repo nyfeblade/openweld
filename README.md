@@ -16,6 +16,12 @@ Unzip the app and open **OpenWeld.html** to work offline. For a connected editor
 
 ## Made with OpenWeld
 
+[![Echoes, a diving robot in a lost city](site/media/echoes.jpg)](https://nyfeblade.github.io/openweld/media/echoes.mp4)
+
+**Echoes** follows a little explorer into a submerged city. The project contains 22 shots, ten audio tracks and a playable dive. [Watch the film](https://nyfeblade.github.io/openweld/media/echoes.mp4) · [Play the game](https://nyfeblade.github.io/openweld/expedition/) · [Edit the project](https://nyfeblade.github.io/openweld/echoes/)
+
+Open **Production lab** to test camera positions, match a reference, render a storyboard, generate terrain, simulate contacts, export a flight game or merge checkpoints. [Read the lab guide](Guide.md#production-lab).
+
 Each film opens in the browser with its camera keys, geometry and score ready to edit. Select **Play** to watch the edit. Use the back arrow for the modeling workspace. Save a project file before closing an example. You can also choose these projects from the app menu.
 
 | Open project | Watch film | What to try |
@@ -26,7 +32,7 @@ Each film opens in the browser with its camera keys, geometry and score ready to
 
 The [Director guide](Guide.md#director) shows how to author camera moves and preview a shot by time. [Sound](Guide.md#processing-and-phrase-editing) covers polyphonic editing, channel inserts and beat-based operations.
 
-The hosted editor runs in your browser with WebGL 2. It supports project files and JSON batches in the Agent console. H.264 and AAC export depend on browser support. Use the local package for live agent access, file synchronization and signed automatic updates.
+The hosted editor runs in your browser with WebGL 2. It supports project files and JSON batches in the Agent console. H.264 and AAC export depend on browser support. Start the local package for live agent access, file synchronization and signed automatic updates. To share a local project with the hosted editor, choose **Pair with GitHub Pages** in the local app and approve the connection.
 
 ## Realism review
 
@@ -116,6 +122,7 @@ New connections use the server name `openweld` and tools such as `openweld_read`
 
 | Tools | Purpose |
 | --- | --- |
+| `openweld_review` | Compare camera candidates, check movement and mix balance, and match framing to an image. |
 | `openweld_realism` | Plan, build, inspect and refine a realistic asset. Returns findings and rendered views. |
 | `openweld_read`, `openweld_guide` | Read the current scene revision, selected nodes and command reference. |
 | `openweld_create`, `openweld_apply`, `openweld_undo` | Start a scene, submit a batch of edits, or swap the current and previous disk revisions. |

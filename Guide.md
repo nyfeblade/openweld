@@ -106,9 +106,60 @@ node agent.mjs export scene.json lookout.glb
 node agent.mjs undo scene.json
 ```
 
+## Production lab
+
+Open **Production lab** under the scene tree. Each operation can also be made through the Agent console. Checkpoints and merge controls are in **Versions**. The browser stores named checkpoints on the current device and origin. To branch, restore the shared starting checkpoint, make an edit and save another checkpoint. To merge someone else's project file, first select the checkpoint you both started from. Merge compares fields and ID-addressed collections. Conflicting edits and competing changes to ordered arrays need manual resolution. Download a portable copy for backups.
+
+### Review and refine
+
+Call `openweld_review` after building the first pass. It returns measurements and proposed `ops` without writing. Preview proposals, or pass `apply:true` and a fresh `revision` to commit the selected candidate. Check the resulting frames and listen to the score before delivery. Keep intentional crops and unusual mixes when the brief calls for them.
+
+- `{"action":"camera","samples":16}` tests the line of sight to tracked origins against opaque static geometry at each sampled pose. Ten candidate yaw offsets compete per shot. Use `subject` for an explicit target. Near-crop counts compare vertical extent to field height. Transparent, skinned and morphing surfaces are excluded from blocker tests. Inspect untracked shots separately.
+- `{"action":"motion","ids":["Foot_L","Foot_R"],"ground":0,"tolerance":0.025,"samples":120}` reports joint travel, sliding within the contact band, penetration and peak speed and acceleration. Choose markers at contact points.
+- `{"action":"mix"}` measures sample peaks, stereo balance, three frequency bands, pitch use and a likely key. Suggested EQ and master trims are starting points. Check both mono and stereo.
+- `{"action":"match","time":0,"rounds":2,"reference":"data:image/png;base64,…"}` needs an existing Director key and an embedded PNG, WebP or JPEG. Each round renders eight variations around the closest candidate. Search compares color and edges at several scales and adjusts yaw, tilt, field and exposure. It does not infer hidden geometry.
+- `node agent.mjs review scene.json camera` runs the same check locally. Supply extra options as a final JSON argument. **Storyboard** renders the midpoint of each cut to a printable PNG, up to 48 shots.
+
+### Procedural sets and motion
+
+Generate repeatable landscapes, trees and set dressing in **Generate**. Save a recipe as an editable JSON batch. Review imported recipes before applying. For example, try this array in a blank project.
+
+```json
+[
+  {"op":"material","id":"Copper","props":{"color":"#ffedce","finish":"Patina","amount":0.8,"metalness":0.65}},
+  {"op":"add","node":{"kind":"mesh","id":"Grove","mat":"Copper","geo":{"type":"scatter","seed":21,"count":30,"region":[18,0,14],"source":{"type":"arbor","levels":5,"height":4,"seed":11}}}},
+  {"op":"add","node":{"kind":"mesh","id":"Ground","mat":"Porcelain","geo":{"type":"terrain","size":[26,22],"span":5,"relief":0.6,"segments":128,"seed":21}}}
+]
+```
+
+`terrain` builds a Y-up height field. `arbor` builds tapered branching forms. `scatter` accepts field, street, shoal and ring patterns with `min` and `max` scales, a `region` and a source geometry. Try Patina, Oxidized iron, Fingerprint or Crackle glaze finishes. Director `grade` supports `shafts` and `caustics` from 0–4, `drift` from 0–1 and `shadows:false`. These lighting effects appear in the film render.
+
+For a drop test in a blank project, use **Simulate → Bake simulation**. The equivalent batch follows.
+
+```json
+[
+  {"op":"add","node":{"id":"Bell","kind":"mesh","mat":"Porcelain","p":[0,3,0],"geo":{"type":"sphere","radius":0.35}}},
+  {"op":"simulate","bodies":[{"id":"Bell","radius":0.35,"mass":1,"restitution":0.74,"material":"brass"}],"sound":"rings"}
+]
+```
+
+Simulation uses gravity, floor and sphere contacts, drag and optional buoyancy under a horizontal `fluid` height. Add `flow:[1,0,0]` and a relative body `density` below one to float. Set `mass:0` to pin a body. For a spring use `springs:[{"a":"A","b":"B","rest":1,"stiffness":80,"damping":2,"breakRatio":1.8}]`. Position keys and impact cues are baked together. Use matching production and animation durations or `sound:false`. Existing position keys or a matching sound track require explicit `overwrite:true`. Physics is limited to root bodies and spherical proxies.
+
+Use `{"op":"navigate","id":"Rover","to":[7,-3],"avoid":["Arch","Wall"],"cell":0.25,"clearance":0.45}` to bake the shortest cardinal grid path in X/Z, retaining height. Obstacles use expanded rest-pose bounds. Use a separate clip for moving obstacles.
+
+### Instruments and gameplay
+
+In **Sound**, import recordings, select a melodic cue and expand **Source → Sample instrument**. Map a recording to each MIDI root and strike level. The closest pitch and velocity play on each note of that track. Mute the original take to keep it out of the mix. `{"op":"sampler","track":"lead","zones":[{"track":"takes","cue":"sample","root":60,"strength":0.7}]}` copies an embedded sample into the lead's bank. Send an empty list to restore synthesis. Other voices include `string` (feedback string), `morph` (two wavetables) and `grains` (overlapping synthesized grains). `{"type":"chamber","width":9,"height":4,"length":16,"absorption":0.35,"mix":0.28}` adds stereo early reflections by sparse convolution.
+
+Choose the `echoes` template and open **Play**. Move with the arrow keys, WASD, a controller or drag. Space pauses. Collect gold rings, avoid red hazards and repair with cyan pickups. The player is a root node. The JSON course defines start, negative-Z travel, X/Y range, duration, required rings and entities. A rule such as `{"event":"gate","minimum":4,"from":"start","next":"open","node":"Door","visible":false,"message":"Open","sound":740}` fires on the first matching event. Trigger types are gate, hazard, boost and miss. Use `{"op":"game","props":…}` with the complete course. Choose **Export → Playable game** or export `.html` to create a self-contained flight game. The runtime uses the project's 3D assets and a separate interactive soundtrack.
+
+### Pair a browser
+
+Start the downloaded app with its launcher. From the local project menu, choose **Pair with GitHub Pages → Pair and open**. This grants the hosted OpenWeld editor read and write access to the current project. A new tab loads the same scene through a message channel between the two tabs. Keep the local tab open and point your agent at the same project file. Revision conflicts pause synchronization. Choose **Stop sharing** to disconnect. The local app still runs MCP, file access and updates. No cloud account or hosted relay is required. Only pair with a hosted editor you trust.
+
 ## Director
 
-Open **Stillwater**, **Vanta 35** or **Aurelia** from the project menu. **Sound → Director** puts the camera above the score. Select the numbered keys to jump between lenses. Move the playhead and choose **Key** to interpolate to a new view, or **Cut** for a hard switch. Edit aim, vertical field height in scene units, yaw, tilt, roll, vertical field of view in degrees, focus distance multiplier, blur and exposure. With Follow set, aim is an offset from the animated node’s world origin. Use **Lighting** for sky colors, fog, bloom, environment and lights. Preview and export from **Video → Director** or use **Sound → Export** for the studio mix.
+Open **Echoes**, **Stillwater**, **Vanta 35** or **Aurelia** from the project menu. **Sound → Director** puts the camera above the score. Select the numbered keys to jump between lenses. Move the playhead and choose **Key** to interpolate to a new view, or **Cut** for a hard switch. Edit aim, vertical field height in scene units, yaw, tilt, roll, vertical field of view in degrees, focus distance multiplier, blur and exposure. With Follow set, aim is an offset from the animated node’s world origin. Use **Lighting** for sky colors, fog, bloom, environment and lights. Preview and export from **Video → Director** or use **Sound → Export** for the studio mix.
 
 ```sh
 node agent.mjs init lake.json stillwater
@@ -167,7 +218,7 @@ node agent.mjs export watch.json watch.glb
 
 The same movie settings are accepted by `openweld_export`. For instance, send `{"name":"inside.mp4","clip":"Exploded view","mode":"explainer","seconds":34,"fps":30,"labels":true,"sound":"score"}`. Use a simple filename. Output goes into the scene's exports folder. An omitted clip selects the first assembly or creates a temporary automatic layout. The turntable uses an ordinary clip. For projects with a production timeline the default film sound is `studio`. Otherwise the default is `off`. Choose `score` for original synthesized music with effects, or `effects` for mechanical sounds alone. The explainer uses on-screen text.
 
-Movie export uses local WebGL 2 and WebCodecs with H.264 encoding. Sound additionally needs AAC encoding. The sound selector is disabled when the encoder is unavailable. Try a current Chrome browser for local exports. Choose even 16:9 dimensions from 448 × 252 through 3840 × 2160, 12–60 fps and 2–60 seconds. The default is 1920 × 1080 at 30 fps. The export keeps up to 350 MB of compressed video in memory. Reduce resolution or duration for larger jobs.
+Movie export uses local WebGL 2 and WebCodecs with H.264 encoding. Sound additionally needs AAC encoding. The sound selector is disabled when the encoder is unavailable. Try a current Chrome browser for local exports. Choose even 16:9 dimensions from 448 × 252 through 3840 × 2160, 12–60 fps and 2–180 seconds. The default is 1920 × 1080 at 30 fps. The export keeps up to 350 MB of compressed video in memory. Reduce resolution or duration for larger jobs.
 
 ### Author a clip through an agent
 
@@ -298,7 +349,7 @@ Attach a cue or emitter to a part with `node`. For `trigger` choose `time` (seco
 
 The example above fits the `meridian` template. Use `openweld_export` with `{"name":"launch.mp4","sound":"studio"}` to include the mix. WAV, MID, ZIP, SVG, JSON and library exports use the same tool. Select a single sound with `{"name":"latch.wav","stem":"contact","cue":"snap"}` or a seeded pack with `{"name":"latches.zip","stem":"contact","cue":"snap","variants":12}`.
 
-Sessions support 2–60 seconds and 24 tracks, with a maximum of 512 events per track and 2048 total. Embedded sample data is limited to 32 MB of base64 text. Stem packs support 600 track-seconds. Up to 100 variations can be rendered in one ZIP, limited to 300 seconds of output. MIDI import supports type 0 and 1 with a single tempo. Live monitoring, plug-in hosting and tempo maps are outside this version.
+Sessions support 2–180 seconds and 24 tracks, with a maximum of 512 events per track and 2048 total. Embedded sample data is limited to 32 MB of base64 text. Stem packs support 600 track-seconds. Up to 100 variations can be rendered in one ZIP, limited to 300 seconds of output. MIDI import supports type 0 and 1 with a single tempo. Live monitoring, plug-in hosting and tempo maps are outside this version.
 
 ## Botanical example
 
@@ -339,6 +390,7 @@ The server works without a browser window. Start the editor separately if you wa
 | openweld_studio | Read the editable arrangement, resolved cues, instrument catalog or measured levels. |
 | openweld_realism | Plan, build, refine or review the scene using the realism workflow. |
 | openweld_check | Pass clip, frames, ids and optional detail. Inspect world bounds per frame and requested transforms at the final sample. Detail checks for welded edge counts and coincident triangle vertices. |
+| openweld_review | Inspect cameras, motion, mix or match a Director camera to an image. Use the lab guide for examples. |
 | openweld_preview | Return a PNG directly to the client. Supports camera, position, lookAt, zoom, views, frames, samples, width, height and transparent. |
 | openweld_export | Supply name such as prototype.glb, sheet.png or spot.mp4. Writes to exports beside the project. Reusing a name replaces that export. |
 | openweld_undo | Supply revision to exchange the current document with the previous disk revision. |

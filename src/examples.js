@@ -1,3 +1,4 @@
+import { echoes } from './collection/echoes.js'
 import { stillwater } from './collection/stillwater.js'
 import { aurelia } from './collection/aurelia.js'
 import { vanta } from './collection/vanta.js'
@@ -491,6 +492,7 @@ export function session() {
 }
 export const examples = {
   vanta,
+  echoes,
   aurelia,
   stillwater,
   orbit,

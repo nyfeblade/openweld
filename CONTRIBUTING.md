@@ -12,7 +12,8 @@ Start with a small scene that demonstrates the behavior you want to change. Desc
 - `src/assembly.js` creates exploded animation clips. `src/film.js`, `src/filmLight.js` and `src/titles.js` direct the shots.
 - `src/filmPanel.js` and `src/filmAudio.js` handle previews. `src/score.js` synthesizes sound and `src/mp4.js` packages the encoded footage.
 - `src/director.js` interpolates camera keys and `src/water.js` renders reflections. The camera and audio editors live in `src/studio/` alongside the sequencer and effects.
-- `src/collection/` builds Stillwater, Vanta 35 and Aurelia, including their music and sound effects. The site and editor use the same scene generators.
+- `src/lab/` contains camera and audio checks, reference search, procedural worlds, physics, navigation, the flight game, project merging and paired editing. Test changes with `test/lab.test.mjs`.
+- `src/collection/` builds Echoes, Stillwater, Vanta 35 and Aurelia, including their music and sound effects. The site and editor use the same scene generators.
 - `src/examples.js` defines the bundled scenes. The sample edit is in `Orbit-patch.json`.
 
 ## Before submitting

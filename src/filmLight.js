@@ -49,7 +49,7 @@ export function stageLight(renderer, scene, model, grade) {
   scene.add(key, edge, key.target, edge.target)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  key.castShadow = key.intensity > 0
+  key.castShadow = key.intensity > 0 && grade?.shadows !== false
   key.shadow.mapSize.set(2048, 2048)
   const special = model.doc.product?.profile === 'meridian'
   model.root.traverse((o) => {
@@ -120,6 +120,9 @@ export function lens(r, w, h, grade) {
       focus: { value: 1 },
       amount: { value: 1 },
       phase: { value: 0 },
+      shafts: { value: grade?.shafts ?? 0 },
+      caustics: { value: grade?.caustics ?? 0 },
+      toWorld: { value: new T.Matrix4() },
       glow: { value: grade?.bloom ?? 1 },
       custom: { value: !!grade },
       zenith: { value: new T.Color(grade?.zenith) },
@@ -132,7 +135,8 @@ export function lens(r, w, h, grade) {
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: `
    varying vec2 v; uniform sampler2D image,depth;uniform vec2 pixel,bounds;
-   uniform float focus,amount,phase,glow,light;
+   uniform float focus,amount,phase,glow,light,shafts,caustics;
+   uniform mat4 toWorld;
    uniform bool custom;uniform vec3 zenith,horizon,nadir;
    float dist(vec2 p){
      float q=texture2D(depth,p).r;
@@ -175,6 +179,25 @@ export function lens(r, w, h, grade) {
      bg+=vec3(.023,.014,.006)*exp(-5.*pow(length(q-vec2(.58,-.45)),2.));
      if(custom)bg=mix(horizon,q.y<0.?nadir:zenith,pow(abs(2.*q.y),.78));
      vec3 c=col/n+bg*(1.-alpha)+glow*bloom*.0033;
+     if(shafts>0. || caustics>0.){
+       // Project the caustic field into world coordinates to prevent swimming during camera moves.
+       float z=texture2D(depth,uv).r;
+       vec4 pt=toWorld*vec4(uv*2.-1.,z*2.-1.,1.);
+       vec3 pos=pt.xyz/pt.w;
+       float t=phase*57.;
+       vec2 st=pos.xz*1.25+pos.y*vec2(.38,.07);
+       st+=.35*vec2(sin(st.y*2.+t),cos(st.x*2.1-t*.8));
+       float line=abs(sin(st.x*2.4+sin(st.y*1.2+t))+sin(st.y*2.9+cos(st.x-t)));
+       float net=pow(1.-smoothstep(.0,.45,line),2.);
+       c+=caustics*vec3(.05,.85,1.)*net*(.035+min(c,vec3(.25)))*exp(-.048*d)*step(z,.99995);
+       // Integrate narrow bands of scattered skylight up to the first surface.
+       float base=(q.x+.32)/(1.42-q.y)+.017*sin(t*.4);
+       float ray=.5+.5*sin(base*54.+.3*sin(base*122.+t*.31));
+       float lobe=.28+.72*pow(.5+.5*sin(base*18.-t*.11),3.);
+       float tex=.5+.25*sin(241.*base+t*.7)+.25*sin(453.*base-t*.4);
+       float power=lobe*(.19+.47*ray+.34*tex)*exp(-2.2*base*base);
+       c+=shafts*vec3(.019,.28,.36)*power*pow(uv.y,1.45)*(1.-exp(-d*.11));
+     }
      c*=light*(1.-.36*dot(q,q));
      gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
@@ -187,6 +210,7 @@ export function lens(r, w, h, grade) {
   return {
     render(scene, camera, focus, amount, phase, light = 1) {
       const u = shader.uniforms
+      u.toWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
       u.focus.value = focus
       u.amount.value = amount
       u.phase.value = phase

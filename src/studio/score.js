@@ -129,7 +129,10 @@ function voicing({ root, intervals }, last) {
     for (const octave of [0, 12, 24, 36]) {
       const v = notes.map((n) => n + octave)
       if (v[0] < 48 || v.at(-1) > 72) continue
-      const d = v.reduce((s, n, j) => s + Math.abs(n - (last?.[j] ?? 52 + j * 4)) + 0.17 * Math.abs(n - 59), 0)
+      const d = v.reduce(
+        (s, n, j) => s + Math.abs(n - (last?.[j] ?? 52 + j * 4)) + 0.17 * Math.abs(n - 59),
+        0,
+      )
       if (d < cost) {
         best = v
         cost = d
@@ -292,7 +295,7 @@ export function compose(opts = {}) {
     bars = form.length * 4,
     seconds = round(bars * 4 * beat),
     rand = random(seed)
-  assert(seconds <= 60, 'Choose fewer sections or a higher tempo for a 60 second edit')
+  assert(seconds <= 180, 'Choose fewer sections or a higher tempo for a 180 second edit')
   const tracks = []
   function lane(id, name, gain, send, other = {}) {
     const t = track('score_' + id, name, [], { gain, send, ...other })

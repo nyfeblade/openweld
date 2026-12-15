@@ -27,7 +27,7 @@ export function assemblyPanel({ s, source, model, modal, field, dropdown, line, 
         field(
           'partSeconds',
           previous ? +(source.end / source.fps).toFixed(3) : 16,
-          'type="number" min="2" max="60"',
+          'type="number" min="2" max="180"',
         ),
       ) +
       line('Group', dropdown('partParent', parents, selectedParent)) +
@@ -155,7 +155,7 @@ export function filmPanel({ s, modal, field, dropdown, line, saveFile, current, 
         field(
           'filmSeconds',
           s.production?.seconds ?? (takes.length ? 34 : 12),
-          'type="number" min="2" max="60"',
+          'type="number" min="2" max="180"',
         ),
       ) +
       line(

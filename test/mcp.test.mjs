@@ -77,6 +77,7 @@ test(
         'preview',
         'read',
         'realism',
+        'review',
         'sound',
         'studio',
         'texture',
@@ -163,11 +164,22 @@ test(
     })
     const camera = await call('studio', { view: 'director' })
     assert.equal(camera.shots[0].field, 4)
+    const evaluation = await call('review', { action: 'camera' })
+    assert.equal(evaluation.revision, directed.revision)
+    assert.equal(evaluation.saved, false)
+    assert.equal((await call('review', { action: 'motion', samples: 5 })).samples, 5)
     if (process.env.OPENWELD_TEST_RENDER === '1') {
       const preview = await call('preview', { filmTime: 0.3 })
       const bytes = Buffer.from(preview.data, 'base64')
       assert.equal(bytes.readUInt32BE(16), 1280)
       assert.equal(bytes.readUInt32BE(20), 720)
+      const search = await call('review', {
+        action: 'match',
+        reference: 'data:image/png;base64,' + preview.data,
+        rounds: 1,
+      })
+      assert(search.loss <= search.original)
+      assert.equal(search.attempts, 9)
     }
     assert.equal((await call('undo', { revision: directed.revision })).revision, back.revision)
     const music = await call('apply', {
@@ -177,6 +189,9 @@ test(
         ...fileJSON(fromRoot('Sound-patch.json')).slice(1),
       ],
     })
+    const mixReview = await call('review', { action: 'mix' })
+    assert.equal(mixReview.bandsDB.length, 3)
+    assert.equal(mixReview.saved, false)
     const shot = await call('studio', { view: 'inspect' })
     assert.equal(shot.inspection.tracks, 2)
     assert.equal(shot.inspection.clipped, 0)

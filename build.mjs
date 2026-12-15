@@ -14,6 +14,7 @@ const pack = async (entry, options = {}) =>
     })
   ).outputFiles[0].text
 const logo = readFileSync('docs/openweld.svg', 'utf8')
+const player = await pack('src/lab/player.js')
 const sound = await pack('src/studio/soundWorker.js')
 const score = await pack('src/scoreWorker.js')
 const drape = await pack('src/clothWorker.js')
@@ -23,6 +24,7 @@ let html = readFileSync('index.html', 'utf8')
     .replace('<!--WORDMARK-->', readFileSync('docs/brand/wordmark.svg', 'utf8')),
   js = await pack('src/ui.js', {
     define: {
+      __PLAYER__: JSON.stringify(player),
       __AUDIO_SOURCE__: JSON.stringify(sound),
       __DRAPE_SOURCE__: JSON.stringify(drape),
       __SCORE_SOURCE__: JSON.stringify(score),
@@ -37,6 +39,7 @@ if (!process.argv.includes('--ui'))
   writeFileSync(
     out + 'runtime.mjs',
     await pack('src/node.js', {
+      define: { __PLAYER__: JSON.stringify(player) },
       format: 'esm',
       platform: 'node',
       target: 'node20',

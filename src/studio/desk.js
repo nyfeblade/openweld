@@ -215,7 +215,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         !a.trigger || a.trigger === 'time' ? 'Start · s' : 'Offset · s',
         a.time,
         -60,
-        60,
+        180,
         0.001,
       ) +
       field(pre + '.duration', 'Length · s', a.duration, 0.01, 60, 0.001) +
@@ -305,7 +305,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       return (
         out +
         `<div class="psForm">
-   ${field('p.seconds', 'Duration · s', p.seconds, 2, 60)}${field('p.bpm', 'Tempo · BPM', p.bpm, 30, 240, 1)}
+   ${field('p.seconds', 'Duration · s', p.seconds, 2, 180)}${field('p.bpm', 'Tempo · BPM', p.bpm, 30, 240, 1)}
    ${field('p.seed', 'Variation seed', p.seed, 0, 4294967295, 1)}${toggle('p.loop', 'Smooth loop seam', p.loop)}
    ${slide('p.master', 'Gain · dB', p.master, -36, 12, 0.1)}${slide('p.ceiling', 'Ceiling · dB', p.ceiling, -12, 0, 0.1)}${slide('p.room', 'Room size', p.room, 0, 1)}
    ${select(
@@ -334,6 +334,9 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         button('roll:enter', 'Piano', 'Piano roll', 'border') +
         empty('No cues', 'Start with a sound, import a file, or record a take.', 'addcue', 'Add cue')
       )
+    const sources = p.tracks.flatMap((track) =>
+      track.cues.filter((q) => q.kind === 'sample').map((q) => track.name + ' / ' + q.id),
+    )
     const music = melodic.includes(a.kind)
     out += `<div class="psForm">${select('cue', 'Cue', listCues(), qi, 'psWide')}
    ${select(
@@ -347,6 +350,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    ${slide('q.velocity', 'Velocity', a.velocity ?? 0.8, 0, 2)}${slide('q.pitch', 'Pitch · st', a.pitch ?? 0, -36, 36, 1)}${slide('q.pan', 'Pan', a.pan ?? 0, -1, 1)}${toggle('q.repeat', 'Repeat', a.repeat)}
    ${music ? field('q.notes', 'MIDI notes · 0 for rest', (a.notes ?? [62, 69, 65, 69]).join(' '), null, null, 1, 'psWide') + toggle('q.fit', 'Fill session', a.fit) + button(single(a) ? 'roll:enter' : 'piano', 'Piano', single(a) ? 'Piano roll' : 'Step editor', 'border') : field('q.interval', 'Repeat every · s', a.interval ?? a.duration, 0.025, 60, 0.001) + field('q.distance', 'Distance', a.distance ?? 0, 0, 100) + slide('q.occlusion', 'Occlusion', a.occlusion ?? 0, 0, 1) + button('copycue', 'Copy', 'Duplicate')}
    </div>
+   ${
+     music && (sources.length || t.zones?.length)
+       ? `<details class="psDetails"><summary>Sample instrument · ${t.zones?.length || 0} zones</summary>
+    <p>Play recordings instead of the synth. Nearest root and strike win. Mute the original recording track to hear only the notes.</p>
+    ${sources.length ? `<div class="psForm"><label>Recording<select id="owSource">${sources.map((x, i) => `<option value="${i}">${esc(x)}</option>`).join('')}</select></label><label>Root note<input id="owRoot" type="number" min="1" max="120" value="60"></label><label>Strike<input id="owStrike" type="number" min="0" max="2" value=".8" step=".1"></label>${button('sampler:add', 'Plus', 'Map sample')}</div>` : ''}
+    ${t.zones?.length ? `<p>${t.zones.map((z) => z.root + ' / ' + z.strength).join(' · ')}</p>${button('sampler:clear', 'Trash2', 'Clear zones')}` : ''}</details>`
+       : ''
+   }
    ${a.kind === 'patch' ? `<div class="psForm psPatch">${select('preset', 'Sound design', [['', 'Edit layers'], ...Object.entries(designs).map(([id, d]) => [id, d.name])], '')}${field('q.layers', 'Synthesis layers · JSON', JSON.stringify(a.layers ?? basicPatch), null, null, 1, 'psWide')}${button('tab:Create', 'Plus', 'Designs', 'border')}</div>` : ''}
    <details class="psDetails"><summary>Envelope and editing</summary><div class="psForm">${field('q.attack', 'Attack · s', a.attack ?? 0.001, 0, 60, 0.001)}${field('q.fade', 'Release · s', a.fade ?? 0.02, 0, 60, 0.001)}
    ${a.kind === 'sample' ? field('q.trim', 'Sample offset · s', a.trim ?? 0, 0, 60, 0.001) + button('split', 'Scissors', 'Split at cursor') : button('copycue', 'Copy', 'Duplicate')}
@@ -893,7 +904,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           return
         }
         if (key === 'q.kind' && melodic.includes(value)) {
-          obj.duration = Math.max(0.02, p.seconds - obj.time)
+          obj.duration = Math.min(60, Math.max(0.02, p.seconds - obj.time))
           obj.repeat = true
           obj.fit = true
           obj.beats = 1
@@ -1023,7 +1034,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     const channels =
       sound.numberOfChannels === 2 ? { pcmRight: toPCM(sound.getChannelData(1).subarray(0, len)) } : {}
     edit(() => {
-      const duration = Math.min(len / rate, 60 - time)
+      const duration = Math.min(len / rate, 180 - time)
       if (time + duration > p.seconds) p.seconds = time + duration
       addTrack(name, [cue('sample', 'sample', time, duration, { pcm, ...channels, velocity: 1 })], {
         send: 0,
@@ -1066,13 +1077,35 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       }
     }
     mic.start()
-    recTimer = setTimeout(() => mic?.stop(), (60 - time) * 1000)
+    recTimer = setTimeout(() => mic?.stop(), Math.min(60, 180 - time) * 1000)
     $('[data-action=record]').classList.add('mute')
     status('Recording… Click the microphone to finish')
   }
   async function action(data) {
     const [a, b, c] = data.split(':'),
       i = Number(b)
+    if (a === 'sampler') {
+      edit(() => {
+        const t = u()
+        if (b === 'clear') {
+          delete t.zones
+          return
+        }
+        const source = p.tracks.flatMap((track) => track.cues.filter((q) => q.kind === 'sample'))[
+          +$('#owSource').value
+        ]
+        if (!source) throw Error('Choose an imported sample')
+        const zone = {
+          root: +$('#owRoot').value,
+          strength: +$('#owStrike').value,
+          pcm: source.pcm,
+          pcmRight: source.pcmRight,
+          trim: source.trim ?? 0,
+        }
+        ;(t.zones ??= []).push(zone)
+      })
+      return
+    }
     if (a === 'back') {
       dialog.close()
       return

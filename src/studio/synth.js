@@ -52,7 +52,12 @@ export function toPCM(samples) {
 export function renderTrack(plan, track, variant = 0) {
   const len = Math.round(rate * plan.seconds),
     sum = new Float32Array(len * 2)
-  let budget = rate * 540
+  const bank = track.zones?.map((z) => ({
+    ...z,
+    left: fromPCM(z.pcm),
+    right: z.pcmRight ? fromPCM(z.pcmRight) : null,
+  }))
+  let budget = rate * Math.max(540, 9 * plan.seconds)
   for (const cue of track.cues) {
     const { kind, velocity = 0.8, pan = 0, pitch = 0, material = 'steel', distance = 0, occlusion = 0 } = cue
     if (cue.mute || velocity === 0) continue
@@ -304,7 +309,30 @@ export function renderTrack(plan, track, variant = 0) {
           w = tau * 440 * tune * 2 ** ((key - 69) / 12),
           accent = j % 4 ? 0.81 : 1
         const dur = Math.min(end - at, step * 1.4)
-        if (performers.includes(kind)) {
+        if (bank?.length) {
+          const distance = (z) => Math.abs(z.root - key) * 2 + Math.abs((z.strength ?? 0.8) - velocity)
+          const zone = bank.reduce((a, b) => (distance(a) <= distance(b) ? a : b))
+          const ratio = tune * 2 ** ((key - zone.root) / 12),
+            offset = (zone.trim || 0) * rate
+          for (let ch = 0; ch < (zone.right ? 2 : 1); ch++) {
+            const data = ch ? zone.right : zone.left
+            voice(
+              at,
+              Math.min(step, end - at, (data.length - offset) / (rate * ratio)),
+              zone.right ? Math.SQRT2 : 1,
+              0,
+              (_t, _u, i) => {
+                const p = offset + i * ratio,
+                  j = Math.floor(p)
+                return (data[j] || 0) * (1 - (p - j)) + (data[j + 1] || 0) * (p - j)
+              },
+              0.001,
+              0.012,
+              null,
+              zone.right ? ch : -1,
+            )
+          }
+        } else if (performers.includes(kind)) {
           perform(kind, key, at, Math.min(step, end - at), w, tune, velocity, voice, rand)
         } else if (kind === 'pad') {
           const intervals =

@@ -1,6 +1,13 @@
 // Definitions are shared by the browser controls, validation and MCP catalog.
 // Each parameter is [minimum, maximum, default, step].
 export const inserts = {
+  chamber: {
+    width: [1, 60, 9, 0.1],
+    length: [1, 100, 14, 0.1],
+    height: [1, 40, 5, 0.1],
+    absorption: [0.01, 0.99, 0.42, 0.01],
+    mix: [0, 1, 0.28, 0.01],
+  },
   highpass: { hz: [20, 6000, 80, 1], q: [0.35, 4, 0.71, 0.01] },
   lowpass: { hz: [40, 21000, 4200, 1], q: [0.35, 4, 0.71, 0.01] },
   bell: { hz: [35, 19000, 1800, 1], q: [0.25, 12, 1, 0.01], db: [-18, 18, 3, 0.1] },
@@ -51,7 +58,19 @@ export function runRack(audio, rack, rate, bpm) {
     if (entry.bypass) continue
     const fx = { ...entry }
     for (const [k, v] of Object.entries(inserts[entry.type])) fx[k] ??= v[2]
-    if (fx.type === 'width') {
+    if (fx.type === 'chamber') {
+      // Sparse stereo convolution with direct and second-order wall returns.
+      const input = audio.slice()
+      for (let ch = 0; ch < 2; ch++) {
+        const dims = [fx.width, fx.length, fx.height]
+        for (let i = 0; i < 12; i++) {
+          const d = dims[i % 3] * (i % 2 ? 0.64 : 1.36) + (i > 5 ? dims[(i + 1) % 3] : 0)
+          const delay = 2 * Math.round(rate * (d / 343 + (i % 3 === 0 && i % 2 === ch ? 0.00048 : 0)))
+          const gain = (fx.mix * (1 - fx.absorption) ** (1 + Math.floor(i / 6))) / (1 + d * 0.24)
+          for (let j = delay + ch; j < audio.length; j += 2) audio[j] += input[j - delay] * gain
+        }
+      }
+    } else if (fx.type === 'width') {
       for (let i = 0; i < audio.length; i += 2) {
         const mid = (audio[i] + audio[i + 1]) * 0.5,
           side = (audio[i] - audio[i + 1]) * 0.5 * fx.width

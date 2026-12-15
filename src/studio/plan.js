@@ -4,7 +4,20 @@ import { validateDirection } from '../director.js'
 import { validatePatch } from './patch.js'
 import { Vector3, Matrix4, Euler, Quaternion } from 'three'
 export const modes = ['assembly', 'product', 'explainer', 'orbit', 'director']
-export const performers = ['tines', 'bow', 'sub', 'halo', 'kit', 'harp', 'felt', 'reed', 'analog']
+export const performers = [
+  'tines',
+  'bow',
+  'sub',
+  'halo',
+  'kit',
+  'harp',
+  'felt',
+  'reed',
+  'analog',
+  'string',
+  'morph',
+  'grains',
+]
 export const melodic = ['keys', 'bass', 'pluck', 'drums', 'pad', ...performers]
 export const voices = [
   'patch',
@@ -218,7 +231,7 @@ export function validateProduction(p) {
   assert(p && modes.includes(p.mode), 'Choose a film mode')
   assert(Number.isFinite(p.seconds) && Number.isFinite(p.bpm), 'Set duration and tempo')
   limits(p, {
-    seconds: [2, 60],
+    seconds: [2, 180],
     bpm: [30, 240],
     room: [0, 1],
     master: [-60, 18],
@@ -234,6 +247,26 @@ export function validateProduction(p) {
     bytes = 0
   for (const t of p.tracks) {
     validateRack(t.inserts)
+    if (t.zones != null) {
+      assert(Array.isArray(t.zones) && t.zones.length <= 48, 'Use up to 48 sample zones')
+      for (const z of t.zones) {
+        assert(Number.isInteger(z.root) && z.root >= 1 && z.root <= 120, 'Use MIDI root notes 1–120')
+        limits(z, { strength: [0, 2], trim: [0, 60] })
+        for (const key of ['pcm', 'pcmRight']) {
+          if (key === 'pcmRight' && z[key] === undefined) continue
+          const pcm = z[key]
+          assert(
+            typeof pcm === 'string' &&
+              pcm.length > 0 &&
+              pcm.length % 4 === 0 &&
+              /^[A-Za-z0-9+/]+={0,2}$/.test(pcm) &&
+              pcm.length === z.pcm.length,
+            'Invalid sample zone data',
+          )
+          bytes += pcm.length
+        }
+      }
+    }
     group(t.cues, 512, 'cue')
     limits(t, { gain: [-90, 24], pan: [-1, 1], send: [0, 1], comp: [0, 1], low: [-24, 24], high: [-24, 24] })
     limits(t, { echo: [0, 0.8], delayBeats: [0.0625, 4], duck: [0, 1] })
@@ -246,7 +279,7 @@ export function validateProduction(p) {
             xy.length === 2 &&
             xy.every(Number.isFinite) &&
             xy[0] > last &&
-            xy[0] <= 60 &&
+            xy[0] <= 180 &&
             xy[0] >= 0 &&
             xy[1] >= -90 &&
             xy[1] <= 24,
@@ -304,7 +337,7 @@ export function validateProduction(p) {
   for (const a of [...p.tracks.flatMap((t) => t.cues), ...p.effects, ...p.graphics]) {
     assert(Number.isFinite(a.time) && Number.isFinite(a.duration), 'Set a time and duration')
     limits(a, {
-      time: [-60, 60],
+      time: [-60, 180],
       duration: [0.01, 60],
       frame: [0, 36000],
       size: [0.001, 2000],
@@ -335,6 +368,17 @@ export function validateProduction(p) {
   return p
 }
 export function editProduction(s, op) {
+  if (op.op === 'sampler') {
+    const tracks = s.production?.tracks || []
+    const target = tracks.find((t) => t.id === op.track)
+    assert(target && Array.isArray(op.zones) && op.zones.length <= 48, 'Choose a target and up to 48 zones')
+    target.zones = op.zones.map(({ track, cue, root, strength = 0.8 }) => {
+      const q = tracks.find((t) => t.id === track)?.cues.find((q) => q.id === cue)
+      assert(q?.kind === 'sample', 'Choose an imported sample cue')
+      return { root, strength, pcm: q.pcm, pcmRight: q.pcmRight, trim: q.trim ?? 0 }
+    })
+    return
+  }
   if (op.op === 'production') {
     if (op.clear) {
       delete s.production
@@ -424,7 +468,7 @@ export function compile(s, opts = {}) {
   const mode = opts.mode ?? p.mode,
     seconds = opts.seconds ?? p.seconds
   assert(
-    modes.includes(mode) && Number.isFinite(seconds) && seconds > 0 && seconds <= 60.1,
+    modes.includes(mode) && Number.isFinite(seconds) && seconds > 0 && seconds <= 180.1,
     'Invalid production timing',
   )
   const clip = filmClip(s, mode, opts.clip ?? (mode === p.mode ? p.clip : null))

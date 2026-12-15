@@ -44,8 +44,8 @@ export function validateDirection({ shots = [], grade = {} }) {
   }
   let prev = -1
   for (const shot of shots) {
-    if (!Number.isFinite(shot?.time) || shot.time < 0 || shot.time > 60 || shot.time <= prev)
-      throw Error('Use ascending, distinct camera times between 0 and 60 seconds')
+    if (!Number.isFinite(shot?.time) || shot.time < 0 || shot.time > 180 || shot.time <= prev)
+      throw Error('Use ascending, distinct camera times between 0 and 180 seconds')
     prev = shot.time
     if (
       !Array.isArray(shot.aim) ||
@@ -61,7 +61,16 @@ export function validateDirection({ shots = [], grade = {} }) {
     ranges(shot, lensRange)
   }
   if (!grade || typeof grade !== 'object' || Array.isArray(grade)) throw Error('Set grade to an object')
-  ranges(grade, { density: [0, 10], bloom: [0, 20], ambient: [0, 8], key: [0, 20], edge: [0, 20] })
+  ranges(grade, {
+    shafts: [0, 4],
+    caustics: [0, 4],
+    drift: [0, 1],
+    density: [0, 10],
+    bloom: [0, 20],
+    ambient: [0, 8],
+    key: [0, 20],
+    edge: [0, 20],
+  })
   for (const key of ['zenith', 'horizon', 'nadir', 'mist'])
     if (grade[key] !== undefined && !/^#[a-f0-9]{6}$/i.test(grade[key]))
       throw Error('Use hex colors in the lighting panel')

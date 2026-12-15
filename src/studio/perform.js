@@ -2,10 +2,77 @@
 // Keep percussion on standard MIDI note numbers so an external kit can play it.
 const { sin, exp, PI } = Math,
   tau = 2 * PI
+const table = (partial) =>
+  Float32Array.from({ length: 2048 }, (_, i) =>
+    partial.reduce((a, v, n) => a + v * sin((tau * (n + 1) * i) / 2048), 0),
+  )
+const dark = table([1, 0.045, 0.12]),
+  bright = table([0.74, 0.33, 0.24, 0.1, 0.13, 0.06, 0.025, 0.01])
 export function perform(kind, key, at, dur, w, tune, vel, voice, rand) {
   const phase = rand() * tau,
     strike = Math.min(1, vel),
     tone = (level, osc, a, b, pan = 0) => voice(at, dur, level, pan, osc, a, Math.min(dur * 0.45, b))
+  if (kind === 'string') {
+    // Fractional-delay Karplus–Strong loop, with a velocity-sensitive pick and a lossy bridge.
+    const length = Math.max(2.01, (48000 * tau) / w - 0.5),
+      n = Math.floor(length),
+      frac = length - n
+    const line = Float32Array.from({ length: n + 1 }, (_, i) => 0.54 * sin((i * tau) / n) + rand() * strike)
+    let j = 0,
+      last = 0,
+      body = 0
+    tone(
+      0.62,
+      () => {
+        const x = line[j] * frac + line[(j + 1) % (n + 1)] * (1 - frac)
+        line[j] = (0.494 + 0.004 * strike) * (last + x)
+        last = x
+        j = (j + 1) % (n + 1)
+        body += 0.5 * (x - body)
+        return body
+      },
+      0.001,
+      0.11,
+    )
+    return
+  }
+  if (kind === 'morph') {
+    const delta = (w * 2048) / tau
+    tone(
+      0.27,
+      (t, u) => {
+        const i = Math.floor(delta * t) & 2047,
+          j = Math.floor(delta * t * 1.003) & 2047
+        const mix = (0.5 - 0.5 * Math.cos(tau * u)) * strike
+        return (dark[i] + dark[j]) * (1 - mix) + (bright[i] + bright[j]) * mix
+      },
+      Math.min(0.32, dur * 0.25),
+      0.32,
+    )
+    return
+  }
+  if (kind === 'grains') {
+    const grains = Array.from({ length: Math.min(2048, Math.ceil(dur * 24) + 4) }, (_, i) => [
+      rand() * tau,
+      w * (i % 11 ? 1 : 2) * (1 + rand() * 0.02),
+    ])
+    tone(
+      0.14,
+      (t) => {
+        const phase = t * 24
+        let v = 0
+        for (let i = Math.floor(phase); i <= phase + 3; i++) {
+          const g = grains[i % grains.length],
+            u = (phase + 3 - i) / 4
+          v += sin(g[0] + (g[1] * u) / 6) * (0.5 - 0.5 * Math.cos(tau * u))
+        }
+        return v
+      },
+      0.17,
+      0.27,
+    )
+    return
+  }
   if (kind === 'kit') {
     if (key <= 36) {
       let last = 0

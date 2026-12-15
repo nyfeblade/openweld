@@ -7,7 +7,7 @@ const hp = (hz) => ({ type: 'highpass', hz }),
   eq = (hz, db) => ({ type: 'bell', hz, db }),
   drive = (db) => ({ type: 'drive', db })
 // Scores are plain, individual note cues so a phrase can be reharmonized after generation.
-function ensemble(p, room, master) {
+export function ensemble(p, room, master) {
   p.room = room
   p.master = master
   const rand = random(167),

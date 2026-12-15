@@ -1,4 +1,5 @@
 import { spriteBytes, spriteSheet } from './sprites.js'
+import { match } from './lab/match.js'
 import { stage } from './realism/stage.js'
 import { proofSheet } from './realism/proof.js'
 import { openFilm } from './film.js'
@@ -11,6 +12,7 @@ const send = async (data, type) =>
   fetch('/result' + location.search, { method: 'POST', body: data, headers: { 'Content-Type': type } })
 async function run() {
   const { doc, opts } = await (await fetch('/job' + location.search)).json()
+  if (opts.study) return send(JSON.stringify(await match(doc, opts.study)), 'application/json')
   if (opts.filmTime != null && !opts.movie && !opts.export && !opts.import) {
     const film = await openFilm(doc, {
       mode: 'director',

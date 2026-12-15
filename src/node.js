@@ -1,6 +1,9 @@
-export const VERSION = '2.3.0'
+export const VERSION = '2.4.0'
 import { isEntry } from './entry.js'
 import { guide, compactScene, compactTools } from './guide.js'
+import { reviewCamera } from './lab/review.js'
+import { listen as listenMix, motion } from './lab/checks.js'
+import { gameFile } from './lab/game.js'
 import { plan, runQuality, assess } from './realism/quality.js'
 export { plan, runQuality, assess }
 import { midi } from './studio/midi.js'
@@ -298,6 +301,7 @@ export async function writeAsset(doc, fmt, opts = {}) {
     assert(fmt === 'png' || fmt === 'zip', 'Choose PNG or ZIP for sprites')
     return render(doc, { ...opts, pack: fmt === 'zip', import: null, export: null, movie: null })
   }
+  if (fmt === 'html') return Buffer.from(gameFile(doc))
   if (fmt === 'mp4') return render(doc, { movie: { sound: doc.production ? 'studio' : 'off', ...opts } })
   if (fmt === 'mid') return Buffer.from(midi(compile(doc, opts)))
   if (fmt === 'wav' || fmt === 'zip')
@@ -614,7 +618,42 @@ const vis = {
   zoom: { type: 'number' },
 }
 const number = { type: 'number' }
+async function review(file, doc, revision, a) {
+  let result
+  if (a.action === 'camera') result = reviewCamera(doc, { ...a, repair: true })
+  else if (a.action === 'motion') result = motion(doc, a)
+  else if (a.action === 'mix') result = listenMix(doc)
+  else if (a.action === 'match')
+    result = JSON.parse(
+      await render(doc, { study: { time: a.time, reference: a.reference, rounds: a.rounds } }),
+    )
+  else throw Error('Choose camera, motion, mix or match')
+  if (a.apply === true && result.ops?.length) {
+    assert(a.revision === revision, 'Revision conflict. Read before applying suggestions.')
+    const saved = patch(file, result.ops, revision)
+    return { ...result, revision: saved.revision, saved: true }
+  }
+  return { ...result, revision, saved: false }
+}
 const tools = [
+  [
+    'openweld_review',
+    'Check camera occlusion over time, motion of foot or other node origins, mix spectrum and pitch use, or match a Director key to a reference data URL. Returns proposed edits. To commit the best candidate, use apply true with the current revision.',
+    {
+      action: { type: 'string', enum: ['camera', 'motion', 'mix', 'match'] },
+      reference: str,
+      time: { type: 'number' },
+      rounds: integer,
+      ids: arr(str),
+      subject: str,
+      samples: integer,
+      ground: { type: 'number' },
+      tolerance: { type: 'number' },
+      apply: { type: 'boolean' },
+      revision: str,
+    },
+    ['action'],
+  ],
   [
     'openweld_sound',
     'Compose a score, design effects, inspect a mix or preview up to 8 seconds of stereo WAV. Start with catalog for all recipes and parameter conventions. Edits require revision. compose accepts a style and optional chords, form, motif, or custom parts alone. design adds effects with preset or layers. Times in seconds, musical positions in beats. Preserve existing audio unless replace:true. Returns meters and warnings.',
@@ -689,7 +728,7 @@ const tools = [
   ],
   [
     'openweld_create',
-    'Start a new document from blank, session, vanta, aurelia, stillwater, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
+    'Start a new document from blank, session, echoes, vanta, aurelia, stillwater, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
     { template: str, revision: str },
     ['template', 'revision'],
   ],
@@ -717,7 +756,7 @@ const tools = [
   ],
   [
     'openweld_export',
-    'Write an export to the scene exports folder. Set sprites:true for a transparent PNG sheet or ZIP with sheet.json frame data. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 set mode (director uses production.shots and grade), seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
+    'Write an export to the scene exports folder. Set sprites:true for a transparent PNG sheet or ZIP with sheet.json frame data. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 set mode (director uses production.shots and grade), seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, HTML a playable standalone game, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
     {
       name: str,
       ...vis,
@@ -757,6 +796,8 @@ async function mcp(file, compact = false) {
     const { doc, revision } = load(file)
     // Only advertise the new names. Accept calls from existing agent scripts.
     switch (name?.replace(/^(?:voidweld|astra)_/, 'openweld_')) {
+      case 'openweld_review':
+        return review(file, doc, revision, a)
       case 'openweld_realism': {
         const { result, png } = await realism(file, a)
         return { proofResult: result, png }
@@ -837,7 +878,7 @@ async function mcp(file, compact = false) {
         }
       case 'openweld_export': {
         assert(
-          /^[a-z0-9_-]+\.(png|glb|obj|stl|mp4|wav|zip|svg|library|mid|json)$/i.test(a.name),
+          /^[a-z0-9_-]+\.(png|glb|obj|stl|mp4|wav|zip|svg|library|mid|json|html)$/i.test(a.name),
           'Choose a simple filename including extension',
         )
         const dir = path.join(path.dirname(path.resolve(file)), 'exports')
@@ -876,7 +917,7 @@ async function mcp(file, compact = false) {
           capabilities: { tools: {} },
           serverInfo: { name: 'openweld', version: VERSION },
           instructions:
-            'Read openweld_read and openweld_guide. For realistic modeling use openweld_realism plan, then build or refine. Inspect the proof images, correct anatomy, surfaces and movement, and review again before final export. Continue without requiring repeated detail prompts. Preserve intentional stylization. For audio use openweld_sound catalog. Design distinct attacks, body, motion and tails, or compose an original motif with phrasing, section contrasts and a deliberate ending. Adapt to the brief, preserve existing audio, inspect the mix, audition with preview where supported, correct issues and export the editable project plus audio.',
+            'Read openweld_read and openweld_guide. For realistic modeling use openweld_realism plan, then build or refine. Inspect the proof images, correct anatomy, surfaces and movement, and review again before final export. For Director shots run openweld_review camera, correct blocked subjects and verify with filmTime. Check motion probes and mix suggestions before final delivery. Continue without requiring repeated detail prompts. Preserve intentional stylization. For audio use openweld_sound catalog. Design distinct attacks, body, motion and tails, or compose an original motif with phrasing, section contrasts and a deliberate ending. Adapt to the brief, preserve existing audio, inspect the mix, audition with preview where supported, correct issues and export the editable project plus audio.',
         }
       else if (msg.method === 'tools/list') result = { tools: compact ? compactTools(tools) : tools }
       else if (msg.method === 'ping') result = {}
@@ -920,7 +961,7 @@ export async function main(updates) {
   const [cmd, file, arg, raw] = process.argv.slice(2)
   if (!cmd || !file) {
     console.log(
-      'node agent.mjs update status|on|off|check|rollback\nnode agent.mjs init|serve|mcp|realism|sound|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
+      'node agent.mjs update status|on|off|check|rollback\nnode agent.mjs init|serve|mcp|realism|review|sound|read|check|apply|texture|undo|render|export|import scene.json [args]\nSee Guide.md for authoring and render options.',
     )
     return
   }
@@ -962,7 +1003,7 @@ export async function main(updates) {
     let e = arg || 'blank'
     assert(
       Object.hasOwn(examples, e),
-      'Use blank, session, vanta, aurelia, stillwater, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian',
+      'Use blank, session, echoes, vanta, aurelia, stillwater, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian',
     )
     let doc = examples[e]()
     return out({ revision: writeScene(file, doc), ...report(doc) })
@@ -984,13 +1025,17 @@ export async function main(updates) {
       scene:
         arg === 'full' ? doc : arg ? doc.nodes.filter((n) => arg.split(',').includes(n.id)) : summary(doc),
     })
+  if (cmd === 'review')
+    return out(await review(file, doc, revision, raw ? { ...JSON.parse(raw), action: arg } : { action: arg }))
   if (cmd === 'check') return out({ revision, ...report(doc, arg ? JSON.parse(arg) : {}) })
   if (cmd === 'undo') return out(undoFile(file, revision))
   if (cmd === 'export' || cmd === 'render') {
     const fmt = path.extname(arg).slice(1).toLowerCase()
     assert(
-      ['png', 'glb', 'obj', 'stl', 'mp4', 'wav', 'zip', 'svg', 'library', 'mid', 'json'].includes(fmt),
-      'Use .png, .glb, .obj, .stl, .mp4, .wav, .zip, .svg, .library or .json',
+      ['png', 'glb', 'obj', 'stl', 'mp4', 'wav', 'zip', 'svg', 'library', 'mid', 'json', 'html'].includes(
+        fmt,
+      ),
+      'Use .png, .glb, .obj, .stl, .mp4, .wav, .zip, .svg, .html, .library or .json',
     )
     assert(path.resolve(file) !== path.resolve(arg), 'Choose a separate output file')
     const data = await writeAsset(doc, fmt, raw ? JSON.parse(raw) : {})

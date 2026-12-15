@@ -16,6 +16,10 @@ import { portableScene } from './portable.js'
 import { drape, fabricPanel } from './drape.js'
 import { motionPlayer } from './cache.js'
 import { editChannels, channelBindings } from './channels.js'
+import { navigate } from './lab/navigation.js'
+import { simulate } from './lab/physics.js'
+import { validateGame } from './lab/game.js'
+import { terrain, arbor, scatter } from './lab/biome.js'
 export { channelBindings }
 import { refine } from './refine.js'
 import { refit, proportions, measures } from './fit.js'
@@ -122,6 +126,14 @@ export function geometry(d, depth = 0) {
   count(detail, 0, 32)
   let g
   switch (type) {
+    case 'terrain':
+      g = terrain(d)
+      break
+    case 'arbor':
+      g = arbor(d)
+      break
+    case 'scatter':
+      return geometry({ ...d, type: 'array', source: d.source, copies: scatter(d) }, depth + 1)
     case 'anatomy':
     case 'sweep': {
       const data =
@@ -419,6 +431,7 @@ export function geometry(d, depth = 0) {
 }
 export function validate(s) {
   if (s.production) validateProduction(s.production)
+  validateGame(s)
   requireOk(
     s.version === 1 && typeof s.name === 'string' && s.nodes.length < 20000 && s.clips.length,
     'Expected a OpenWeld v1 scene with at least one clip',
@@ -891,9 +904,26 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
     if (['set', 'remove', 'copy', 'bind', 'ik', 'key', 'unkey', 'geo', 'reparent'].includes(a.op) && !n)
       throw Error('Unknown node ' + a.id)
     switch (a.op) {
+      case 'navigate': {
+        const scene = build(s)
+        try {
+          navigate(s, c, a, scene)
+        } finally {
+          dispose(scene)
+        }
+        break
+      }
+      case 'simulate':
+        simulate(s, c, a)
+        break
+      case 'game':
+        if (a.remove) delete s.game
+        else s.game = a.props
+        break
       case 'phrase':
         phrase(s.production, a)
         break
+      case 'sampler':
       case 'shot':
       case 'production':
       case 'track':

@@ -14,6 +14,12 @@ Launch the local app for signed [automatic updates](Guide.md#updates). The proje
 
 Use the project menu for a new audio session or click **Sound** to score the current animation. Choose **Create** to compose music or add layered effects. To generate game sprites, open **Export → Sprite sheet** in the 3D editor. Open **Examples/Dandelion.html** to inspect the botanical model. See the [studio guide](Guide.md#sound-studio) for controls and export settings.
 
+## Explore Echoes
+
+Choose **ECHOES** from the project menu. Use **Sound → Director** to watch the three-minute edit. Allow time to render the soundtrack. Open **Production lab → Play** to fly the same robot, or **Storyboard** to see all 22 shots. **Versions** saves checkpoints in this browser.
+
+To let the hosted editor share your local file, select **Pair with GitHub Pages** in the local project menu. Approve only if you trust the hosted editor. Keep the local tab open and select **Stop sharing** to disconnect.
+
 ## Direct an original film
 
 Choose Stillwater, Vanta 35 or Aurelia in the project menu. Open **Sound → Director** and press Play. Adjust the numbered camera keys, or select a note and open Piano roll. **Inserts** changes a channel's sound. See the [Director guide](Guide.md#director) for the same workflow with an agent.

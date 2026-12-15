@@ -20,6 +20,10 @@ export const finishes = [
   'Mottled hide',
   'Fin membrane',
   'Cuticle',
+  'Patina',
+  'Oxidized iron',
+  'Fingerprint',
+  'Crackle glaze',
 ]
 export function bake(finish, amount = 0.56) {
   if (!finish || finish === 'Plain' || !finishes.includes(finish)) return {}
@@ -36,6 +40,10 @@ export function bake(finish, amount = 0.56) {
     'Mottled hide',
     'Fin membrane',
     'Cuticle',
+    'Patina',
+    'Oxidized iron',
+    'Fingerprint',
+    'Crackle glaze',
   ].includes(finish)
   const n = finish === 'Mottled hide' ? 1024 : 512,
     tau = Math.PI * 2,
@@ -131,6 +139,37 @@ export function bake(finish, amount = 0.56) {
         f = 0.4 + 0.29 * Math.cos(tau * 102 * u) * Math.cos(tau * 102 * v) + 0.3 * grain
         strength = 0.64
       }
+      if (finish === 'Fingerprint') {
+        const mask = Math.max(0, 1 - 12 * ((u - 0.5) ** 2 + (0.76 * (v - 0.5)) ** 2))
+        const radial = Math.hypot((u - 0.5) * 1.22, v - 0.5 + 0.14 * Math.sin((u - 0.5) * 6.3))
+        const oil = mask * line(radial + a * 0.04, 61, 1.4) * (0.45 + 0.53 * c)
+        f = 0.92 - 0.46 * oil + 0.06 * grain
+        strength = 0.24
+      }
+      if (finish === 'Patina' || finish === 'Oxidized iron') {
+        const iron = finish === 'Oxidized iron'
+        const corrosion = smooth(
+          Math.max(0, Math.min(1, 8 * (0.48 * a + 0.23 * b + 0.17 * c + 0.12 * d - 0.44))),
+        )
+        h[i] = 0.44 + 0.11 * grain + 0.13 * d + 0.22 * corrosion
+        strength = 1.6
+        const colorA = iron ? [128, 73, 40] : [179, 122, 51],
+          colorB = iron ? [126, 42, 14] : [51, 134, 121]
+        const l = 0.57 + 0.24 * c + 0.2 * grain + 0.22 * d
+        color.data.set(
+          [...colorA.map((x, j) => 255 * (1 - amount) + amount * l * (x + (colorB[j] - x) * corrosion)), 255],
+          4 * i,
+        )
+        continue
+      }
+      if (finish === 'Crackle glaze') {
+        const cracks = Math.min(
+          1,
+          38 * Math.abs(Math.sin(tau * (u * 4 + b * 0.25)) + Math.cos(tau * (v * 6 + c * 0.13))),
+        )
+        f = 0.52 + 0.31 * cracks + 0.13 * a + 0.04 * grain
+        strength = 0.61
+      }
       if (finish === 'Stone') {
         f = 0.32 * a + 0.17 * b + 0.16 * c + 0.2 * d + 0.15 * grain
         strength = 1.14
@@ -140,7 +179,10 @@ export function bake(finish, amount = 0.56) {
           0.16 +
           0.33 * a +
           0.48 *
-            Math.pow(Math.abs(Math.sin(tau * (u + v * 0.5 + 0.6 * a + 0.17 * b + 0.08 * c + 0.025 * d))), 0.28)
+            Math.pow(
+              Math.abs(Math.sin(tau * (u + v * 0.5 + 0.6 * a + 0.17 * b + 0.08 * c + 0.025 * d))),
+              0.28,
+            )
         strength = 0.11
       }
       if (finish === 'Leather') {

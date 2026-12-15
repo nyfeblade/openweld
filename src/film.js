@@ -30,12 +30,12 @@ export function filmOptions(o = {}) {
   if (
     !Number.isFinite(seconds) ||
     seconds < 2 ||
-    seconds > 60 ||
+    seconds > 180 ||
     !Number.isInteger(fps) ||
     fps < 12 ||
     fps > 60
   )
-    throw Error('Choose 2–60 seconds and 12–60 fps')
+    throw Error('Choose 2–180 seconds and 12–60 fps')
   return { ...o, mode, seconds, fps, width, height, frames: Math.round(seconds * fps) }
 }
 const bounds = (o) => {
@@ -177,7 +177,7 @@ export async function openFilm(doc, opts = {}) {
     }
     let cameraKeys = preset?.shots
     let current
-    function draw(t) {
+    function draw(t, live) {
       t = T.MathUtils.clamp(t, 0, 1)
 
       let { shot, index, u, p } = direction(mode, t, parts.length)
@@ -216,16 +216,26 @@ export async function openFilm(doc, opts = {}) {
         }
         model.root.updateMatrixWorld(true)
       }
+      live?.pose?.(model)
       let focus = 1
       if (directed) {
-        const k = cameraAt(cameraKeys, t * options.seconds, defaultShot(field, target.toArray()), (id) =>
-          model.objects[id]?.getWorldPosition?.(vec()).toArray(),
-        )
+        const k =
+          live?.camera ??
+          cameraAt(cameraKeys, t * options.seconds, defaultShot(field, target.toArray()), (id) =>
+            model.objects[id]?.getWorldPosition?.(vec()).toArray(),
+          )
         target.fromArray(k.aim)
         field = k.field
         yaw = (k.yaw * Math.PI) / 180
         tilt = (k.tilt * Math.PI) / 180
         roll = (k.roll * Math.PI) / 180
+        if (grade?.drift) {
+          const a = t * options.seconds,
+            strength = grade.drift
+          yaw += strength * 0.02 * Math.sin(a * 1.52)
+          tilt += strength * 0.016 * Math.sin(a * 1.79)
+          roll += strength * 0.028 * Math.sin(a * 0.63)
+        }
         camera.fov = k.fov
         focus = k.focus
         blur = k.blur
@@ -333,7 +343,7 @@ export async function openFilm(doc, opts = {}) {
       })
       if (!directed && options.labels !== false)
         titles(ctx, { title, parts, points, slots, shot, index, u, p, t, mode, watch })
-      if (options.plan) drawGraphics(ctx, options.plan, t * options.seconds)
+      if (options.plan && !live) drawGraphics(ctx, options.plan, t * options.seconds)
       ctx.fillStyle = 'rgba(1,5,7,' + (1 - alpha) + ')'
       ctx.fillRect(0, 0, 1920, 1080)
       ctx.restore()
@@ -344,6 +354,9 @@ export async function openFilm(doc, opts = {}) {
       close,
       canvas,
       options,
+      scene,
+      camera,
+      model,
       setShots(keys) {
         cameraKeys = keys
       },

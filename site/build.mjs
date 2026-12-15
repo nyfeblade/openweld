@@ -3,6 +3,8 @@ import { statSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync,
 import { join, basename } from 'node:path'
 import { build } from 'esbuild'
 import { unzipSync, gzipSync, strToU8 } from 'fflate'
+import { echoes } from '../src/collection/echoes.js'
+import { gameFile } from '../src/lab/game.js'
 import { vanta } from '../src/collection/vanta.js'
 import { stillwater } from '../src/collection/stillwater.js'
 import { aurelia } from '../src/collection/aurelia.js'
@@ -38,7 +40,9 @@ doc.production = arrange(doc, { action: 'compose', style: 'tides' })
 
 const editor = readFileSync(join(out, 'studio/index.html'), 'utf8')
 
-const split = editor.lastIndexOf('<script>')
+// The game exporter contains an HTML template with its own script tag.
+// Insert project data before the editor program and never inside its source.
+const split = editor.indexOf('<script>')
 if (split < 0) throw Error('Missing studio script')
 function embed(slug, scene, filename, studio = false) {
   validate(scene)
@@ -51,10 +55,24 @@ function embed(slug, scene, filename, studio = false) {
     packed +
     '</script>'
   mkdirSync(join(out, slug))
-  writeFileSync(join(out, slug, 'index.html'), editor.slice(0, split) + tag + editor.slice(split))
+  const page = editor.slice(0, split) + tag + editor.slice(split)
+  if (page.indexOf('id="bundledScene"') > page.indexOf('<script>') || !page.endsWith(editor.slice(split)))
+    throw Error('Invalid editor embedding for ' + slug)
+  writeFileSync(join(out, slug, 'index.html'), page)
   writeFileSync(join(out, slug, filename + '.openweld.json'), json + '\n')
 }
 embed('resonance', doc, 'Resonance')
+const adventure = echoes()
+embed('echoes', adventure, 'echoes', true)
+const player = await build({
+  entryPoints: ['src/lab/player.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  loader: { '.woff2': 'dataurl' },
+})
+mkdirSync(join(out, 'expedition'))
+writeFileSync(join(out, 'expedition', 'index.html'), gameFile(adventure, player.outputFiles[0].text))
 for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia })) {
   embed(slug, make(), slug, true)
 }

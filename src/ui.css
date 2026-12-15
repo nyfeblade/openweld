@@ -1776,3 +1776,93 @@ button.primary:focus-visible {
   object-fit: contain;
   image-rendering: pixelated;
 }
+
+#labTabs,
+.labRow,
+#labCompare {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#labTabs {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #344051;
+}
+#labTabs button {
+  border: 0;
+  background: transparent;
+  color: #a6b2c3;
+}
+#labTabs button[aria-pressed='true'] {
+  background: #29416b;
+  color: #e5f2ff;
+}
+#labContent {
+  display: grid;
+  gap: 14px;
+  min-height: 230px;
+  align-content: start;
+}
+#labContent section {
+  background: #171f2b;
+  border: 1px solid #303c50;
+  border-radius: 10px;
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+#labContent h3 {
+  margin: 0;
+  font-weight: 560;
+  font-size: 15px;
+  color: #eff5ff;
+}
+#labContent button,
+#labTabs button {
+  padding: 8px 13px;
+  min-height: 32px;
+  font-weight: 500;
+}
+#labContent input[type='number'] {
+  width: 78px;
+}
+#labContent input:not([type='checkbox']),
+#labContent select {
+  padding: 6px 9px;
+  max-width: 260px;
+  height: 33px;
+}
+#labContent textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+}
+#labContent select#versions {
+  max-width: min(350px, 70vw);
+}
+#labFeedback {
+  color: #aec7ff;
+  overflow-wrap: anywhere;
+}
+#labReport {
+  white-space: pre-wrap;
+  font:
+    12px/1.8 Mono,
+    monospace;
+  user-select: text;
+  max-height: 25vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: #bfcedf;
+}
+#labCompare img {
+  width: 48%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+#labContent :is(#labReport, #labCompare, #boardView):empty,
+#labFeedback:empty {
+  display: none;
+}

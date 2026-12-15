@@ -9,6 +9,7 @@ const topics = {
   sprites: 'Sprite sheets',
   sound: 'Sound studio',
   director: 'Director',
+  lab: 'Production lab',
   film: 'Exploded views and product films',
   cloth: 'Cloth and motion caches in 1.2',
   cli: 'Command line and JavaScript',
@@ -22,6 +23,7 @@ Inspect with openweld_preview, fix issues, then openweld_export with {"name":"mo
 • Realistic models use openweld_realism plan → build or refine → review.
 • Sprites use openweld_export {"name":"swim.zip","sprites":true}. One clip, eight directions, transparent PNG and JSON.
 • Direct shots with {"op":"shot","time":0,"props":{"aim":[0,0,0],"field":3}}. Preview with {"filmTime":0}. Edit notes with phrase. See director and sound.
+• Use openweld_review for camera, motion, mix or reference match. See lab for simulation, procedural worlds and games.
 • Music uses openweld_sound {"action":"compose","style":"tides"} plus revision. Effects use {"action":"design","effects":[{"preset":"transit"}]} plus revision. Inspect, preview and export WAV.
 Use openweld_guide with one topic from ${Object.keys(topics).join(', ')}. Request full only for the full manual.`
 export function guide(topic = 'quick', load) {
@@ -59,6 +61,7 @@ const fields = {
   preview: 'view frame filmTime sprites shading projection width height',
   export: 'name sprites directions count shading projection width height',
   sound: 'action revision style effects parts seconds bpm',
+  review: 'action revision ids apply',
   realism: 'action subject operations revision',
   undo: 'revision',
 }

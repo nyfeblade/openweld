@@ -1,3 +1,6 @@
+import * as link from './lab/connect.js'
+import { labPanel } from './lab/panel.js'
+import { gameFile } from './lab/game.js'
 import { spriteBytes, spriteSheet } from './sprites.js'
 import { panels, commands } from './workspace.js'
 import { runQuality, plan } from './realism/quality.js'
@@ -1529,6 +1532,14 @@ function agentPanel() {
       '</textarea><div id="agenterr" class="err"></div>' +
       btn('run', 'Play', 'Apply batch', false, 'Apply batch', 'primary') +
       btn('snapshot', 'Clipboard', 'Copy selected node', false, 'Copy node JSON', 'border') +
+      btn(
+        'pair',
+        'Terminal',
+        'OpenWeld Connect',
+        false,
+        link.remote() || link.sharing() ? 'Stop sharing' : 'Pair with GitHub Pages',
+        'border',
+      ) +
       btn('connect', 'Terminal', 'Agent integration', false, 'Connect an agent', 'border') +
       '<p class="copy">Recent changes</p>' +
       activity
@@ -1543,6 +1554,38 @@ const help =
 async function act(action, el) {
   const [a, b] = action.split(':')
   switch (a) {
+    case 'lab':
+      labPanel({ doc: state, modal, esc, dialog, saveFile, selected, commit, apply, warn })
+      break
+    case 'playable':
+      saveFile('OpenWeld-game.html', gameFile(state), 'text/html')
+      break
+    case 'pair':
+      if (link.sharing() || link.remote()) {
+        if (writing || changed) throw Error('Save outstanding changes before disconnecting.')
+        if (link.remote()) connected = false
+        link.disconnect()
+        status('Sharing stopped')
+        break
+      }
+      if (!connected) {
+        modal(
+          'Connect to an agent',
+          '<p>Launch the downloaded OpenWeld app. In its local editor, open the project menu and choose <strong>Pair with GitHub Pages</strong>. Approve the connection there. A new hosted tab opens with the local project.</p><p>Keep the local editor open while your agent works. Save edits in this tab before leaving it.</p>',
+        )
+        break
+      }
+      modal(
+        'Pair with GitHub Pages',
+        '<p>Allow the OpenWeld editor at <strong>nyfeblade.github.io</strong> to read and edit this project in a new tab? Both tabs and your local agent will share this file. Save any pending changes first.</p><p>To end access, choose Stop sharing or close the local tab.</p>',
+        () => {
+          if (changed || conflict || writing) throw Error('Resolve pending edits before pairing.')
+          link.share(() => status('Sharing stopped'))
+          status('Sharing with Pages')
+        },
+        'Pair and open',
+      )
+      break
     case 'groom': {
       const layers = state.nodes.filter((n) => n.geo?.type === 'groom')
       const defaultLayer = layers.includes(sel()) ? selected : layers[0].id
@@ -1897,12 +1940,12 @@ async function act(action, el) {
     case 'updates': {
       modal(
         'Software updates',
-        connected
+        connected && !link.remote()
           ? '<div id="upgrades" aria-live="polite">Reading the installed version…</div>'
           : '<p>Standalone mode runs the HTML file you opened. To receive automatic updates, open the app with Launch OpenWeld.command or start the local server.</p><p><a target="_blank" rel="noopener" href="https://github.com/nyfeblade/openweld">Get the latest OpenWeld app</a></p>',
         null,
       )
-      if (!connected) break
+      if (!connected || link.remote()) break
       const area = $('#upgrades')
       async function settings(action) {
         try {
@@ -2050,11 +2093,14 @@ async function act(action, el) {
         ['open', 'Open / import…', 'FolderOpen'],
         ['out:json', 'Save project', 'Save'],
         ['realism', 'Realism review', 'Sparkles'],
+        ['lab', 'Production lab', 'Clapperboard'],
+        ['pair', link.remote() || link.sharing() ? 'Stop sharing' : 'Pair with GitHub Pages', 'Terminal'],
         null,
         'Start a scene',
         ['example:blank', 'Blank scene', 'FilePlus'],
         ['example:session', 'New audio session', 'AudioWaveform'],
         ['example:vanta', 'Vanta 35 · Camera', 'Camera'],
+        ['example:echoes', 'ECHOES · The lost city', 'Waves'],
         ['example:aurelia', 'Aurelia · Jellyfish', 'Waves'],
         ['example:stillwater', 'Stillwater · Landscape', 'Sun'],
         ['example:prism', 'OpenWeld · Prism', 'Diamond'],
@@ -2089,6 +2135,7 @@ async function act(action, el) {
         null,
         ['assembly', 'Create exploded view…', 'UnfoldHorizontal'],
         ['film', 'Film · MP4', 'Video'],
+        ...(state.game ? [['playable', 'Playable game · HTML', 'Play']] : []),
         ['render', 'Still image', 'Image'],
         ['sequence', 'PNG sequence', 'Video'],
         ['sprites', 'Sprite sheet', 'Grid3x3'],
@@ -3135,13 +3182,14 @@ function status(msg) {
   $('#status').textContent = msg
 }
 const localKey = 'openweld-v1'
-let conflict = false
+let conflict = false,
+  pairedOnce = false
 function save() {
   version++
   changed = true
   clearTimeout(lastSave)
   if (!connected) {
-    if ($('#bundledScene') || view.measure.vertices > 260000) {
+    if ($('#bundledScene') || pairedOnce || view.measure.vertices > 260000) {
       status('Unsaved · use ⌘ S')
       return
     }
@@ -3158,11 +3206,11 @@ function save() {
   }
 }
 async function flush() {
-  if (writing || !changed || conflict) return
+  if (!connected || writing || !changed || conflict) return
   writing = true
   let v = version
   try {
-    let res = await fetch('/scene', {
+    let res = await link.sceneFetch({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'If-Match': revision },
       body: JSON.stringify(state),
@@ -3176,7 +3224,10 @@ async function flush() {
     if (!res.ok) throw Error(await res.text())
     revision = res.headers.get('etag')
     changed = version !== v
-    if (!changed) status('Synced to disk')
+    if (!changed)
+      status(
+        link.remote() ? 'Connected to local app' : link.sharing() ? 'Sharing with Pages' : 'Synced to disk',
+      )
   } catch (e) {
     status('Unsaved · reconnecting')
   } finally {
@@ -3199,6 +3250,7 @@ $('#status').onclick = () => {
     )
 }
 async function poll() {
+  if (!connected) return
   if (
     changed ||
     writing ||
@@ -3210,9 +3262,11 @@ async function poll() {
     return
   let v = version
   try {
-    const r = await fetch('/scene', { headers: { 'If-None-Match': revision }, cache: 'no-store' })
+    const r = await link.sceneFetch({ headers: { 'If-None-Match': revision }, cache: 'no-store' })
     if (r.status === 304) {
-      status('Synced to disk')
+      status(
+        link.remote() ? 'Connected to local app' : link.sharing() ? 'Sharing with Pages' : 'Synced to disk',
+      )
       return
     }
     if (!r.ok) throw Error('Cannot read scene')
@@ -3222,7 +3276,9 @@ async function poll() {
     if (state) remember(state)
     install(d, !state || d.name !== state.name)
     revision = r.headers.get('etag')
-    status('Synced to disk')
+    status(
+      link.remote() ? 'Connected to local app' : link.sharing() ? 'Sharing with Pages' : 'Synced to disk',
+    )
     note('Loaded from disk')
   } catch (e) {
     status('Sync unavailable')
@@ -3230,8 +3286,16 @@ async function poll() {
   }
 }
 async function init() {
-  connected = location.protocol === 'http:' && location.pathname === '/studio'
+  connected =
+    (location.protocol === 'http:' && location.pathname === '/studio') ||
+    (await link.receive(() => {
+      connected = false
+      clearTimeout(lastSave)
+      status('Disconnected · save a copy')
+      toast('The local editor stopped sharing. Save a copy to keep any changes.')
+    }))
   if (connected) {
+    pairedOnce = link.remote()
     await poll()
     setInterval(poll, 1150)
   } else {

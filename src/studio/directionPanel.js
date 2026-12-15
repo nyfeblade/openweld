@@ -110,11 +110,14 @@ export function directionPanel({
       ${[
         ['density', 'Fog density', 10, 0.001],
         ['bloom', 'Bloom', 20],
+        ['shafts', 'Light shafts', 4],
+        ['caustics', 'Caustics', 4],
+        ['drift', 'Camera drift', 1],
         ['ambient', 'Environment', 8],
         ['key', 'Key light', 20],
         ['edge', 'Rim light', 20],
       ]
-        .map(([v, name, max, step]) => field('dir.grade.' + v, name, grade[v], 0, max, step ?? 0.05))
+        .map(([v, name, max, step]) => field('dir.grade.' + v, name, grade[v] ?? 0, 0, max, step ?? 0.05))
         .join('')}</div>`
       )
     }
@@ -132,7 +135,7 @@ export function directionPanel({
       list.map((v, i) => [i, i + 1 + '  ·  ' + v.time + ' s' + (v.cut ? '  /  Cut' : '')]),
       index,
     )}
-    ${field('dir.time', 'Time · s', k.time, 0, 60, 0.001)}
+    ${field('dir.time', 'Time · s', k.time, 0, 180, 0.001)}
     ${select('dir.ease', 'Motion out', ['smooth', 'linear', 'hold'], k.ease)}
     ${toggle('dir.cut', 'Cut in', k.cut)}
     ${['yaw', 'tilt', 'roll', 'field', 'fov', 'focus', 'blur', 'exposure'].map((v, i) => field('dir.' + v, ['Yaw · °', 'Tilt · °', 'Roll · °', 'Field height', 'Lens FOV · °', 'Focus ×', 'Lens blur', 'Exposure ×'][i], k[v], ...lensRange[v], i < 3 ? 1 : v === 'blur' ? 0.001 : 0.01)).join('')}

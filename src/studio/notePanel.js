@@ -47,7 +47,7 @@ export function notePanel({
       const k = item.notes[0]
       return `<button data-note="${i}" title="${label(k)} · ${item.time} s" class="${q === item ? 'current' : ''}" style="left:${(100 * item.time) / p.seconds}%;width:${(100 * Math.min(p.seconds - item.time, item.duration)) / p.seconds}%;top:${(120 - k) * row}px;opacity:${q === item ? 1 : 0.42 + Math.min(1, item.velocity ?? 0.8) * 0.49}">${label(k)}<i></i></button>`
     }
-    return `<div class="psHead owControl">${button('tab:Sound', 'ChevronLeft', '', '', 'Back to sound')}<strong>${esc(t.name)}</strong><select aria-label="Track instrument" data-field="roll.voice">${options(melodic, voice)}</select>
+    return `<div class="psHead owControl">${button('tab:Sound', 'ChevronLeft', '', '', 'Back to sound')}<strong>${esc(t.name)}${t.zones?.length ? ' · Sampler' : ''}</strong><select aria-label="Track instrument" data-field="roll.voice">${options(melodic, voice)}</select>
    <select aria-label="Note grid" data-field="roll.step">${options(
      [
        [1, '1/4'],
@@ -69,7 +69,12 @@ export function notePanel({
     const ctx = context(),
       a = renderTrack(
         { seconds: 0.43, bpm: project().bpm, room: 0.12 },
-        { id: 'tap', cues: [cue('note', voice, 0, 0.38, { notes: [k], beats: 2, velocity: 0.54 })], send: 0 },
+        {
+          id: 'tap',
+          zones: track()?.zones,
+          cues: [cue('note', voice, 0, 0.38, { notes: [k], beats: 2, velocity: 0.54 })],
+          send: 0,
+        },
       )
     const b = ctx.createBuffer(2, a.length / 2, rate)
     for (let ch = 0; ch < 2; ch++) {

@@ -19,7 +19,8 @@ export function midi(plan) {
       const chan = ['drums', 'kit'].includes(q.kind) ? 9 : (i % 15) + (i % 15 >= 9 ? 1 : 0)
       const step = ((q.beats ?? (q.kind === 'pad' ? 4 : 1)) * 60) / plan.bpm
       const notes =
-        q.notes ?? (q.kind === 'pad' || q.kind === 'bass' ? [38, 34, 41, 36] : [62, 69, 65, 69, 60, 65, 64, 57])
+        q.notes ??
+        (q.kind === 'pad' || q.kind === 'bass' ? [38, 34, 41, 36] : [62, 69, 65, 69, 60, 65, 64, 57])
       const end = Math.min(plan.seconds, q.time + q.duration)
       for (let j = 0; q.time + j * step < end && (q.repeat || j < notes.length); j++) {
         const k = notes[j % notes.length]
@@ -144,6 +145,6 @@ export function readMidi(bytes, offset = 0) {
       })
     tracks.push(track('midi' + j, name, cues))
   }
-  assert(tracks.length && seconds <= 60.001, 'Choose a musical passage ending within 60 seconds')
-  return { tracks, seconds: Math.min(60, seconds), bpm }
+  assert(tracks.length && seconds <= 180.001, 'Choose a musical passage ending within 180 seconds')
+  return { tracks, seconds: Math.min(180, seconds), bpm }
 }
