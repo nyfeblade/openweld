@@ -8,7 +8,7 @@ OpenWeld brings a 3D editor and digital audio workstation into one local app. Mo
 
 ![OpenWeld Sound playing a six-track watch project](docs/sound.jpg)
 
-[Download the app](https://raw.githubusercontent.com/nyfeblade/openweld/main/releases/OpenWeld-App.zip) · [Read the guide](Guide.md) · [Connect Claude Code](#connect-claude-code) · [Build from source](#run-from-source)
+[Launch the studio](https://nyfeblade.github.io/openweld/studio/) · [Website and showcase](https://nyfeblade.github.io/openweld/) · [Download the app](https://raw.githubusercontent.com/nyfeblade/openweld/main/releases/OpenWeld-App.zip) · [Read the guide](Guide.md) · [Connect Claude Code](#connect-claude-code) · [Build from source](#run-from-source)
 
 Unzip the app and open **OpenWeld.html** to work offline. For a connected editor, run `node agent.mjs serve Workspace/scene.json --open` in the extracted folder using Node.js 22 or newer. The launcher checks for [signed updates](Guide.md#updates) in the background. Disable them in **Software updates** or with `node agent.mjs update off`.
 
@@ -50,7 +50,7 @@ Open `dist/Examples/Dandelion.html` after building. The interactive study contai
 
 Open the project menu, choose **Meridian 36**, then click **Video** to preview the watch opening into five assemblies. Choose **Export → Create exploded view** to animate your own parts. A product spot, a captioned explainer, a continuous exploded view and a turntable are available as MP4 exports. The editor and agent share [the same film controls](Guide.md#exploded-views-and-product-films).
 
-![Five layers of the Meridian 36 watch in a OpenWeld explainer](docs/meridian.jpg)
+![Five layers of the Meridian 36 watch in an OpenWeld explainer](docs/meridian.jpg)
 
 ## Run from source
 

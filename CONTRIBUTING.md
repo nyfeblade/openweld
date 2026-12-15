@@ -27,3 +27,11 @@ Run `npm run verify` and inspect the examples before packaging. Use `OPENWELD_AU
 The official distribution uses a pinned Ed25519 public key in `scripts/release-public.pem`. A maintainer increments the package version and the runtime VERSION together, then runs `npm run release:pack` with the matching private key file outside the checkout. The default is `~/.config/openweld/release-signing.pem` with a fallback to the existing `~/.config/voidweld/release-signing.pem`. Set `OPENWELD_SIGNING_KEY` to use another file. Commit both signed archive and manifest pairs under `releases` together with the corresponding source. OpenWeld uses `openweld.json` and `OpenWeld-App.zip`. The 2.1 launcher still uses `stable.json` and `Voidweld-App.zip`. Never commit the private key.
 
 Forks distributing independent updates should set their own HTTPS origin in `src/updates.js` and replace the public key before building. Only a new app download changes the trusted launcher, its origin and verification key. Changes to the launcher itself require a fresh installation.
+
+## Website
+
+Run `npm ci` and `npm run build:site` at the repo root. Preview with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages` and visit [localhost](http://127.0.0.1:8080/). Use relative URLs for site resources so they also work under `/openweld/` on [GitHub Pages](https://nyfeblade.github.io/openweld/).
+
+Edit the landing page in `site/`. Its Orbit viewer uses the engine's example, rig and lighting. The editor and two interactive examples come from the signed release archive, which the site build verifies using the public key. Publishing a new app package updates the version, download and hosted studio together. The embedded films and music in `site/media` are original OpenWeld project exports. Keep local workspaces outside this directory.
+
+The Pages workflow checks site builds in pull requests that touch the site, its assets, or its workflow. Only main can publish. After deployment, check the display modes, gallery, reel, launch link, ZIP and setup tabs at desktop and phone widths.

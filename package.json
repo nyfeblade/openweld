@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test test.mjs test/realism.test.mjs test/updates.test.mjs test/studio.test.mjs",
     "build": "node build.mjs",
+    "build:site": "node site/build.mjs",
     "start": "node dist/agent.mjs serve Workspace/scene.json --open",
     "claude": "claude --mcp-config mcp.example.json",
     "test:mcp": "node --test test/mcp.test.mjs",
