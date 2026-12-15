@@ -131,14 +131,20 @@ export function filmPanel({ s, modal, field, dropdown, line, saveFile, current, 
   const dialog = $('#dialog')
   const takes = s.clips.filter((c) => c.assembly)
   const initial = s.production
-    ? ['Product spot', 'Explainer', 'Exploded view', 'Turntable'][formats.indexOf(s.production.mode)]
+    ? ['Product spot', 'Explainer', 'Exploded view', 'Turntable', 'Director'][
+        formats.indexOf(s.production.mode)
+      ]
     : takes.length
       ? 'Explainer'
       : 'Turntable'
   modal(
-    'Product film',
+    'Film preview',
     '<div class="filmTop">' +
-      dropdown('filmStyle', ['Product spot', 'Explainer', 'Exploded view', 'Turntable'], initial) +
+      dropdown(
+        'filmStyle',
+        ['Product spot', 'Explainer', 'Exploded view', 'Turntable', 'Director'],
+        initial,
+      ) +
       '<select aria-label="Animation" id="filmClip"></select><button class="border" id="makeParts">New exploded view</button></div>' +
       '<div id="filmFrame">Preparing preview…</div>' +
       '<div class="filmTop"><button class="border" id="filmPlay">Play</button><input id="filmScrub" aria-label="Video position" type="range" min="0" max="1000" value="267"><output id="filmTime"></output></div>' +
@@ -279,17 +285,18 @@ export function filmPanel({ s, modal, field, dropdown, line, saveFile, current, 
   }
   function populate() {
     const orbit = style.selectedIndex === 3
-    const candidates = orbit ? s.clips.filter((c) => !c.assembly) : takes
+    const directed = style.selectedIndex === 4
+    const candidates = directed ? s.clips : orbit ? s.clips.filter((c) => !c.assembly) : takes
     clip.replaceChildren(...candidates.map((c) => new Option(c.name, c.name)))
     if (!candidates.length) clip.append(new Option('Automatic', ''))
     if (candidates.some((a) => a.name === s.production?.clip)) clip.value = s.production.clip
     else if (candidates.includes(current)) clip.value = current.name
-    $('#filmText').disabled = orbit
+    $('#filmText').disabled = orbit || directed
   }
   style.onchange = () => {
     populate()
-    seconds.value = [16, 34, 16, 12][style.selectedIndex]
-    scrub.value = [580, 267, 470, 175][style.selectedIndex]
+    seconds.value = [16, 34, 16, 12, s.production?.seconds ?? 12][style.selectedIndex]
+    scrub.value = [580, 267, 470, 175, 0][style.selectedIndex]
     load()
   }
   for (const control of [clip, seconds, $('#filmTitle'), $('#filmText')]) control.onchange = load

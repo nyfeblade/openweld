@@ -1,3 +1,4 @@
+import { runRack } from './inserts.js'
 import { playPatch } from './patch.js'
 import { perform } from './perform.js'
 import { clamp, assert, melodic, performers } from './plan.js'
@@ -42,7 +43,8 @@ export function fromPCM(text) {
 export function toPCM(samples) {
   const a = new Uint8Array(samples.length * 2),
     v = new DataView(a.buffer)
-  for (let i = 0; i < samples.length; i++) v.setInt16(i * 2, Math.round(clamp(samples[i], -1, 1) * 32767), true)
+  for (let i = 0; i < samples.length; i++)
+    v.setInt16(i * 2, Math.round(clamp(samples[i], -1, 1) * 32767), true)
   let text = ''
   for (let i = 0; i < a.length; i += 16384) text += String.fromCharCode(...a.subarray(i, i + 16384))
   return btoa(text)
@@ -59,7 +61,18 @@ export function renderTrack(plan, track, variant = 0) {
       vol = (velocity / (1 + 0.31 * distance)) * (1 - 0.68 * occlusion)
     const def = modes[material] ?? modes.steel
     const pcm = kind === 'sample' ? fromPCM(cue.pcm) : null
-    function voice(at, dur, level, offset, osc, attack = 0.001, release = 0.018, travel = null) {
+    const rightPCM = kind === 'sample' && cue.pcmRight ? fromPCM(cue.pcmRight) : null
+    function voice(
+      at,
+      dur,
+      level,
+      offset,
+      osc,
+      attack = 0.001,
+      release = 0.018,
+      travel = null,
+      channel = -1,
+    ) {
       const begin = Math.round(at * rate),
         n = Math.round(dur * rate)
       if (n <= 0 || begin >= len || begin + n < 0) return
@@ -67,9 +80,9 @@ export function renderTrack(plan, track, variant = 0) {
       assert(budget >= 0, 'Too many overlapping voices on ' + track.id + '. Shorten repeating cues.')
       const side = clamp(pan + offset, -1, 1),
         p = ((1 + side) * Math.PI) / 4
-      const l = Math.cos(p) * level * vol,
-        r = Math.sin(p) * level * vol
-      const delay = Math.round(side * rate * 0.00057),
+      const l = channel === 1 ? 0 : Math.cos(p) * level * vol,
+        r = channel === 0 ? 0 : Math.sin(p) * level * vol
+      const delay = channel !== -1 ? 0 : Math.round(side * rate * 0.00057),
         dl = Math.max(0, delay),
         dr = Math.max(0, -delay)
       const factor = clamp(0.995 - occlusion * 0.94 - 0.02 * distance, 0.036, 1)
@@ -257,19 +270,24 @@ export function renderTrack(plan, track, variant = 0) {
           break
         case 'sample': {
           const trim = Math.round((cue.trim || 0) * rate)
-          voice(
-            at,
-            dur,
-            1,
-            0,
-            (t, u, i) => {
-              const x = i * tune + trim,
-                k = Math.floor(x)
-              return (pcm[k] || 0) * (1 - x + k) + (pcm[k + 1] || 0) * (x - k)
-            },
-            0.001,
-            0.005,
-          )
+          const playChannel = (samples, ch) =>
+            voice(
+              at,
+              dur,
+              ch === -1 ? 1 : Math.SQRT2,
+              0,
+              (t, u, i) => {
+                const x = i * tune + trim,
+                  k = Math.floor(x)
+                return (samples[k] || 0) * (1 - x + k) + (samples[k + 1] || 0) * (x - k)
+              },
+              0.001,
+              0.005,
+              null,
+              ch,
+            )
+          playChannel(pcm, rightPCM ? 0 : -1)
+          if (rightPCM) playChannel(rightPCM, 1)
           break
         }
       }
@@ -361,6 +379,7 @@ export function renderTrack(plan, track, variant = 0) {
       }
     }
   }
+  runRack(sum, track.inserts, rate, plan.bpm)
   processTrack(sum, track, plan)
   return sum
 }
@@ -377,7 +396,9 @@ function processTrack(sum, t, p) {
     pr = Math.sin(((pan + 1) * Math.PI) / 4) * 1.41421356
   const aut = t.automation ?? [],
     fb = 0.26 + 0.59 * (p.room ?? 0.42) + 0.099 * clamp(((p.room ?? 0.42) - 0.6) * 3)
-  const delay = [1423, 1789, 2081, 2477].map((n) => new Float32Array(Math.round(n * (0.64 + (p.room ?? 0.42)))))
+  const delay = [1423, 1789, 2081, 2477].map(
+    (n) => new Float32Array(Math.round(n * (0.64 + (p.room ?? 0.42)))),
+  )
   const echo = t.echo || 0,
     tape = echo ? new Float32Array(2 * Math.round((((t.delayBeats ?? 0.75) * 60) / p.bpm) * rate)) : null
   let tapeL = 0,

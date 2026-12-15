@@ -8,6 +8,7 @@ const topics = {
   textures: 'Texturing a mesh',
   sprites: 'Sprite sheets',
   sound: 'Sound studio',
+  director: 'Director',
   film: 'Exploded views and product films',
   cloth: 'Cloth and motion caches in 1.2',
   cli: 'Command line and JavaScript',
@@ -20,12 +21,14 @@ Example operations for a blank scene
 Inspect with openweld_preview, fix issues, then openweld_export with {"name":"model.glb"}.
 • Realistic models use openweld_realism plan → build or refine → review.
 • Sprites use openweld_export {"name":"swim.zip","sprites":true}. One clip, eight directions, transparent PNG and JSON.
+• Direct shots with {"op":"shot","time":0,"props":{"aim":[0,0,0],"field":3}}. Preview with {"filmTime":0}. Edit notes with phrase. See director and sound.
 • Music uses openweld_sound {"action":"compose","style":"tides"} plus revision. Effects use {"action":"design","effects":[{"preset":"transit"}]} plus revision. Inspect, preview and export WAV.
 Use openweld_guide with one topic from ${Object.keys(topics).join(', ')}. Request full only for the full manual.`
 export function guide(topic = 'quick', load) {
   if (topic === 'quick') return quickGuide
   if (topic === 'full') return load()
-  if (!Object.hasOwn(topics, topic)) throw Error('Choose quick, ' + Object.keys(topics).join(', ') + ' or full')
+  if (!Object.hasOwn(topics, topic))
+    throw Error('Choose quick, ' + Object.keys(topics).join(', ') + ' or full')
   const section = load()
     .split(/^## /m)
     .find((text) => text.split('\n')[0].trim() === topics[topic])
@@ -53,7 +56,7 @@ const fields = {
   read: 'ids offset',
   guide: 'topic',
   apply: 'operations revision dryRun',
-  preview: 'view frame sprites shading projection width height',
+  preview: 'view frame filmTime sprites shading projection width height',
   export: 'name sprites directions count shading projection width height',
   sound: 'action revision style effects parts seconds bpm',
   realism: 'action subject operations revision',
@@ -64,6 +67,8 @@ export function compactTools(tools) {
     const names = fields[t.name.slice('openweld_'.length)]
     if (!names) return []
     const properties = Object.fromEntries(names.split(' ').map((k) => [k, t.inputSchema.properties[k]]))
-    return [{ ...t, description: t.description.split('. ')[0], inputSchema: { ...t.inputSchema, properties } }]
+    return [
+      { ...t, description: t.description.split('. ')[0], inputSchema: { ...t.inputSchema, properties } },
+    ]
   })
 }

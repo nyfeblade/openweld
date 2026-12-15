@@ -1565,3 +1565,64 @@ body:has(dialog[open]) {
     gap: 6px;
   }
 }
+
+.premiere .art img {
+  object-position: 50% 40%;
+}
+.premiere .art:after {
+  background: linear-gradient(180deg, #02040a75, transparent 26%, transparent 49%, #03050bab 78%, #030408f0);
+}
+.credits,
+#project-actions,
+#project-actions a {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.credits {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 14px 6px 0;
+}
+#caption {
+  padding: 0;
+}
+#project-actions[hidden] {
+  display: none;
+}
+#project-actions a {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 520;
+  white-space: nowrap;
+}
+#project-actions svg {
+  width: 16px;
+  height: 16px;
+}
+#project-actions .button {
+  height: 39px;
+  padding-inline: 15px;
+}
+#raw-project {
+  color: #c2c8d2;
+}
+#raw-project:hover {
+  color: white;
+}
+@media (max-width: 600px) {
+  .credits {
+    gap: 14px;
+  }
+  #project-actions {
+    width: 100%;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  #project-actions a {
+    font-size: 12px;
+  }
+  #project-actions .button {
+    padding-inline: 9px;
+  }
+}

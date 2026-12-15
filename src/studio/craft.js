@@ -1,3 +1,4 @@
+import { inserts } from './inserts.js'
 import { assert, track, cue, production, validateProduction, clamp, round, melodic } from './plan.js'
 import { designs, sources, curves } from './patch.js'
 import { compose, styles, formNames } from './score.js'
@@ -6,6 +7,9 @@ export function soundCatalog() {
   return {
     styles,
     formNames,
+    inserts,
+    insertGuide:
+      'Ordered inserts use type plus parameters. Values in catalog are [min,max,default,step]. Up to eight per track, bypass:true to disable.',
     designs,
     sources,
     curves,
@@ -43,7 +47,18 @@ export function designTrack(x, id) {
   ])
     if (x[k] !== undefined) q[k] = x[k]
   const t = track(x.id ?? id, name, [q], { send: 0.23 })
-  for (const k of ['gain', 'send', 'comp', 'low', 'high', 'echo', 'delayBeats', 'duck', 'automation'])
+  for (const k of [
+    'gain',
+    'send',
+    'comp',
+    'low',
+    'high',
+    'echo',
+    'delayBeats',
+    'duck',
+    'automation',
+    'inserts',
+  ])
     if (x[k] !== undefined) t[k] = x[k]
   return t
 }
@@ -68,7 +83,18 @@ function partTrack(x, i, bpm) {
   const { id = 'part' + i, name = x.instrument } = x
   assert(typeof name === 'string' && name.length <= 120, 'Choose a short part name')
   const t = track(id, name, events)
-  for (const k of ['gain', 'send', 'comp', 'low', 'high', 'echo', 'delayBeats', 'duck', 'automation'])
+  for (const k of [
+    'gain',
+    'send',
+    'comp',
+    'low',
+    'high',
+    'echo',
+    'delayBeats',
+    'duck',
+    'automation',
+    'inserts',
+  ])
     if (x[k] !== undefined) t[k] = x[k]
   return t
 }

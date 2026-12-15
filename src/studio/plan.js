@@ -1,8 +1,10 @@
 // Shared clock for the camera, particle systems and the offline audio renderer.
+import { validateRack } from './inserts.js'
+import { validateDirection } from '../director.js'
 import { validatePatch } from './patch.js'
 import { Vector3, Matrix4, Euler, Quaternion } from 'three'
-export const modes = ['assembly', 'product', 'explainer', 'orbit']
-export const performers = ['tines', 'bow', 'sub', 'halo', 'kit', 'harp']
+export const modes = ['assembly', 'product', 'explainer', 'orbit', 'director']
+export const performers = ['tines', 'bow', 'sub', 'halo', 'kit', 'harp', 'felt', 'reed', 'analog']
 export const melodic = ['keys', 'bass', 'pluck', 'drums', 'pad', ...performers]
 export const voices = [
   'patch',
@@ -99,7 +101,7 @@ export function direction(mode, t, count) {
   return { shot, index, u, p }
 }
 function invert(mode, x, n) {
-  if (mode === 'assembly' || mode === 'orbit') return x
+  if (mode === 'assembly' || mode === 'orbit' || mode === 'director') return x
   let lo = 0,
     hi = 1
   for (let i = 0; i < 25; i++) {
@@ -112,7 +114,7 @@ function invert(mode, x, n) {
 export function filmClip(s, mode, name) {
   const c = name
     ? s.clips.find((c) => c.name === name)
-    : s.clips.find((c) => !!c.assembly === (mode !== 'orbit'))
+    : s.clips.find((c) => !!c.assembly === !['orbit', 'director'].includes(mode))
   assert(c || !name, 'Unknown production clip ' + name)
   return c ?? s.clips[0]
 }
@@ -223,6 +225,7 @@ export function validateProduction(p) {
     ceiling: [-24, 0],
     seed: [0, 4294967295],
   })
+  validateDirection(p)
   group(p.tracks, 24, 'track')
   group(p.effects, 24, 'effect')
   group(p.graphics, 64, 'graphic')
@@ -230,6 +233,7 @@ export function validateProduction(p) {
   let total = 0,
     bytes = 0
   for (const t of p.tracks) {
+    validateRack(t.inserts)
     group(t.cues, 512, 'cue')
     limits(t, { gain: [-90, 24], pan: [-1, 1], send: [0, 1], comp: [0, 1], low: [-24, 24], high: [-24, 24] })
     limits(t, { echo: [0, 0.8], delayBeats: [0.0625, 4], duck: [0, 1] })
@@ -283,6 +287,16 @@ export function validateProduction(p) {
           'Import a 48 kHz PCM sample',
         )
         bytes += q.pcm.length
+        if (q.pcmRight !== undefined) {
+          assert(
+            typeof q.pcmRight === 'string' &&
+              q.pcmRight.length === q.pcm.length &&
+              q.pcmRight.indexOf('=') === q.pcm.indexOf('=') &&
+              /^[A-Za-z0-9+/]+={0,2}$/.test(q.pcmRight),
+            'Stereo samples require matching PCM lengths',
+          )
+          bytes += q.pcmRight.length
+        }
       }
     }
   }
@@ -329,7 +343,22 @@ export function editProduction(s, op) {
     s.production = op.reset || !s.production ? production(s, op.props) : { ...s.production, ...op.props }
     return
   }
-  const p = (s.production ??= production(s))
+  const p = (s.production ??= production(s, op.op === 'shot' ? { tracks: [] } : {}))
+  if (op.op === 'shot') {
+    const shots = (p.shots ??= [])
+    const i = shots.findIndex((a) => a.time === op.time)
+    if (op.remove) {
+      assert(i >= 0, 'Camera key not found')
+      shots.splice(i, 1)
+    } else {
+      const k = { ...shots[i], ...op.props, time: op.time }
+      if (i >= 0) shots[i] = k
+      else shots.push(k)
+      shots.sort((a, b) => a.time - b.time)
+      p.mode = 'director'
+    }
+    return
+  }
   const list =
     op.op === 'cue'
       ? p.tracks.find((t) => t.id === op.track)?.cues
@@ -403,6 +432,11 @@ export function compile(s, opts = {}) {
     map = new Map(s.nodes.map((n) => [n.id, n]))
   const issues = [],
     times = new Map()
+  if (mode === 'director')
+    for (const k of p.shots || []) {
+      if (k.follow && !map.has(k.follow)) issues.push('Camera references missing node ' + k.follow)
+      if (k.time > seconds + 0.001) issues.push('Camera key outside the edit at ' + k.time + 's')
+    }
   function resolve(e) {
     const node = e.node ? map.get(e.node) : null
     let time = e.time,
@@ -435,7 +469,12 @@ export function compile(s, opts = {}) {
         }
         const entry = (x) => list[ds.findIndex((v) => v >= x * d)].f / clip.end
         const exit = (x) => list[ds.findLastIndex((v) => v >= x * d)].f / clip.end
-        times.set(e.node, { release: entry(0.008), open: entry(0.992), return: exit(0.992), seat: exit(0.008) })
+        times.set(e.node, {
+          release: entry(0.008),
+          open: entry(0.992),
+          return: exit(0.992),
+          seat: exit(0.008),
+        })
       }
       u = times.get(e.node)[trigger]
       time += seconds * invert(mode, u, parts.length)

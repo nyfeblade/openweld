@@ -74,6 +74,87 @@ export function perform(kind, key, at, dur, w, tune, vel, voice, rand) {
     }
     return
   }
+  if (kind === 'felt') {
+    // A pair of stretched strings with a lossy felt transient and damper noise.
+    const stretch = 0.00012 * 2 ** ((key - 60) / 26)
+    const hz = w / tau
+    const modes = [1, 0.44, 0.22, 0.11, 0.058, 0.03, 0.018].map((amp, i) => {
+      const n = i + 1,
+        freq = w * n * Math.sqrt(1 + stretch * n * n)
+      return {
+        freq,
+        amp: freq > tau * 21500 ? 0 : amp * (i ? 0.43 + strike * 0.73 : 1),
+        decay: Math.exp(-(0.64 + hz / 940 + i ** 1.4 * 0.42) / 48000),
+      }
+    })
+    let hiss = 0
+    tone(
+      0.355,
+      (t, u) => {
+        const x = rand()
+        hiss += 0.41 * (x - hiss)
+        let out = (x - hiss) * (0.58 * strike * exp(-158 * t) + 0.045 * exp(-96 * (dur - t)))
+        for (const m of modes) {
+          m.amp *= m.decay
+          const a = m.freq * t
+          out += m.amp * (0.56 * sin(a) + 0.44 * sin(a * 1.00132))
+        }
+        return out
+      },
+      0.0024,
+      0.19,
+      Math.max(-0.33, Math.min(0.33, (key - 60) / 65)),
+    )
+    return
+  }
+  if (kind === 'reed') {
+    let air = 0,
+      old = 0
+    tone(
+      0.36,
+      (t, u) => {
+        const noise = rand()
+        air += 0.29 * (noise - air)
+        old += 0.09 * (air - old)
+        const vibrato = (1 - exp(-3.2 * t)) * sin(31 * t + phase)
+        const a = w * (t + 0.0012 * exp(-27 * t) + 0.000084 * vibrato)
+        return (
+          (0.84 + 0.16 * sin(PI * u) + 0.04 * vibrato) *
+            (sin(a) + 0.18 * sin(2 * a + 0.06) + (0.07 + 0.09 * strike) * sin(3 * a) + 0.085 * sin(4 * a)) +
+          (air - old) * (0.36 + 0.8 * exp(-17 * t))
+        )
+      },
+      Math.min(0.115, dur * 0.25),
+      0.14,
+    )
+    return
+  }
+  if (kind === 'analog') {
+    // Discontinuity correction on both saws, followed by an envelope-driven two-pole filter.
+    for (const side of [-1, 1]) {
+      const step = Math.min(0.43, (w / (tau * 48000)) * (1 + side * 0.0037))
+      let a = rand() + 0.5,
+        l = 0,
+        m = 0
+      tone(
+        0.28,
+        (t) => {
+          a = (a + step) % 1
+          let wave = 2 * a - 1
+          if (a < step) wave += (a / step - 1) ** 2
+          if (a > 1 - step) wave -= ((a - 1) / step + 1) ** 2
+          const cutoff = Math.min(0.87, 0.04 + step * 5 + (0.26 + 0.4 * strike) * exp(-6 * t))
+          l += cutoff * (wave - l)
+          m += cutoff * (l - m)
+          return m * (0.75 + 0.25 * exp(-2 * t))
+        },
+        0.012,
+        0.09,
+        side * 0.53,
+      )
+    }
+    return
+  }
   if (kind === 'sub') {
     tone(
       0.56,

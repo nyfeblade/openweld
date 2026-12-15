@@ -106,6 +106,32 @@ node agent.mjs export scene.json lookout.glb
 node agent.mjs undo scene.json
 ```
 
+## Director
+
+Open **Stillwater**, **Vanta 35** or **Aurelia** from the project menu. **Sound → Director** puts the camera above the score. Select the numbered keys to jump between lenses. Move the playhead and choose **Key** to interpolate to a new view, or **Cut** for a hard switch. Edit aim, vertical field height in scene units, yaw, tilt, roll, vertical field of view in degrees, focus distance multiplier, blur and exposure. With Follow set, aim is an offset from the animated node’s world origin. Use **Lighting** for sky colors, fog, bloom, environment and lights. Preview and export from **Video → Director** or use **Sound → Export** for the studio mix.
+
+```sh
+node agent.mjs init lake.json stillwater
+node agent.mjs export lake.json cover.png '{"filmTime":12.25}'
+node agent.mjs export lake.json lake.mp4 '{"mode":"director","sound":"studio","fps":24}'
+node agent.mjs export lake.json soundtrack.wav
+```
+
+For an existing scene send `openweld_apply` with the latest revision and an operations array. The first shot enables Director. On an unscored scene it starts an empty mix. To update one key, use its exact time and just the changed fields. Use `remove:true` to delete it.
+
+```json
+[
+  {"op":"shot","time":0,"props":{"aim":[0,1,0],"field":4,"yaw":-18,"tilt":12,"ease":"smooth"}},
+  {"op":"shot","time":3,"props":{"aim":[0,1,0],"field":3,"yaw":12,"fov":38}},
+  {"op":"shot","time":4,"props":{"aim":[0,1,0],"field":1.2,"cut":true,"blur":0.08}},
+  {"op":"production","props":{"grade":{"zenith":"#263257","horizon":"#966056","nadir":"#130a1b","bloom":2}}}
+]
+```
+
+Use `openweld_studio` with `{"view":"director"}` to get the camera track. Check the start, cuts and end via `openweld_preview` with `{"filmTime":1.5}`. Time is in seconds. Use 16:9 sizes. Each key’s outgoing ease can be linear, smooth or hold. A cut holds the prior angle until that key. When changing edit length the animation stretches to fit. Camera keys keep their times. Inspect timing warnings after retiming.
+
+The Director renderer supports one reflective water plane. Use a plane mesh rotated `[-90,0,0]` with a material such as `{"color":"#352967","water":true,"ripple":1.2}`. Set ripple from 0 to 8. Surface reflections, additive blending, fog, camera tracks and grading are renderer features. The normal modeling view and exported GLB can look different. Keep a native project file with the film.
+
 ## Exploded views and product films
 
 Choose **Meridian 36** from the project menu and click **Video**. The preview starts at the labeled view. Drag the time slider to the beginning and click **Play** to see the complete film. Pick a style, set the title, duration, resolution, frame rate and sound, then click **Save MP4**. Closing the panel cancels a render in progress.
@@ -187,13 +213,26 @@ node agent.mjs render fish.json flat.png '{"projection":"orthographic","shading"
 Click **Sound** in a scene, or choose **New audio session** from the project menu to work without a model. The first time you open Sound in a 3D scene, OpenWeld creates a starter arrangement. Save the project to keep it. Changes return to the main editor when you leave the desk. Use **Save** for a local JSON copy. Use **Export** for rendered files.
 
 - **Sound** edits a cue's source, timing, strength, pitch and spatial controls. Click inside a track to seek, drag a block to move it and use the magnet to snap to sixteenths. Use **+ Cue** to add a source to the selected track. Click the track name to adjust its channel. Use **Master** to set duration, tempo, peak ceiling, room and loop smoothing.
-- **Import** accepts browser-decodable audio and single-tempo MIDI. Imported samples are embedded mono PCM at 48 kHz and mixed to stereo. Start a recording with the microphone button, grant access in your browser and click it again to stop. No audio is uploaded. The clip starts at the playhead. Set offset and fades under **Envelope and editing**. Place the playhead inside a non-repeating sample to split it.
-- **Piano roll** appears for keys, bass, pluck, pad and drum cues. Select one pitch per step. Click again for a rest. Layer cues to play independent voices. Notes are MIDI numbers, with zero reserved for a rest. MIDI export writes sequence notes, including pad roots. Synth timbres, generated harmonics, effects and recordings belong to the WAV.
+- **Import** accepts browser-decodable audio and single-tempo MIDI. Imported mono and stereo recordings are embedded as 48 kHz PCM. The two channels of a stereo source stay separate through trim, pitch and split. Downmix multichannel files to stereo before import. Start a recording with the microphone button, grant access in your browser and click it again to stop. No audio is uploaded. The clip starts at the playhead. Set offset and fades under **Envelope and editing**. Place the playhead inside a non-repeating sample to split it.
+- **Piano roll** works on a track’s independent notes. Use the piano button next to Track or select an individual note and open Piano roll. Click a cell to add a note, stack pitches to build chords, drag a note to move it or drag the right edge to resize. Use velocity and gate to shape a selected note. Right-click to erase. Grid, transpose and instrument controls affect independent notes across the track. Repeating patterns, bound events and multi-step cues keep the **Step editor** with one pitch per step. Notes are MIDI numbers, with zero reserved for a rest. MIDI export writes sequence notes, including pad roots. Synth timbres, generated harmonics, effects and recordings belong to the WAV.
 - **Mixer** controls level, mute and solo. **Channel** sets two-band EQ, compression, pan, reverb send and gain automation. Automation uses ascending pairs such as `[[0,0],[2,-12],[4,0]]`. The master applies a single peak-based gain reduction to avoid clipping. Stems are stereo floating-point WAVs with the same trim as the 24-bit master.
 - **Effects** adds deterministic 3D sparks, smoke, flame, splash, shards or dust. Set gravity, spread, position, size, density and time. These are particle approximations. **Design** adds titles, panels, symbols and vector shapes in a normalized 16:9 frame. Use **SVG frame** to export the visible graphics at the playhead.
 - **Library** captures tracks, cues, materials, static model subtrees, motion clips, graphics and effects. Export a `.library` file for another project. Motion assets require matching node IDs. A model capture excludes rigging and simulation. Use the native project to transfer those.
 - **Inspector** reports geometry counts, timing issues, missing bindings, audio levels, clipped samples and potentially cropped graphics. Check the render visually as well.
 - **Export** saves the mix, selected track, cue, stem ZIP, variations, MIDI, inspection report, library, SVG or video. Variation packs use deterministic seeds. A deterministic source with no random components can sound identical across takes. The loop button repeats playback. The separate master loop option smooths the sample seam.
+
+### Processing and phrase editing
+
+**Sound → Inserts** adds up to eight effects per track. Use the arrows to change processing order and On to bypass. Processing precedes channel EQ, compression, automation and sends. Available inserts are highpass, lowpass, bell, drive, chorus, width and tremolo. Ask `openweld_sound` for `catalog` to see ranges and defaults. The new voices are `felt`, `reed` and `analog`. Use `shutter` for a mechanical shutter and `shore` for water ambience.
+
+The following example edits the piano track in Stillwater. The phrase range includes start and excludes end, in beats. A grid of 0.25 is a sixteenth note. Set `copy:true` to duplicate the selection. Transpose is semitones, shift is beats, and length and velocity are multipliers. Sample clips, steps and object triggers stay in place. A failed operation rejects the batch.
+
+```json
+[
+  {"op":"track","id":"piano","props":{"inserts":[{"type":"highpass","hz":80},{"type":"chorus","mix":0.2}]}},
+  {"op":"phrase","track":"piano","start":0,"end":4,"copy":true,"shift":8,"transpose":12,"grid":0.25,"velocity":0.44,"length":0.8}
+]
+```
 
 ### Compose and design
 
@@ -385,6 +424,14 @@ Keep at least one clip. The first frame is 0 and end is inclusive. Each key may 
 | ik | id of end joint, target world triple, chain length and optional iterations. Supply clip and f to bake keys. Without a clip this edits the rest pose. Use tip for a local endpoint on the end bone. |
 
 ## Geometry
+
+For repeated details, use an array with one static source and up to 20,000 transforms. Each copy may provide position, XYZ rotation in degrees and positive scale. The engine combines them into a single mesh and retains the transforms in the project. Select a separate animated parent for groups that move independently. Arrays support up to two million source vertices after duplication.
+
+```json
+{"type":"array","source":{"type":"box","size":[0.2,1,0.3]},"copies":[{"p":[-1,0,0]},{"p":[0,0,0],"r":[0,0,30]},{"p":[1,0,0],"s":[1,2,1]}]}
+```
+
+Materials also accept `iridescence` from 0 to 1 and `additive:true` for luminous transparent layers.
 
 Each geo is self-contained. Standard shapes include box, round, plane, sphere, ico, cylinder, capsule, cone, torus and text. size is a triple for boxes and planes. radius, height, top, bottom, tube, arc in degrees, detail, segments, rows, sides and open apply where appropriate. A cylinder runs along Y. Text accepts text, fontSize, depth, curves and bevel. Text is centered in XY and uses the bundled Helvetiker Bold font.
 

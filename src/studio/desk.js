@@ -15,6 +15,10 @@ import {
   filmClip,
   modes,
 } from './plan.js'
+import { notePanel } from './notePanel.js'
+import { single } from './phrase.js'
+import { directionPanel } from './directionPanel.js'
+import { rackPanel } from './rackPanel.js'
 import { arrange } from './craft.js'
 import { designs, basicPatch } from './patch.js'
 import { styles as scores } from './score.js'
@@ -31,6 +35,7 @@ const tabs = {
   Sound: 'AudioWaveform',
   Create: 'Piano',
   Mixer: 'SlidersVertical',
+  Director: 'Camera',
   Effects: 'Sparkles',
   Design: 'PenTool',
   Library: 'Library',
@@ -66,6 +71,7 @@ const styles = {
   product: 'Product spot',
   explainer: 'Explainer',
   orbit: 'Turntable',
+  director: 'Director',
 }
 function peaks(canvas, data, color) {
   const g = canvas.getContext('2d'),
@@ -78,7 +84,11 @@ function peaks(canvas, data, color) {
   g.fillStyle = color
   for (let i = 0; i < w; i += 3) {
     let a = 0
-    for (let j = Math.floor((i * data.length) / w); j < Math.min(data.length, ((i + 3) * data.length) / w); j++)
+    for (
+      let j = Math.floor((i * data.length) / w);
+      j < Math.min(data.length, ((i + 3) * data.length) / w);
+      j++
+    )
       a = Math.max(data[j], a)
     const size = Math.pow(a / max, 0.68) * (h - 4)
     if (a > 0.00002) g.fillRect(i, (h - size) / 2, 2, Math.max(1, size))
@@ -92,7 +102,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     history = [],
     future = [],
     dirty = false,
-    tab = p.tracks.some((t) => t.cues.length) ? 'Sound' : 'Create',
+    tab = p.mode === 'director' ? 'Director' : p.tracks.some((t) => t.cues.length) ? 'Sound' : 'Create',
     page = 'Source'
   let ti = 0,
     qi = 0,
@@ -185,7 +195,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
  <div id="psCaption"></div></div>
  <section class="psEdit"><div id="psPanel"></div></section></div>
  <div class="psBar">
- <div>${button('newtrack', 'Plus', 'Track', 'border', 'Add track')}${button('import', 'Upload', 'Import', '', 'Import audio or MIDI')}${button('record', 'Mic', '', '', 'Record from microphone')}</div>
+ <div>${button('newtrack', 'Plus', 'Track', 'border', 'Add track')}${button('roll:new', 'Piano', '', '', 'New instrument track and piano roll')}${button('import', 'Upload', 'Import', '', 'Import audio or MIDI')}${button('record', 'Mic', '', '', 'Record from microphone')}</div>
  <div class="psTransport">${button('loop', 'Repeat2', '', '', 'Loop playback')}${button('first', 'SkipBack', '', '', 'Go to start')}${button('play', 'Play', '', 'psPlay', 'Play or pause')}${button('stop', 'Square', '', '', 'Stop')}<output id="psTime"></output><small id="psEnd"></small></div>
  <div class="psTempo">${button('snap', 'Magnet', '', '', 'Snap to quarter beats')}<label><input id="psBpm" data-field="p.bpm" type="number" min="30" max="240"> BPM</label><span>4 / 4</span><canvas id="psVU" width="230" height="30"></canvas></div>
  </div>
@@ -194,6 +204,8 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
  <input id="psFile" hidden type="file" accept="audio/*,.mid,.midi,.library">
  </div>`
   const root = $('#psRoot')
+  const sizeObserver = new ResizeObserver(() => director.layout(root))
+  sizeObserver.observe(root)
   if (!dialog.open) dialog.showModal()
   function timeControls(a, pre) {
     const frame = a.trigger === 'frame'
@@ -244,13 +256,51 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       .map(([id, d]) => button('design:' + id, 'Plus', esc(d.name), 'border'))
       .join('')}</div>`
   }
+  const controls = { button, select, field, slide, edit }
+  const director = directionPanel({
+    ...controls,
+    toggle,
+    stats,
+    project: () => p,
+    nodes: nodeList,
+    seek: (v) => {
+      pause()
+      seek(v)
+    },
+    time: () => sec,
+    paint: () => {
+      panel()
+      timeline()
+    },
+  })
+  const roll = notePanel({
+    ...controls,
+    track: u,
+    esc,
+    options,
+    project: () => p,
+    index: () => qi,
+    setIndex: (i) => {
+      qi = i
+    },
+    idFor,
+    context,
+    pause,
+    time: () => sec,
+    paint: () => {
+      panel()
+      timeline()
+    },
+  })
+  const rack = rackPanel({ ...controls, track: u })
   function soundPanel() {
     const t = u(),
       a = q()
     if (!t) return empty('Audio tracks', 'Add your first track to start a session.', 'newtrack', 'Add track')
     let out = `<div class="psHead"><span class="psBadge" style="--ink:${tid()}">${icon(icons[a?.kind] || 'AudioLines')}</span><strong>${esc(t.name)}</strong>
-   <div class="psSegment">${['Source', 'Channel', 'Master'].map((v) => button('page:' + v, '', v, page === v ? 'on' : '')).join('')}</div><span class="grow"></span>
+   <div class="psSegment">${['Source', 'Channel', 'Inserts', 'Master'].map((v) => button('page:' + v, '', v, page === v ? 'on' : '')).join('')}</div><span class="grow"></span>
    ${button('addcue', 'Plus', 'Cue', 'border', 'Add cue')}${button('deletecue', 'Trash2', '', '', 'Delete cue')}</div>`
+    if (page === 'Inserts') return out + rack.panel()
     if (page === 'Master')
       return (
         out +
@@ -279,7 +329,11 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    </div>`
       )
     if (!a)
-      return out + empty('No cues', 'Start with a sound, import a file, or record a take.', 'addcue', 'Add cue')
+      return (
+        out +
+        button('roll:enter', 'Piano', 'Piano roll', 'border') +
+        empty('No cues', 'Start with a sound, import a file, or record a take.', 'addcue', 'Add cue')
+      )
     const music = melodic.includes(a.kind)
     out += `<div class="psForm">${select('cue', 'Cue', listCues(), qi, 'psWide')}
    ${select(
@@ -291,7 +345,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    ${music ? field('q.beats', 'Beats per step', a.beats ?? 1, 0.125, 32, 0.125) : select('q.material', 'Material', surfaces, a.material ?? 'auto')}
    ${timeControls(a, 'q')}
    ${slide('q.velocity', 'Velocity', a.velocity ?? 0.8, 0, 2)}${slide('q.pitch', 'Pitch · st', a.pitch ?? 0, -36, 36, 1)}${slide('q.pan', 'Pan', a.pan ?? 0, -1, 1)}${toggle('q.repeat', 'Repeat', a.repeat)}
-   ${music ? field('q.notes', 'MIDI notes · 0 for rest', (a.notes ?? [62, 69, 65, 69]).join(' '), null, null, 1, 'psWide') + toggle('q.fit', 'Fill session', a.fit) + button('piano', 'Piano', 'Piano roll', 'border') : field('q.interval', 'Repeat every · s', a.interval ?? a.duration, 0.025, 60, 0.001) + field('q.distance', 'Distance', a.distance ?? 0, 0, 100) + slide('q.occlusion', 'Occlusion', a.occlusion ?? 0, 0, 1) + button('copycue', 'Copy', 'Duplicate')}
+   ${music ? field('q.notes', 'MIDI notes · 0 for rest', (a.notes ?? [62, 69, 65, 69]).join(' '), null, null, 1, 'psWide') + toggle('q.fit', 'Fill session', a.fit) + button(single(a) ? 'roll:enter' : 'piano', 'Piano', single(a) ? 'Piano roll' : 'Step editor', 'border') : field('q.interval', 'Repeat every · s', a.interval ?? a.duration, 0.025, 60, 0.001) + field('q.distance', 'Distance', a.distance ?? 0, 0, 100) + slide('q.occlusion', 'Occlusion', a.occlusion ?? 0, 0, 1) + button('copycue', 'Copy', 'Duplicate')}
    </div>
    ${a.kind === 'patch' ? `<div class="psForm psPatch">${select('preset', 'Sound design', [['', 'Edit layers'], ...Object.entries(designs).map(([id, d]) => [id, d.name])], '')}${field('q.layers', 'Synthesis layers · JSON', JSON.stringify(a.layers ?? basicPatch), null, null, 1, 'psWide')}${button('tab:Create', 'Plus', 'Designs', 'border')}</div>` : ''}
    <details class="psDetails"><summary>Envelope and editing</summary><div class="psForm">${field('q.attack', 'Attack · s', a.attack ?? 0.001, 0, 60, 0.001)}${field('q.fade', 'Release · s', a.fade ?? 0.02, 0, 60, 0.001)}
@@ -435,6 +489,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     $('#psPanel').style.setProperty('--ink', tid())
     $('#psPanel').innerHTML = {
       Sound: soundPanel,
+      Director: director.panel,
       Create: createPanel,
       Mixer: mixer,
       Library: library,
@@ -442,10 +497,15 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       Design: () => visuals(false),
       Inspector: inspector,
       Piano: piano,
+      Roll: roll.page,
     }[tab]()
-    $('#psPanel').scrollTop = scroll
+    $('#psPanel').scrollTop = tab === 'Roll' ? 0 : scroll
+    if (tab === 'Roll') roll.mount()
     for (const el of $$('.psNavTabs button'))
-      el.classList.toggle('active', el.dataset.action === 'tab:' + (tab === 'Piano' ? 'Sound' : tab))
+      el.classList.toggle(
+        'active',
+        el.dataset.action === 'tab:' + (['Roll', 'Piano'].includes(tab) ? 'Sound' : tab),
+      )
   }
   function timeline() {
     const w = $('#psLines'),
@@ -458,9 +518,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     ).join('')
     w.style.setProperty('--grid', (100 * step) / p.seconds + '%')
     let rows = `<div class="psRuler"><div>${icon('Layers')} ARRANGEMENT</div><div data-seek>${ticks}</div></div>`
+    rows += director.lane()
     const solo = p.tracks.some((t) => t.solo)
     for (const [i, t] of p.tracks.entries()) {
       const color = shades[i % shades.length]
+      const pitched = t.cues.length > 1 && t.cues.every(single)
+      const pitches = pitched ? t.cues.map((x) => x.notes[0]) : [0]
+      const low = Math.min(...pitches)
+      const spread = Math.max(8, Math.max(...pitches) - low)
       const strips = t.cues
         .map((q, j) => {
           const c = event(plan.tracks[i].cues, q)
@@ -468,12 +533,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           const start = Math.max(0, c.time),
             stop = c.repeat ? p.seconds : Math.min(p.seconds, c.time + c.duration)
           const percent = ((stop - start) / p.seconds) * 100
+          if (pitched)
+            return `<div class="psStrip psPitch ${ti === i && qi === j ? 'picked' : ''}" title="${esc(q.kind)} · MIDI ${q.notes[0]} · ${num(c.time, 3)} s" data-strip="${i}:${j}" style="top:${80 - ((q.notes[0] - low) / spread) * 66}%;left:${(100 * start) / p.seconds}%;width:${percent}%"></div>`
           return `<div class="psStrip ${ti === i && qi === j ? 'picked' : ''}" title="${esc(q.kind + ' · ' + (q.node || '') + ' ' + num(c.time, 3) + ' s')}" data-strip="${i}:${j}" style="left:${(100 * start) / p.seconds}%;width:${percent}%">${percent > 11 ? '<span>' + esc(title(q.kind) + (q.repeat ? '  ↻' : '')) + '</span>' : ''}</div>`
         })
         .join('')
       rows += `<div class="psLane ${i === ti ? 'psChosen' : ''} ${t.mute || (solo && !t.solo) ? 'psMuted' : ''}" style="--ink:${color}">
      <div><button class="psName" data-action="channel:${i}">${icon(icons[t.cues[0]?.kind] ?? 'AudioLines')}<span>${esc(t.name)}</span></button>${buttons(t, i)}<output>${num(t.gain)} dB</output></div>
-     <div data-seek data-row="${i}">${strips}<canvas width="2240" height="80" data-wave="${i}"></canvas></div></div>`
+     <div data-seek class="${pitched ? 'psScore' : ''}" data-row="${i}">${strips}<canvas width="2240" height="80" data-wave="${i}"></canvas></div></div>`
     }
     for (const [key, items, color] of [
       ['Effects', plan.effects, '#a7bada'],
@@ -483,6 +550,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       rows += `<div class="psLane psVisual" style="--ink:${color}"><div>${button('tab:' + key, tabs[key], key)}</div><div data-seek>${items.map((a, i) => `<div data-layer="${key}:${esc(a.id)}" class="psStrip" style="top:${(i / items.length) * 100}%;height:${100 / items.length}%;left:${(a.time / p.seconds) * 100}%;width:${(a.duration / p.seconds) * 100}%"></div>`).join('')}</div></div>`
     }
     w.innerHTML = rows + '<div class="psLine"><i></i></div>'
+    director.layout(root)
     $('#psRoll').scrollTop = sc
     drawWaves()
     $('#psBpm').value = p.bpm
@@ -494,7 +562,9 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         ? select(
             'p.mode',
             '',
-            modes.filter((m) => m === 'orbit' || doc.clips.some((c) => c.assembly)).map((m) => [m, styles[m]]),
+            modes
+              .filter((m) => m === 'director' || m === 'orbit' || doc.clips.some((c) => c.assembly))
+              .map((m) => [m, styles[m]]),
             p.mode,
           )
         : '<small>MASTER OUTPUT</small>'
@@ -580,6 +650,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     }
   }
   function cursor() {
+    if (tab === 'Roll') roll.tick()
     $('#psTime').textContent = timecode(sec)
     $('#psLines').style.setProperty('--pos', clamp(sec / p.seconds))
     meters()
@@ -667,6 +738,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         return
       }
       film = next
+      film.setShots(p.shots)
       area.replaceChildren(film.canvas)
       draw()
     } catch (e) {
@@ -716,10 +788,12 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     gi = clamp(gi, 0, Math.max(0, p.graphics.length - 1))
     efi = clamp(efi, 0, Math.max(0, p.effects.length - 1))
     sec = clamp(sec, 0, p.seconds)
+    if (tab === 'Roll' && !u()) tab = 'Sound'
     if (tab === 'Piano' && !melodic.includes(q()?.kind)) tab = 'Sound'
     timeline()
     panel()
     if (redraw) updateScreen()
+    else film?.setShots(p.shots)
     if (mix) remix()
     else draw()
   }
@@ -759,6 +833,9 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     panel()
   }
   function change(key, value) {
+    if (key.startsWith('roll.')) return roll.change(key.slice(5), value)
+    if (key.startsWith('dir.')) return director.change(key.slice(4), value)
+    if (key === 'insert' || key.startsWith('rack.')) return rack.change(key, value)
     if (key.startsWith('draft.')) {
       const k = key.slice(6)
       draft[k] = value
@@ -808,8 +885,9 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           : { t: u(), q: q(), p, fx: p.effects[efi], g: p.graphics[gi] }[kind]
         if (prop === 'notes') value = value.trim().split(/[ ,]+/).map(Number)
         if (prop === 'automation' || prop === 'layers') value = JSON.parse(value || '[]')
-        if (key === 'p.mode') p.clip = filmClip(doc, value).name
-        if (key === 'p.clip') p.mode = doc.clips.find((c) => c.name === value)?.assembly ? 'assembly' : 'orbit'
+        if (key === 'p.mode' && value !== 'director') p.clip = filmClip(doc, value).name
+        if (key === 'p.clip' && p.mode !== 'director')
+          p.mode = doc.clips.find((c) => c.name === value)?.assembly ? 'assembly' : 'orbit'
         if (key === 'q.kind' && melodic.includes(value) && melodic.includes(obj.kind)) {
           obj.kind = value
           return
@@ -939,17 +1017,18 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     const ac = new OfflineAudioContext(1, rate, rate)
     const sound = await ac.decodeAudioData(buffer)
     if (closed) return
-    const len = Math.min(rate * 60, sound.length),
-      samples = new Float32Array(len)
-    for (let i = 0; i < sound.numberOfChannels; i++) {
-      const channel = sound.getChannelData(i)
-      for (let j = 0; j < len; j++) samples[j] += channel[j] / sound.numberOfChannels
-    }
-    const pcm = toPCM(samples)
+    const len = Math.min(rate * 60, sound.length)
+    if (sound.numberOfChannels > 2) throw Error('Choose a mono or stereo recording')
+    const pcm = toPCM(sound.getChannelData(0).subarray(0, len))
+    const channels =
+      sound.numberOfChannels === 2 ? { pcmRight: toPCM(sound.getChannelData(1).subarray(0, len)) } : {}
     edit(() => {
       const duration = Math.min(len / rate, 60 - time)
       if (time + duration > p.seconds) p.seconds = time + duration
-      addTrack(name, [cue('sample', 'sample', time, duration, { pcm, velocity: 1 })], { send: 0, comp: 0 })
+      addTrack(name, [cue('sample', 'sample', time, duration, { pcm, ...channels, velocity: 1 })], {
+        send: 0,
+        comp: 0,
+      })
     }, true)
   }
   async function record() {
@@ -999,6 +1078,26 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       return
     }
     if (rendering) return
+    if (a === 'roll') {
+      if (b === 'new' || b === 'enter') {
+        if (b === 'new')
+          edit(() => {
+            addTrack('Piano ' + (p.tracks.length + 1))
+          })
+        if (!u()) return
+        tab = 'Roll'
+        roll.enter()
+        panel()
+        timeline()
+        return
+      }
+      return roll.action(b, +c)
+    }
+    if (a === 'dir') {
+      tab = 'Director'
+      return director.action(b, c)
+    }
+    if (a === 'rack') return rack.action(b, +c)
     if (a === 'writeScore' || a === 'design') {
       const score = a === 'writeScore'
       if (
@@ -1219,7 +1318,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   root.onpointerdown = (e) => {
     const lane = e.target.closest('[data-seek]')
     if (!e.target.closest('#psExports,[data-action=exports]')) $('#psExports').hidden = true
-    if (!lane || rendering) return
+    if (!lane || rendering || e.target.closest('[data-action]')) return
     const rect = lane.getBoundingClientRect(),
       start = e.clientX,
       strip = e.target.closest('[data-strip]'),
@@ -1338,6 +1437,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     () => {
       closed = true
       clearTimeout(pending)
+      sizeObserver.disconnect()
       clearTimeout(recTimer)
       if (mic?.state === 'recording') mic.stop()
       pause()
@@ -1351,7 +1451,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     { once: true },
   )
   refresh()
-  if (visual()) {
+  if (visual() && p.mode !== 'director') {
     sec = p.seconds * (p.mode === 'product' ? 0.58 : p.mode === 'explainer' ? 0.267 : 0.45)
     cursor()
   }

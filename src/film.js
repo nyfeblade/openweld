@@ -1,3 +1,5 @@
+import { reflection } from './water.js'
+import { cameraAt, defaultShot, defaultGrade } from './director.js'
 import { direction, compile } from './studio/plan.js'
 import { emitters } from './studio/particles.js'
 import { drawGraphics } from './studio/design.js'
@@ -10,7 +12,7 @@ import { titles, titleFonts } from './titles.js'
 const vec = (...a) => new T.Vector3(...a),
   mix = (a, b, t) => a + (b - a) * t
 const ramp = (a, b, t) => smooth((t - a) / (b - a))
-export const formats = ['product', 'explainer', 'assembly', 'orbit']
+export const formats = ['product', 'explainer', 'assembly', 'orbit', 'director']
 export function filmOptions(o = {}) {
   const mode = o.mode ?? 'explainer',
     seconds = o.seconds ?? (mode === 'explainer' ? 34 : 16),
@@ -68,8 +70,9 @@ export async function openFilm(doc, opts = {}) {
     )
     return tex
   })
-  let r, fx, lights, particles
+  let r, fx, lights, particles, water
   function close() {
+    water?.dispose()
     particles?.dispose()
     fx?.dispose()
     lights?.dispose()
@@ -79,10 +82,15 @@ export async function openFilm(doc, opts = {}) {
   }
   try {
     await Promise.all([...pending, titleFonts()])
-    const saved = options.clip ? s.clips.find((c) => c.name === options.clip) : s.clips.find((c) => c.assembly)
+    const saved = options.clip
+      ? s.clips.find((c) => c.name === options.clip)
+      : s.clips.find((c) => c.assembly)
     if (options.clip && !saved) throw Error('Unknown film clip')
     let clip = saved
-    if (mode === 'orbit') {
+    const directed = mode === 'director'
+    const grade = directed && preset?.grade ? { ...defaultGrade, ...preset.grade } : null
+    if (directed) clip = options.clip ? saved : s.clips[0]
+    else if (mode === 'orbit') {
       if (options.clip && saved?.assembly) throw Error('Use a regular animation clip for a turntable')
       clip = options.clip ? saved : (s.clips.find((c) => !c.assembly) ?? { end: 1, keys: {} })
     } else if (!clip?.assembly) {
@@ -131,8 +139,10 @@ export async function openFilm(doc, opts = {}) {
     r.setClearColor(0x000000, 0)
     r.toneMapping = T.ACESFilmicToneMapping
     r.toneMappingExposure = 0.89
-    lights = stageLight(r, scene, model)
-    fx = lens(r, w, h)
+    lights = stageLight(r, scene, model, grade)
+    if (grade?.density) scene.fog = new T.FogExp2(grade.mist, grade.density)
+    if (directed) water = reflection(model, w, h, grade)
+    fx = lens(r, w, h, grade)
     if (preset || options.sound === 'studio') {
       options.plan = compile(s, { mode, clip: clip.name, seconds: options.frames / options.fps })
       particles = emitters(scene, model, options.plan)
@@ -165,6 +175,7 @@ export async function openFilm(doc, opts = {}) {
           }),
       )
     }
+    let cameraKeys = preset?.shots
     let current
     function draw(t) {
       t = T.MathUtils.clamp(t, 0, 1)
@@ -205,7 +216,21 @@ export async function openFilm(doc, opts = {}) {
         }
         model.root.updateMatrixWorld(true)
       }
-      if (shot === 'part') {
+      let focus = 1
+      if (directed) {
+        const k = cameraAt(cameraKeys, t * options.seconds, defaultShot(field, target.toArray()), (id) =>
+          model.objects[id]?.getWorldPosition?.(vec()).toArray(),
+        )
+        target.fromArray(k.aim)
+        field = k.field
+        yaw = (k.yaw * Math.PI) / 180
+        tilt = (k.tilt * Math.PI) / 180
+        roll = (k.roll * Math.PI) / 180
+        camera.fov = k.fov
+        focus = k.focus
+        blur = k.blur
+        exposure = k.exposure
+      } else if (shot === 'part') {
         const part = bounds(model.objects[parts[index].id])
         target = part.center
         field = part.size * 1.39
@@ -283,7 +308,7 @@ export async function openFilm(doc, opts = {}) {
         }
       }
       if (options.labels === false && ['intro', 'outro', 'part'].includes(shot)) x = 0.5
-      alpha = ramp(0, 0.031, t) * ramp(1, 0.978, t)
+      if (!directed) alpha = ramp(0, 0.031, t) * ramp(1, 0.978, t)
       const distance = field / (2 * Math.tan((camera.fov * Math.PI) / 360))
       camera.near = Math.max(0.000001, distance * 0.03)
       camera.far = distance + open.size * 3.2
@@ -298,14 +323,15 @@ export async function openFilm(doc, opts = {}) {
       camera.updateMatrixWorld(true)
       lights.update(t, target, Math.max(field * 1.32, start.size * 0.85))
       particles?.draw(t * options.seconds, camera)
-      fx.render(scene, camera, distance, blur, t, exposure)
+      water?.update(t * options.seconds)
+      fx.render(scene, camera, distance * focus, blur, t, exposure)
       ctx.save()
       ctx.drawImage(r.domElement, 0, 0, 1920, 1080)
       const points = anchors.map((a, i) => {
         const p = model.objects[parts[i].id].localToWorld(a.clone()).project(camera)
         return { x: (p.x + 1) * 960, y: (1 - p.y) * 540 }
       })
-      if (options.labels !== false)
+      if (!directed && options.labels !== false)
         titles(ctx, { title, parts, points, slots, shot, index, u, p, t, mode, watch })
       if (options.plan) drawGraphics(ctx, options.plan, t * options.seconds)
       ctx.fillStyle = 'rgba(1,5,7,' + (1 - alpha) + ')'
@@ -313,7 +339,15 @@ export async function openFilm(doc, opts = {}) {
       ctx.restore()
       return canvas
     }
-    return { draw, close, canvas, options }
+    return {
+      draw,
+      close,
+      canvas,
+      options,
+      setShots(keys) {
+        cameraKeys = keys
+      },
+    }
   } catch (e) {
     close()
     throw e

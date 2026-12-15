@@ -11,6 +11,22 @@ const send = async (data, type) =>
   fetch('/result' + location.search, { method: 'POST', body: data, headers: { 'Content-Type': type } })
 async function run() {
   const { doc, opts } = await (await fetch('/job' + location.search)).json()
+  if (opts.filmTime != null && !opts.movie && !opts.export && !opts.import) {
+    const film = await openFilm(doc, {
+      mode: 'director',
+      clip: opts.clip,
+      width: opts.width ?? 1280,
+      height: opts.height ?? 720,
+    })
+    try {
+      if (!Number.isFinite(opts.filmTime) || opts.filmTime < 0 || opts.filmTime > film.options.seconds)
+        throw Error('Choose a time in the film')
+      const canvas = film.draw(opts.filmTime / film.options.seconds)
+      return await send(await new Promise((ok) => canvas.toBlob(ok, 'image/png')), 'image/png')
+    } finally {
+      film.close()
+    }
+  }
   if (opts.movie) {
     const film = opts.movie.stage ? await stage(doc, opts.movie) : await openFilm(doc, opts.movie)
     try {

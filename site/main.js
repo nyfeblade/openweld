@@ -85,6 +85,7 @@ const media = $('#media')
 function preview(title, caption, ...items) {
   $('#player-title').textContent = title
   $('#caption').textContent = caption
+  $('#project-actions').hidden = true
   media.replaceChildren(...items)
   dialog.showModal()
 }
@@ -117,6 +118,12 @@ for (const link of all('[data-player]')) {
       $('#caption').replaceChildren(download)
     })
     preview(title, caption, ...content, track)
+    const slug = link.dataset.project
+    if (slug) {
+      $('#edit-project').href = './' + slug + '/'
+      $('#raw-project').href = './' + slug + '/' + slug + '.openweld.json'
+      $('#project-actions').hidden = false
+    }
     track.play().catch(() => {}) // The native controls remain available if autoplay is blocked.
   }
 }

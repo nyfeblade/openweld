@@ -14,6 +14,20 @@ Unzip the app and open **OpenWeld.html** to work offline. For a connected editor
 
 ![The OpenWeld modeling workspace](docs/studio.jpg)
 
+## Made with OpenWeld
+
+Each film opens in the browser with its camera keys, geometry and score ready to edit. Select **Play** to watch the edit. Use the back arrow for the modeling workspace. Save a project file before closing an example. You can also choose these projects from the app menu.
+
+| Open project | Watch film | What to try |
+| --- | --- | --- |
+| [Stillwater](https://nyfeblade.github.io/openweld/stillwater/) | [16 seconds](https://nyfeblade.github.io/openweld/media/stillwater.mp4) | Move the camera over the lake, change reflections or edit piano chords. |
+| [Vanta 35](https://nyfeblade.github.io/openweld/vanta/) | [12 seconds](https://nyfeblade.github.io/openweld/media/vanta.mp4) | Inspect nine aperture blades and a synthesized shutter release. |
+| [Aurelia](https://nyfeblade.github.io/openweld/aurelia/) | [16 seconds](https://nyfeblade.github.io/openweld/media/aurelia.mp4) | Follow translucent filaments or remix the underwater score. |
+
+The [Director guide](Guide.md#director) shows how to author camera moves and preview a shot by time. [Sound](Guide.md#processing-and-phrase-editing) covers polyphonic editing, channel inserts and beat-based operations.
+
+The hosted editor runs in your browser with WebGL 2. It supports project files and JSON batches in the Agent console. H.264 and AAC export depend on browser support. Use the local package for live agent access, file synchronization and signed automatic updates.
+
 ## Realism review
 
 An agent can construct a subject, measure proportions and attachment points, refine curved surfaces, build a weighted joint chain and inspect four rendered views in one workflow. The editor exposes the same checks in **Realism review**. Press `/` for command search or drag a panel border to resize it.

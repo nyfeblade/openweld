@@ -92,7 +92,13 @@ let bindings = new Map(),
   group = 'Expression'
 const pulses = {
   Blink: { attack: 2, hold: 1, release: 4, values: { Blink_L: 1, Blink_R: 1 } },
-  'Slow blink': { attack: 4, hold: 4, release: 7, values: { Blink_L: 1, Blink_R: 1 }, offsets: { Blink_R: 1 } },
+  'Slow blink': {
+    attack: 4,
+    hold: 4,
+    release: 7,
+    values: { Blink_L: 1, Blink_R: 1 },
+    offsets: { Blink_R: 1 },
+  },
   Smile: {
     attack: 11,
     hold: 10,
@@ -275,7 +281,12 @@ function seek(f, update = true) {
   }
 }
 function install(doc, fit = false) {
-  if (!fit && view.model && view.model.doc.nodes === doc.nodes && view.model.doc.materials === doc.materials) {
+  if (
+    !fit &&
+    view.model &&
+    view.model.doc.nodes === doc.nodes &&
+    view.model.doc.materials === doc.materials
+  ) {
     view.model.doc = doc
     view.dirty = true
   } else view.load(doc, fit)
@@ -371,7 +382,7 @@ function top() {
       btn('redo', 'Redo2', 'Redo (⌘ ⇧ Z)') +
       '<div class="divider"></div>' +
       btn('production', 'AudioWaveform', 'Sound studio', false, '<span>Sound</span>', 'border') +
-      btn('film', 'Video', 'Product film', false, '<span>Video</span>', 'border') +
+      btn('film', 'Video', 'Film preview and export', false, '<span>Video</span>', 'border') +
       btn('render', 'Aperture', 'Render image', false, '<span>Render</span>', 'border') +
       btn('export', 'Download', 'Export', false, 'Export' + icon('ChevronDown'), 'primary'),
   )
@@ -537,7 +548,14 @@ function inspect() {
       btn('nodeMenu', 'Ellipsis', 'Node options') +
       '</div>'
     if (state.figure)
-      html += btn('figure', 'SlidersHorizontal', 'Adjust body proportions', false, 'Body proportions', 'border')
+      html += btn(
+        'figure',
+        'SlidersHorizontal',
+        'Adjust body proportions',
+        false,
+        'Body proportions',
+        'border',
+      )
     const fabrics = state.nodes.filter((x) => x.simulation?.recipe)
     if (fabrics.length) {
       const item = n.simulation?.recipe ? n : fabrics[0]
@@ -1109,7 +1127,10 @@ const putKey = (id = selected, k) => {
   if (!id) throw Error('Select an object')
   const f = Math.round(frame),
     t = E.sample(find(id), mode === 'Rig' ? null : c(), f)
-  apply([{ op: 'key', id, key: { f, ...(k ? { [k]: t[k] } : t) }, clip: c().name }], 'Key · ' + id + ' @ ' + f)
+  apply(
+    [{ op: 'key', id, key: { f, ...(k ? { [k]: t[k] } : t) }, clip: c().name }],
+    'Key · ' + id + ' @ ' + f,
+  )
   selectedKey = id + ':' + f
   toast('Keyframe set at ' + f)
 }
@@ -1312,7 +1333,8 @@ function spritePanel() {
             btn('sprites', 'ChevronLeft', 'Adjust', false, 'Adjust', 'border') +
             grow +
             '<button id="spritePNG" class="border">Save PNG</button></div>',
-          async () => saveFile(state.name + '-sprites.zip', await spriteBytes(sheet, true), 'application/zip'),
+          async () =>
+            saveFile(state.name + '-sprites.zip', await spriteBytes(sheet, true), 'application/zip'),
           'Save PNG + JSON',
           true,
         )
@@ -2032,6 +2054,9 @@ async function act(action, el) {
         'Start a scene',
         ['example:blank', 'Blank scene', 'FilePlus'],
         ['example:session', 'New audio session', 'AudioWaveform'],
+        ['example:vanta', 'Vanta 35 · Camera', 'Camera'],
+        ['example:aurelia', 'Aurelia · Jellyfish', 'Waves'],
+        ['example:stillwater', 'Stillwater · Landscape', 'Sun'],
         ['example:prism', 'OpenWeld · Prism', 'Diamond'],
         ['example:anglerfish', 'Midnight · Anglerfish', 'Sparkles'],
         ['example:dandelion', 'Dandelion at dusk', 'Sparkles'],
@@ -2063,7 +2088,7 @@ async function act(action, el) {
         ['out:stl', 'Binary STL', 'Triangle'],
         null,
         ['assembly', 'Create exploded view…', 'UnfoldHorizontal'],
-        ['film', 'Product film · MP4', 'Video'],
+        ['film', 'Film · MP4', 'Video'],
         ['render', 'Still image', 'Image'],
         ['sequence', 'PNG sequence', 'Video'],
         ['sprites', 'Sprite sheet', 'Grid3x3'],
@@ -2798,7 +2823,16 @@ for (let ev of ['dragover', 'dragleave', 'drop'])
 
 function advanced() {
   let m = state.materials[matID],
-    props = ['clearcoat', 'clearcoatRoughness', 'transmission', 'ior', 'opacity', 'sheen', 'glow', 'bumpScale'],
+    props = [
+      'clearcoat',
+      'clearcoatRoughness',
+      'transmission',
+      'ior',
+      'opacity',
+      'sheen',
+      'glow',
+      'bumpScale',
+    ],
     defaults = [0, 0.15, 0, 1.5, 1, 0, 1, 0.05]
   const maps = ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']
   modal(

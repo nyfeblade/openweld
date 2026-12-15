@@ -1,3 +1,6 @@
+import { stillwater } from './collection/stillwater.js'
+import { aurelia } from './collection/aurelia.js'
+import { vanta } from './collection/vanta.js'
 import { runQuality } from './realism/quality.js'
 import { production, track } from './studio/plan.js'
 import { dandelion } from './dandelion.js'
@@ -14,7 +17,8 @@ function kit(name) {
   }
   const mesh = (id, parent, p, geo, mat, r = [0, 0, 0], s = [1, 1, 1]) =>
     node(id, parent, p, 'mesh', r, { geo, mat, s })
-  const box = (id, b, p, size, radius, m, r) => mesh(id, b, p, { type: 'round', size, radius, detail: 3 }, m, r)
+  const box = (id, b, p, size, radius, m, r) =>
+    mesh(id, b, p, { type: 'round', size, radius, detail: 3 }, m, r)
   const ball = (id, b, p, s, m, r) => mesh(id, b, p, { type: 'sphere', radius: 1 }, m, r, s)
   const rod = (id, b, p, radius, height, m, r, top = radius, segments = 40) =>
     mesh(id, b, p, { type: 'cylinder', height, radius, top, segments }, m, r)
@@ -485,7 +489,17 @@ export function session() {
   s.production = production(s, { tracks: [track('track1', 'Track 1')] })
   return s
 }
-export const examples = { orbit, kelp, vessel, blank, session, dandelion: () => dandelion() }
+export const examples = {
+  vanta,
+  aurelia,
+  stillwater,
+  orbit,
+  kelp,
+  vessel,
+  blank,
+  session,
+  dandelion: () => dandelion(),
+}
 // A product model built entirely with the same document primitives available to agents.
 export function meridian() {
   const { s, mat, node, mesh, box, rod, ring, clip, shell } = kit('Meridian 36')
@@ -512,7 +526,11 @@ export function meridian() {
   rod('Face', body, [0, 0, 0.175], 0.81, 0.025, 'Dial', z, 0.81, 128)
   const face = node('Chapter', root, [0, 0, 0.191], 'group')
   const print = (name, parent, text, x, y, z, size, m = 'Enamel', r = 0) =>
-    mesh(name, parent, [x, y, z], { type: 'text', text, fontSize: size, depth: 0.003, curves: 4 }, m, [0, 0, r])
+    mesh(name, parent, [x, y, z], { type: 'text', text, fontSize: size, depth: 0.003, curves: 4 }, m, [
+      0,
+      0,
+      r,
+    ])
   function radial(name, parent, k, radius, w, length, z, h, m) {
     let a = (k * Math.PI) / 30
     return mesh(

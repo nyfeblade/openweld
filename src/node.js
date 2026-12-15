@@ -1,4 +1,4 @@
-export const VERSION = '2.2.2'
+export const VERSION = '2.3.0'
 import { isEntry } from './entry.js'
 import { guide, compactScene, compactTools } from './guide.js'
 import { plan, runQuality, assess } from './realism/quality.js'
@@ -128,7 +128,8 @@ export function report(doc, { clip, frame = 0, detail = false, frames, ids } = {
       issues.push(n.id + ' · drive a skinned surface through the bones, not surface keys')
     if (!g.attributes.uv && Object.keys(doc.materials[n.mat]).some((k) => /map$/i.test(k)))
       issues.push(n.id + ' · textures need UVs')
-    if (g.attributes.normal.array.some((x) => !Number.isFinite(x))) throw Error('Non-finite normals on ' + n.id)
+    if (g.attributes.normal.array.some((x) => !Number.isFinite(x)))
+      throw Error('Non-finite normals on ' + n.id)
     if (!detail) continue
     const p = g.attributes.position,
       ind = g.index
@@ -151,7 +152,9 @@ export function report(doc, { clip, frame = 0, detail = false, frames, ids } = {
     }
     let non = [...edges.values()].filter((n) => n !== 2).length
     if (bad || non)
-      issues.push(n.id + ' · ' + bad + ' collapsed faces, ' + non + ' edges without exactly two adjacent faces')
+      issues.push(
+        n.id + ' · ' + bad + ' collapsed faces, ' + non + ' edges without exactly two adjacent faces',
+      )
   }
   const result = { name: doc.name, ...a, clip: c.name, samples, issues }
   if (ids)
@@ -414,7 +417,10 @@ export function sound(file, a, requireRevision = false) {
   const { action = 'inspect', start = 0, seconds = 3, stem } = a
   if (action === 'catalog') return { revision, ...soundCatalog() }
   const edit = ['compose', 'design'].includes(action)
-  assert(edit || ['inspect', 'preview'].includes(action), 'Choose catalog, compose, design, inspect or preview')
+  assert(
+    edit || ['inspect', 'preview'].includes(action),
+    'Choose catalog, compose, design, inspect or preview',
+  )
   if (edit) {
     if (requireRevision || a.revision !== undefined)
       assert(a.revision === revision, 'Revision conflict. Read the session before editing.')
@@ -494,6 +500,7 @@ function summary(doc) {
       ? {
           production: {
             mode: doc.production.mode,
+            cameraKeys: doc.production.shots?.length ?? 0,
             seconds: doc.production.seconds,
             tracks: doc.production.tracks.map((t) => [t.id, t.cues.length]),
             assets: doc.production.library.map((a) => a.id),
@@ -575,6 +582,7 @@ const str = { type: 'string' },
 const param = { clip: str, frame: { type: 'number' }, frames: arr(integer) }
 const vis = {
   ...param,
+  filmTime: { type: 'number' },
   stage: { type: 'string', enum: ['abyss', 'portrait'] },
   yaw: { type: 'number' },
   pitch: { type: 'number' },
@@ -681,7 +689,7 @@ const tools = [
   ],
   [
     'openweld_create',
-    'Start a new document from blank, session, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
+    'Start a new document from blank, session, vanta, aurelia, stillwater, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian. Replaces the current document after checking revision.',
     { template: str, revision: str },
     ['template', 'revision'],
   ],
@@ -704,16 +712,16 @@ const tools = [
   ],
   [
     'openweld_preview',
-    'Return PNG. Set sprites:true for a transparent sheet, defaults 8 directions × 8 frames, orthographic camera and banded shading. For a regular contact sheet set labels:false to hide captions. Example views ["front","side","iso"]. Use samples 0 for raster or 8–128 for path tracing.',
+    'Return PNG. Set filmTime in seconds for the director camera at 16:9. Set sprites:true for a transparent sheet, defaults 8 directions × 8 frames, orthographic camera and banded shading. For a regular contact sheet set labels:false to hide captions. Example views ["front","side","iso"]. Use samples 0 for raster or 8–128 for path tracing.',
     vis,
   ],
   [
     'openweld_export',
-    'Write an export to the scene exports folder. Set sprites:true for a transparent PNG sheet or ZIP with sheet.json frame data. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 product film set mode, seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
+    'Write an export to the scene exports folder. Set sprites:true for a transparent PNG sheet or ZIP with sheet.json frame data. GLB includes clips, OBJ/STL freeze pose. PNG supports preview settings. For a 16:9 MP4 set mode (director uses production.shots and grade), seconds, fps, width, height, labels and sound (off, score, effects or studio). WAV exports a mix or stem and optional cue, MID a note sequence, ZIP a stem pack or variants, SVG a graphic frame at time, JSON inspection and .library reusable assets. Use an exploded clip for part explanations.',
     {
       name: str,
       ...vis,
-      mode: { type: 'string', enum: ['product', 'explainer', 'assembly', 'orbit'] },
+      mode: { type: 'string', enum: ['product', 'explainer', 'assembly', 'orbit', 'director'] },
       sound: { type: 'string', enum: ['off', 'score', 'effects', 'studio'] },
       seconds: { type: 'number' },
       fps: integer,
@@ -729,9 +737,9 @@ const tools = [
   ],
   [
     'openweld_studio',
-    'Read the production timeline, sound and visual presets, resolved event times or asset checks. Change it through openweld_apply using production, track, cue, graphic, effect, capture or instantiate.',
+    'Read the production timeline, sound and visual presets, resolved event times or asset checks. Use view director for just the camera and lighting. Edit with openweld_apply using production, shot, track, phrase, cue, graphic, effect, capture or instantiate.',
     {
-      view: { type: 'string', enum: ['project', 'events', 'inspect', 'catalog'] },
+      view: { type: 'string', enum: ['project', 'events', 'inspect', 'catalog', 'director'] },
       mode: str,
       clip: str,
       seconds: { type: 'number' },
@@ -791,12 +799,22 @@ async function mcp(file, compact = false) {
       case 'openweld_sound':
         return sound(file, a, true)
       case 'openweld_studio': {
-        if (a.view === 'catalog') return { revision, voices, surfaces, triggers, fxTypes, shapes }
+        if (a.view === 'catalog')
+          return { revision, voices, surfaces, triggers, fxTypes, shapes, inserts: soundCatalog().inserts }
         const productionData = doc.production ?? production(doc)
+        if (a.view === 'director') {
+          const { mode, seconds, bpm, clip, shots = [], grade } = productionData
+          return { revision, mode, seconds, bpm, clip, shots, grade }
+        }
         if (!a.view || a.view === 'project') return { revision, production: productionData }
         const plan = compile(doc, a)
         if (a.view === 'events')
-          return { revision, plan: JSON.parse(JSON.stringify(plan, (k, v) => (k === 'pcm' ? undefined : v))) }
+          return {
+            revision,
+            plan: JSON.parse(
+              JSON.stringify(plan, (k, v) => (k === 'pcm' || k === 'pcmRight' ? undefined : v)),
+            ),
+          }
         const stats = report(doc, { clip: plan.clip })
         return { revision, inspection: inspection(doc, plan, audioReport(plan, mix(plan)), stats) }
       }
@@ -808,7 +826,7 @@ async function mcp(file, compact = false) {
           mimeType: 'image/png',
           data: (
             await render(doc, {
-              ...(a.sprites ? {} : { width: 640, height: 560 }),
+              ...(a.sprites || a.filmTime != null ? {} : { width: 640, height: 560 }),
               ...a,
               import: null,
               export: null,
@@ -944,7 +962,7 @@ export async function main(updates) {
     let e = arg || 'blank'
     assert(
       Object.hasOwn(examples, e),
-      'Use blank, session, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian',
+      'Use blank, session, vanta, aurelia, stillwater, prism, anglerfish, dandelion, orbit, kelp, vessel or meridian',
     )
     let doc = examples[e]()
     return out({ revision: writeScene(file, doc), ...report(doc) })
@@ -963,7 +981,8 @@ export async function main(updates) {
   if (cmd === 'read')
     return out({
       revision,
-      scene: arg === 'full' ? doc : arg ? doc.nodes.filter((n) => arg.split(',').includes(n.id)) : summary(doc),
+      scene:
+        arg === 'full' ? doc : arg ? doc.nodes.filter((n) => arg.split(',').includes(n.id)) : summary(doc),
     })
   if (cmd === 'check') return out({ revision, ...report(doc, arg ? JSON.parse(arg) : {}) })
   if (cmd === 'undo') return out(undoFile(file, revision))

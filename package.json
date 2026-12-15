@@ -1,10 +1,10 @@
 {
   "name": "openweld",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "description": "Open-source 3D and sound studio for AI agents",
   "main": "dist/agent.mjs",
   "scripts": {
-    "test": "node --test test.mjs test/realism.test.mjs test/updates.test.mjs test/studio.test.mjs",
+    "test": "node --test test.mjs test/collection.test.mjs test/realism.test.mjs test/updates.test.mjs test/studio.test.mjs",
     "build": "node build.mjs",
     "build:site": "node site/build.mjs",
     "start": "node dist/agent.mjs serve Workspace/scene.json --open",

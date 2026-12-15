@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // An HDR circular light stage. Broad silks make gradients on polished surfaces,
 // while narrower strip lights give machined edges a legible outline.
-export function stageLight(renderer, scene, model) {
+export function stageLight(renderer, scene, model, grade) {
   const W = 1024,
     H = 512,
     a = new Float32Array(W * H * 4)
@@ -22,7 +22,8 @@ export function stageLight(renderer, scene, model) {
         panel(0.13, 0.57, 0.043, 0.26, 0.13) * 5.8 +
         panel(0.62, 0.39, 0.072, 0.047, -0.11) * 2.1 +
         panel(0.218, 0.63, 0.007, 0.18) * 12
-      const warm = panel(0.368, 0.51, 0.044, 0.196, -0.09) * 7.3 + panel(0.786, 0.695, 0.128, 0.039, 0.32) * 5.2
+      const warm =
+        panel(0.368, 0.51, 0.044, 0.196, -0.09) * 7.3 + panel(0.786, 0.695, 0.128, 0.039, 0.32) * 5.2
       const base = 0.044 + 0.25 * v + 0.32 * Math.exp(-(((v - 0.38) / 0.072) ** 2))
       a.set(
         [
@@ -40,15 +41,15 @@ export function stageLight(renderer, scene, model) {
   const gen = new T.PMREMGenerator(renderer)
   const hdr = gen.fromEquirectangular(tex)
   scene.environment = hdr.texture
-  scene.environmentIntensity = 0.9
+  scene.environmentIntensity = grade?.ambient ?? 0.9
   gen.dispose()
   tex.dispose()
-  const key = new T.DirectionalLight(0xffead3, 1.79),
-    edge = new T.DirectionalLight(0x9dddfd, 1.34)
+  const key = new T.DirectionalLight(0xffead3, grade?.key ?? 1.79),
+    edge = new T.DirectionalLight(0x9dddfd, grade?.edge ?? 1.34)
   scene.add(key, edge, key.target, edge.target)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  key.castShadow = true
+  key.castShadow = key.intensity > 0
   key.shadow.mapSize.set(2048, 2048)
   const special = model.doc.product?.profile === 'meridian'
   model.root.traverse((o) => {
@@ -102,7 +103,7 @@ export function stageLight(renderer, scene, model) {
 }
 
 // Depth-guided lens blur with restrained highlight diffusion, grain and vignette.
-export function lens(r, w, h) {
+export function lens(r, w, h, grade) {
   const target = new T.WebGLRenderTarget(w, h, {
     type: T.HalfFloatType,
     samples: 4,
@@ -119,7 +120,11 @@ export function lens(r, w, h) {
       focus: { value: 1 },
       amount: { value: 1 },
       phase: { value: 0 },
-      glow: { value: 1 },
+      glow: { value: grade?.bloom ?? 1 },
+      custom: { value: !!grade },
+      zenith: { value: new T.Color(grade?.zenith) },
+      horizon: { value: new T.Color(grade?.horizon) },
+      nadir: { value: new T.Color(grade?.nadir) },
       light: { value: 1 },
     },
     depthWrite: false,
@@ -128,6 +133,7 @@ export function lens(r, w, h) {
     fragmentShader: `
    varying vec2 v; uniform sampler2D image,depth;uniform vec2 pixel,bounds;
    uniform float focus,amount,phase,glow,light;
+   uniform bool custom;uniform vec3 zenith,horizon,nadir;
    float dist(vec2 p){
      float q=texture2D(depth,p).r;
      return bounds.x*bounds.y/(bounds.y-q*(bounds.y-bounds.x));
@@ -144,7 +150,7 @@ export function lens(r, w, h) {
      float a=hash(gl_FragCoord.xy)*6.283;
      mat2 m=mat2(-.737369,.67549,-.67549,-.737369);
      vec2 dir=vec2(cos(a),sin(a));
-     float alpha=texture2D(image,uv).a;
+     float alpha=clamp(texture2D(image,uv).a,0.,1.);
      float rad=min(.011,amount*abs(1.-focus/d)) * mix(.28,1.,alpha);
      vec3 col=sampleLight(uv),bloom=vec3(0.);
      float n=1.;
@@ -157,7 +163,7 @@ export function lens(r, w, h) {
          float weight=dist(p)<d*.982?.10:1.;
          vec4 sampleCol=texture2D(image,p);
          col+=min(sampleCol.rgb,vec3(12.))*weight;
-         alpha+=sampleCol.a*weight;
+         alpha+=min(sampleCol.a,1.)*weight;
          n+=weight;
        }
        bloom+=max(vec3(0.),sampleLight(uv+offset*(.001+t*t*.021))-1.8);
@@ -167,6 +173,7 @@ export function lens(r, w, h) {
      float rim=exp(-52.*pow(q.y+q.x*.36-.18+.14*sin(phase*4.),2.));
      vec3 bg=vec3(.0017,.0036,.0056)+grad*vec3(.011,.037,.036)+vec3(.002,.007,.006)*rim;
      bg+=vec3(.023,.014,.006)*exp(-5.*pow(length(q-vec2(.58,-.45)),2.));
+     if(custom)bg=mix(horizon,q.y<0.?nadir:zenith,pow(abs(2.*q.y),.78));
      vec3 c=col/n+bg*(1.-alpha)+glow*bloom*.0033;
      c*=light*(1.-.36*dot(q,q));
      gl_FragColor=vec4(c,1.);

@@ -3,6 +3,9 @@ import { statSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync,
 import { join, basename } from 'node:path'
 import { build } from 'esbuild'
 import { unzipSync, gzipSync, strToU8 } from 'fflate'
+import { vanta } from '../src/collection/vanta.js'
+import { stillwater } from '../src/collection/stillwater.js'
+import { aurelia } from '../src/collection/aurelia.js'
 import { resonance } from './resonance.js'
 import { validate } from '../src/engine.js'
 import { arrange } from '../src/studio/craft.js'
@@ -32,16 +35,29 @@ for (const [file, name] of Object.entries({
 // Use the editor's embedded project mode. It never overwrites a user's studio draft.
 const doc = resonance()
 doc.production = arrange(doc, { action: 'compose', style: 'tides' })
-validate(doc)
-const json = JSON.stringify(doc)
-const packed = Buffer.from(gzipSync(strToU8(json))).toString('base64')
+
 const editor = readFileSync(join(out, 'studio/index.html'), 'utf8')
-const tag = '<script type="application/octet-stream" id="bundledScene">' + packed + '</script>'
+
 const split = editor.lastIndexOf('<script>')
 if (split < 0) throw Error('Missing studio script')
-mkdirSync(join(out, 'resonance'))
-writeFileSync(join(out, 'resonance/index.html'), editor.slice(0, split) + tag + editor.slice(split))
-writeFileSync(join(out, 'resonance/Resonance.openweld.json'), json + '\n')
+function embed(slug, scene, filename, studio = false) {
+  validate(scene)
+  const json = JSON.stringify(scene)
+  const packed = Buffer.from(gzipSync(strToU8(json))).toString('base64')
+  const tag =
+    '<script type="application/octet-stream" id="bundledScene"' +
+    (studio ? ' data-sound="1"' : '') +
+    '>' +
+    packed +
+    '</script>'
+  mkdirSync(join(out, slug))
+  writeFileSync(join(out, slug, 'index.html'), editor.slice(0, split) + tag + editor.slice(split))
+  writeFileSync(join(out, slug, filename + '.openweld.json'), json + '\n')
+}
+embed('resonance', doc, 'Resonance')
+for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia })) {
+  embed(slug, make(), slug, true)
+}
 writeFileSync(join(out, 'OpenWeld-App.zip'), zip)
 cpSync('site/media', join(out, 'media'), { recursive: true })
 for (const [from, to] of Object.entries({

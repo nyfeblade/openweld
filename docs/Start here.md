@@ -14,6 +14,10 @@ Launch the local app for signed [automatic updates](Guide.md#updates). The proje
 
 Use the project menu for a new audio session or click **Sound** to score the current animation. Choose **Create** to compose music or add layered effects. To generate game sprites, open **Export → Sprite sheet** in the 3D editor. Open **Examples/Dandelion.html** to inspect the botanical model. See the [studio guide](Guide.md#sound-studio) for controls and export settings.
 
+## Direct an original film
+
+Choose Stillwater, Vanta 35 or Aurelia in the project menu. Open **Sound → Director** and press Play. Adjust the numbered camera keys, or select a note and open Piano roll. **Inserts** changes a channel's sound. See the [Director guide](Guide.md#director) for the same workflow with an agent.
+
 ## Make a product film
 
 Choose **Meridian 36** in the top-left project menu, then open **Video**. Drag the slider to the start, click **Play**, choose a style and click **Save MP4**. For your own model choose **Export → Create exploded view**. Use separate parts and group details that should stay together. The [film guide](Guide.md#exploded-views-and-product-films) covers labels, offsets, sound and agent commands.

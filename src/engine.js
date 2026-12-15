@@ -1,5 +1,6 @@
 import { anatomy, sweep, rigChain, cleanFaces } from './realism/forms.js'
 import { dandelionGeometry } from './dandelion.js'
+import { phrase } from './studio/phrase.js'
 import { editProduction, validateProduction } from './studio/plan.js'
 import { capture, instantiate } from './studio/library.js'
 import { makeAssembly } from './assembly.js'
@@ -124,7 +125,9 @@ export function geometry(d, depth = 0) {
     case 'anatomy':
     case 'sweep': {
       const data =
-        type === 'anatomy' ? anatomy(d) : sweep(d.points, d.radii, d.rows, segments, { cap: d.caps !== false })
+        type === 'anatomy'
+          ? anatomy(d)
+          : sweep(d.points, d.radii, d.rows, segments, { cap: d.caps !== false })
       g = geometry(data, depth + 1)
       const n = g.attributes.normal
       for (let i = 0; i < (d.rows ?? (type === 'anatomy' ? 84 : 36)) + 1; i++) {
@@ -265,6 +268,53 @@ export function geometry(d, depth = 0) {
       g = ev.evaluate(brush(d.a), brush(d.b), op).geometry
       break
     }
+    case 'array': {
+      // Bake repeated details to one indexed draw while keeping transforms editable in JSON.
+      const { copies } = d
+      requireOk(Array.isArray(copies) && copies.length && copies.length <= 20000, 'Use 1–20000 copies')
+      const source = geometry(d.source, depth + 1),
+        a = source.attributes,
+        n = a.position.count
+      requireOk(
+        n * copies.length <= 2000000 &&
+          (source.index?.count ?? n) * copies.length <= 12000000 &&
+          !source.morphAttributes.position,
+        'Use a smaller static array source',
+      )
+      const verts = new Float32Array(n * copies.length * 3),
+        norms = new Float32Array(verts.length)
+      const tex = a.uv && new Float32Array(n * copies.length * 2)
+      const indices = source.index && new Uint32Array(source.index.count * copies.length)
+      const v = new T.Vector3(),
+        m = new T.Matrix4(),
+        normal = new T.Matrix3()
+      for (const [i, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] }] of copies.entries()) {
+        requireOk(vec(p) && vec(r) && vec(s) && s.every((x) => x > 0), 'Invalid array transform')
+        m.makeRotationFromEuler(new T.Euler(...rad(r)))
+          .scale(V(s))
+          .setPosition(...p)
+        normal.getNormalMatrix(m)
+        for (let j = 0; j < n; j++) {
+          v.fromBufferAttribute(a.position, j)
+            .applyMatrix4(m)
+            .toArray(verts, (n * i + j) * 3)
+          v.fromBufferAttribute(a.normal, j)
+            .applyNormalMatrix(normal)
+            .toArray(norms, (n * i + j) * 3)
+        }
+        if (tex) tex.set(a.uv.array, i * n * 2)
+        if (indices)
+          for (let k = 0; k < source.index.count; k++)
+            indices[i * source.index.count + k] = source.index.getX(k) + n * i
+      }
+      g = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(verts, 3))
+      g.setAttribute('normal', new T.BufferAttribute(norms, 3))
+      if (tex) g.setAttribute('uv', new T.BufferAttribute(tex, 2))
+      if (indices) g.setIndex(new T.BufferAttribute(indices, 1))
+      source.dispose()
+      break
+    }
     case 'merge': {
       const parts = d.parts.map((part) => {
         let p = geometry(part, depth + 1)
@@ -375,8 +425,14 @@ export function validate(s) {
   )
   for (let [id, m] of Object.entries(s.materials)) {
     requireOk(valid(id) && /^#[\da-f]{6}$/i.test(m.color), 'Invalid material ' + id)
+    if (m.ripple != null)
+      requireOk(
+        Number.isFinite(m.ripple) && m.ripple >= 0 && m.ripple <= 8,
+        'Water ripple must be between 0 and 8',
+      )
     if (m.offset) requireOk(vec(m.offset, 2), 'Invalid texture offset')
-    for (let k of ['rotation', 'normalGain']) if (m[k] != null) requireOk(Number.isFinite(m[k]), 'Invalid ' + k)
+    for (let k of ['rotation', 'normalGain'])
+      if (m[k] != null) requireOk(Number.isFinite(m[k]), 'Invalid ' + k)
     if (m.repeat) requireOk(vec(m.repeat, 2), 'Invalid texture repeat')
     for (let k of [
       'roughness',
@@ -385,6 +441,7 @@ export function validate(s) {
       'transmission',
       'opacity',
       'sheen',
+      'iridescence',
       'clearcoatRoughness',
     ])
       if (m[k] != null)
@@ -406,7 +463,10 @@ export function validate(s) {
     if (n.kind === 'camera')
       requireOk((n.fov ?? 40) > 0 && (n.fov ?? 40) < 180, 'FOV must be between 0 and 180')
     if (n.limits)
-      requireOk(n.limits.length === 2 && n.limits.every((v) => vec(v)), 'Limits require min and max rotations')
+      requireOk(
+        n.limits.length === 2 && n.limits.every((v) => vec(v)),
+        'Limits require min and max rotations',
+      )
     if (n.motionBudget != null)
       requireOk(
         Number.isInteger(n.motionBudget) && n.motionBudget > 0 && n.motionBudget <= 240,
@@ -443,6 +503,8 @@ export function validate(s) {
         'Invalid skin on ' + n.id,
       )
   }
+  const water = s.nodes.filter((n) => n.kind === 'mesh' && s.materials[n.mat].water)
+  requireOk(water.length <= 1 && water.every((n) => n.geo.type === 'plane'), 'Use a single plane for water')
   let names = new Set()
   for (let c of s.clips) {
     requireOk(
@@ -549,6 +611,7 @@ export function physical(m, load) {
     emissive: m.emissive || 0,
     emissiveIntensity: m.glow ?? 1,
     transmission: m.transmission || 0,
+    iridescence: m.iridescence ?? 0,
     thickness: m.thickness ?? 0.2,
     ior: m.ior ?? 1.5,
     sheen: m.sheen || 0,
@@ -556,6 +619,11 @@ export function physical(m, load) {
     sheenRoughness: 0.65,
     bumpScale: m.bumpScale ?? 0.05,
   })
+  if (m.additive) {
+    mat.transparent = true
+    mat.depthWrite = false
+    mat.blending = T.AdditiveBlending
+  }
   for (let k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap'])
     if (m[k] && load) {
       let t = load(m[k])
@@ -823,6 +891,10 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
     if (['set', 'remove', 'copy', 'bind', 'ik', 'key', 'unkey', 'geo', 'reparent'].includes(a.op) && !n)
       throw Error('Unknown node ' + a.id)
     switch (a.op) {
+      case 'phrase':
+        phrase(s.production, a)
+        break
+      case 'shot':
       case 'production':
       case 'track':
       case 'cue':
@@ -1073,7 +1145,11 @@ export function animations(s) {
         }))
           if (list.some((a) => a[k])) {
             let C =
-              k === 'r' ? T.QuaternionKeyframeTrack : k === 'w' ? T.NumberKeyframeTrack : T.VectorKeyframeTrack
+              k === 'r'
+                ? T.QuaternionKeyframeTrack
+                : k === 'w'
+                  ? T.NumberKeyframeTrack
+                  : T.VectorKeyframeTrack
             tracks.push(
               new C(
                 n.id + '.' + name,

@@ -252,7 +252,10 @@ export async function encodeFilm(film, { progress = () => {}, cancelled = () => 
         await wait()
         check()
       }
-      const canvas = film.draw(i / (frames - 1))
+      // Match the audio clock at the start of each encoded frame. Retain endpoint poses for legacy turntables.
+      const canvas = film.draw(
+        film.options.mode === 'director' ? i / (fps * film.options.seconds) : i / (frames - 1),
+      )
       const frame = new VideoFrame(canvas, { timestamp: Math.round((1e6 * i) / fps), alpha: 'discard' })
       try {
         encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 })

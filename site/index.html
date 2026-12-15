@@ -93,6 +93,18 @@
         </div>
       </div>
       <div class="gallery" id="gallery" aria-label="OpenWeld projects" role="group">
+        <a class="project premiere" data-type="film" href="./media/stillwater.mp4" data-player="video" data-project="stillwater" data-title="Stillwater" data-caption="5 tracks · Felt piano, reeds and shoreline sounds">
+          <div class="art"><img src="./media/stillwater.jpg" alt="Sunset over a mountain lake with a lantern-lit skiff"><span>{{icon:Play}} Film &nbsp; / &nbsp; 0:16</span></div>
+          <div class="info"><div><h3>Stillwater</h3><p>A lake at dusk</p></div>{{icon:Play}}</div>
+        </a>
+        <a class="project premiere" data-type="film" href="./media/vanta.mp4" data-player="video" data-project="vanta" data-title="Vanta 35" data-caption="7 tracks · Analog synths and a mechanical shutter">
+          <div class="art"><img src="./media/vanta.jpg" alt="A silver and black rangefinder with a brass-trimmed lens"><span>{{icon:Play}} Film &nbsp; / &nbsp; 0:12</span></div>
+          <div class="info"><div><h3>Vanta 35</h3><p>Inside a rangefinder</p></div>{{icon:Play}}</div>
+        </a>
+        <a class="project premiere" data-type="film" href="./media/aurelia.mp4" data-player="video" data-project="aurelia" data-title="Aurelia" data-caption="5 tracks · Bowed strings, harp and underwater ambience">
+          <div class="art"><img src="./media/aurelia.jpg" alt="A glowing jellyfish trailing fine blue and violet filaments"><span>{{icon:Play}} Film &nbsp; / &nbsp; 0:16</span></div>
+          <div class="info"><div><h3>Aurelia</h3><p>Bioluminescence in motion</p></div>{{icon:Play}}</div>
+        </a>
         <a class="project" data-type="film" href="./media/meridian.mp4" data-player="video" data-title="Meridian 36" data-caption="Five watch assemblies · Synchronized sound">
           <div class="art"><img src="./media/dial.jpg" alt="A stainless steel watch with an emerald green dial"><span>{{icon:Play}} Film</span></div>
           <div class="info"><div><h3>Meridian 36</h3><p>Exploded watch assembly</p></div>{{icon:Play}}</div>
@@ -123,7 +135,7 @@
         </a>
         <a class="project" data-type="film" href="./media/reel.mp4" data-player="video" data-title="OpenWeld showreel" data-caption="Original score · Night Drive">
           <div class="art"><img src="./media/reel.jpg" loading="lazy" alt="A wireframe view of Orbit"><span>{{icon:Play}} Film</span></div>
-          <div class="info"><div><h3>OpenWeld showreel</h3><p>Five scenes in 25 seconds</p></div>{{icon:Play}}</div>
+          <div class="info"><div><h3>OpenWeld showreel</h3><p>Seven scenes in 25 seconds</p></div>{{icon:Play}}</div>
         </a>
         <a class="project" data-type="audio" href="./media/paper-lanterns.mp3" data-player="audio" data-title="Paper Lanterns" data-caption="Original OpenWeld score · 76 BPM">
           <div class="art"><img src="./media/paper-lanterns.webp" loading="lazy" alt="Rippling amber light"><span>{{icon:AudioLines}} Audio</span></div>
@@ -146,7 +158,7 @@
         </div>
         <button class="screen" aria-label="Enlarge studio preview">
           <img src="./media/studio.jpg" data-screen="studio" alt="The 210 blades of Resonance in the OpenWeld editor and animation timeline" loading="lazy">
-          <img src="./media/sound.jpg" data-screen="sound" alt="The nine-track Glass Tides score in OpenWeld Sound" loading="lazy" hidden>
+          <img src="./media/stillwater-studio.jpg" data-screen="sound" alt="Stillwater’s camera and five audio tracks in the OpenWeld piano roll" loading="lazy" hidden>
           <img src="./media/meridian.jpg" data-screen="meridian" alt="Labeled components in an exploded watch assembly" loading="lazy" hidden>
           <img src="./media/sprites.png" data-screen="sprites" alt="An eight-direction anglerfish sprite sheet" loading="lazy" hidden>
           {{icon:Maximize2}}
@@ -182,8 +194,8 @@
           <div class="command"><code>node agent.mjs mcp Workspace/scene.json</code><button title="Copy command" aria-label="Copy MCP server command">{{icon:Copy}}{{icon:Check}}</button></div>
         </div>
         <div class="steps" id="browser" hidden>
-          <p>Launch the standalone studio in a desktop browser with WebGL 2. Open the project menu to try a sample scene. No account is required.</p>
-          <p>Use <strong>Export → OpenWeld project</strong> to keep a copy on disk. For live agent editing, use the local app.</p>
+          <p>Launch the editor in a desktop browser with WebGL 2. Model, animate, and mix music here. For agent-generated edits, paste JSON into <strong>Agent console → Apply batch</strong>.</p>
+          <p>Save a project file to keep your edits. MP4 export depends on browser codec support. Live MCP connections, command-line tools and automatic updates require the local app.</p>
           <a class="text-link" href="./studio/" target="_blank" rel="noopener">Launch studio {{icon:ArrowUpRight}}</a>
         </div>
         <span class="sr" role="status" id="feedback"></span>
@@ -220,7 +232,13 @@
   <dialog aria-labelledby="player-title">
     <div class="player-head"><h3 id="player-title"></h3><button class="circle" aria-label="Close preview">{{icon:X}}</button></div>
     <div id="media"></div>
-    <div id="caption"></div>
+    <div class="credits">
+      <div id="caption"></div>
+      <div id="project-actions" hidden>
+        <a id="raw-project" download>{{icon:Download}} Project file</a>
+        <a id="edit-project" class="button primary" target="_blank" rel="noopener">Open in studio {{icon:ArrowUpRight}}</a>
+      </div>
+    </div>
   </dialog>
 </body>
 </html>

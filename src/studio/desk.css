@@ -802,3 +802,220 @@ dialog.psDesk {
     display: none;
   }
 }
+
+.psRack {
+  margin-top: 12px;
+  border-radius: 9px;
+  padding: 12px 16px;
+  background: #101722;
+  border: 1px solid #2f394b;
+}
+.psRack .psHead {
+  margin-bottom: 5px;
+}
+#psRoot .psRack .psHead b {
+  font-size: 12px;
+  color: var(--ink);
+  max-width: none;
+}
+#psRoot .psCamera [data-seek] button {
+  position: absolute;
+  top: 6px;
+  font-size: 10px;
+  transform: translateX(-50%);
+  min-width: 18px;
+  min-height: 20px;
+  color: #fff1d5;
+  background: #72552b;
+}
+.psCamera [data-seek] {
+  background-color: #231e1a;
+}
+#psRoot .psCamera [data-seek] .cut {
+  border-left: 3px solid #ffb084;
+}
+#psRoot .psCamera [data-seek] .chosen {
+  background: #f6d38e;
+  color: #110e0c;
+}
+.psForm input[type='color'] {
+  padding: 0 !important;
+  cursor: pointer;
+}
+@media (max-width: 1440px) {
+  .psNavTabs button {
+    padding-inline: 7px;
+  }
+  .psBrand span {
+    display: none;
+  }
+}
+@media (max-width: 1190px) {
+  .psNavTabs button span {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .psNavTabs {
+    gap: 1px !important;
+  }
+  .psNavTabs button {
+    min-width: 27px;
+    padding-inline: 5px;
+  }
+  .psHead {
+    flex-wrap: wrap;
+  }
+}
+
+#psRoot .owControl {
+  gap: 6px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+#psRoot .owControl select {
+  width: auto;
+  font-size: 11px;
+  padding: 5px;
+}
+#owRoll {
+  overflow: auto;
+  height: clamp(175px, calc(39vh - 110px), 350px);
+  border-radius: 6px;
+  background: #0d1119;
+}
+.owMatrix {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  grid-template-rows: 21px 1920px;
+  position: relative;
+}
+.owBars {
+  grid-column: 2;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #212938;
+}
+.owBars span {
+  position: absolute;
+  font: 10px Mono;
+  padding: 4px 5px;
+  color: #acbbd2;
+}
+.owKeys {
+  grid-row: 2;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+#psRoot .owKeys button {
+  display: block;
+  background: #344157;
+  color: #c6d0e3;
+  border-radius: 0;
+  border-bottom: 1px solid #10141f;
+  width: 44px;
+  font: 10px Mono;
+  padding: 0;
+  height: 16px;
+  min-height: 0;
+}
+#psRoot .owKeys button.sharp {
+  background: #151923;
+  color: #919fbc;
+}
+#psRoot .owKeys button:hover {
+  background: var(--ink);
+  color: #151923;
+}
+#owGrid {
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  background-image:
+    linear-gradient(90deg, #ffffff19 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff0d 1px, transparent 1px), linear-gradient(#ffffff0d 1px, transparent 1px),
+    linear-gradient(#ffffff07, transparent);
+  background-size:
+    var(--beat) 100%,
+    var(--step) 100%,
+    100% 16px,
+    100% 192px;
+}
+#psRoot #owGrid button {
+  position: absolute;
+  display: block;
+  text-align: left;
+  line-height: 15px;
+  padding: 0 2px;
+  min-width: 6px;
+  height: 15px;
+  min-height: 0;
+  background: var(--ink);
+  font: 10px Mono;
+  color: #111826;
+  cursor: move;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #0004;
+}
+#psRoot #owGrid button.current {
+  background: #fff;
+  z-index: 1;
+}
+#owGrid i {
+  display: block;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 5px;
+  height: 100%;
+  cursor: ew-resize;
+}
+#owGrid #owTime {
+  width: 1px;
+  background: #f5c773;
+  pointer-events: none;
+  z-index: 1;
+}
+.owNote {
+  flex-wrap: wrap;
+  margin: 5px 0;
+}
+.owNote label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+.owNote label input[type='number'] {
+  width: 63px;
+  font-size: 11px;
+}
+.owNote label input[type='range'] {
+  width: 88px;
+  flex: none;
+}
+
+.psScore {
+  background-color: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.psScore canvas {
+  opacity: 0.14;
+}
+#psRoot .psPitch {
+  height: 10%;
+  min-height: 4px;
+  background: var(--ink);
+  border: 0;
+  opacity: 0.75;
+  border-radius: 2px;
+}
+#psRoot .psPitch.picked,
+#psRoot .psPitch:hover {
+  background: white;
+  opacity: 1;
+  z-index: 1;
+}

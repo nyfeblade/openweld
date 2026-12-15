@@ -11,12 +11,14 @@ Start with a small scene that demonstrates the behavior you want to change. Desc
 - `src/tissue.js`, `src/drape.js`, `src/fibers.js` and `human/` contain character and simulation code.
 - `src/assembly.js` creates exploded animation clips. `src/film.js`, `src/filmLight.js` and `src/titles.js` direct the shots.
 - `src/filmPanel.js` and `src/filmAudio.js` handle previews. `src/score.js` synthesizes sound and `src/mp4.js` packages the encoded footage.
+- `src/director.js` interpolates camera keys and `src/water.js` renders reflections. The camera and audio editors live in `src/studio/` alongside the sequencer and effects.
+- `src/collection/` builds Stillwater, Vanta 35 and Aurelia, including their music and sound effects. The site and editor use the same scene generators.
 - `src/examples.js` defines the bundled scenes. The sample edit is in `Orbit-patch.json`.
 
 ## Before submitting
 
 1. Install dependencies with `npm ci`. Run `npm run verify` after your change. The tests use temporary files for MCP calls.
-2. Add a regression test to `test.mjs` or `test/mcp.test.mjs` as appropriate. Keep older scenes readable. A rejected edit should preserve the previous scene.
+2. Add a regression test to `test.mjs`, `test/collection.test.mjs` or `test/mcp.test.mjs` as appropriate. Keep older scenes readable. A rejected edit should preserve the previous scene.
 3. For a visual change, compare a fixed camera and pose before and after. Check the standalone editor and the local server. For a new operation, include a small example in Guide.md.
 4. Keep generated builds, local settings, private scenes and logs out of the patch. If dependencies change, review their terms and update the build's notices and checked-in notices together.
 
@@ -33,5 +35,12 @@ Forks distributing independent updates should set their own HTTPS origin in `src
 Run `npm ci` and `npm run build:site` at the repo root. Preview with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages` and visit [localhost](http://127.0.0.1:8080/). Use relative URLs for site resources so they also work under `/openweld/` on [GitHub Pages](https://nyfeblade.github.io/openweld/).
 
 Edit the landing page in `site/`. The homepage and its editable Resonance project use the same loft geometry and animation in `site/resonance.js`. The homepage uses a custom lighting shader and the engine’s Glass Tides score. The editor shows the regular material preview. The Orbit viewer in the showcase uses the engine's example, rig and lighting. The editor and two interactive examples come from the signed release archive, which the site build verifies using the public key. Publishing a new app package updates the version, download and hosted studio together. The embedded films and music in `site/media` are original OpenWeld project exports. Keep local workspaces outside this directory.
+
+To reproduce a film after `npm run build`, run the following from a fresh checkout at the repository root. Substitute `vanta` or `aurelia` for `stillwater` to render the other films. The full-resolution files stay outside the site. Use a compressed copy for the gallery.
+
+```sh
+node dist/agent.mjs init stillwater.openweld.json stillwater
+node dist/agent.mjs export stillwater.openweld.json stillwater.mp4 '{"width":1920,"height":1080,"fps":24,"sound":"studio","mode":"director"}'
+```
 
 The Pages workflow checks site builds in pull requests that touch the site, its assets, or its workflow. Only main can publish. After deployment, check the display modes, gallery, reel, launch link, ZIP and setup tabs at desktop and phone widths.

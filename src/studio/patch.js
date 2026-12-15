@@ -157,6 +157,48 @@ const tone = (hz, db, extra = {}) => ({ source: 'sine', hz, db, ...extra })
 const bell = (hz, db, partials, extra = {}) => ({ source: 'partials', hz, db, partials, ...extra })
 const swell = [0, 0.12, 0.55, 1, 0.47, 0.15, 0]
 export const designs = {
+  shutter: {
+    name: 'Leaf shutter',
+    duration: 0.39,
+    layers: [
+      band([7800, 2200], 3, { decay: 128, attack: 0.0001 }),
+      bell(
+        607,
+        -6,
+        [
+          [1, 0.7, 81],
+          [1.8, 0.66, 94],
+          [4.1, 0.5, 75],
+          [6.7, 0.19, 72],
+        ],
+        { attack: 0.0002 },
+      ),
+      band(850, 1, { decay: 48, offset: 0.044 }),
+      tone([184, 100, 83], -10, { decay: 56, offset: 0.068 }),
+      band([4100, 1360], 0, { decay: 89, offset: 0.24 }),
+      bell(
+        428,
+        -8,
+        [
+          [1, 0.64, 61],
+          [2.16, 0.68, 96],
+          [7.83, 0.26, 72],
+        ],
+        { offset: 0.246 },
+      ),
+      band([1700, 950], -6, { count: 6, grain: 0.013, offset: 0.34, length: 0.28, spread: 0.21 }),
+    ],
+  },
+  shore: {
+    name: 'Lake shore',
+    duration: 6,
+    layers: [
+      band([228, 444, 210, 490, 190], -8, { amp: swell, pan: [-0.7, 0.1, 0.66] }),
+      band([710, 1184, 660, 942], -15, { count: 119, grain: 0.17, attack: 0.035, spread: 0.9, amp: swell }),
+      tone([660, 790, 520], -33, { grain: 0.034, count: 78, cents: 1600, spread: 1, amp: swell, decay: 120 }),
+      band(3700, -23, { count: 170, grain: 0.069, spread: 0.82, amp: swell }),
+    ],
+  },
   transit: {
     name: 'Turbine flyby',
     duration: 3.2,
@@ -236,7 +278,14 @@ export const designs = {
     layers: [
       tone([125, 59, 40], -7, { decay: 21, length: 0.35, drive: 1.4 }),
       band([180, 75], 2, { length: 0.43, decay: 16, q: 1.62 }),
-      band([4800, 1450], -11, { length: 0.39, grain: 0.028, count: 37, cents: 1550, spread: 0.33, decay: 69 }),
+      band([4800, 1450], -11, {
+        length: 0.39,
+        grain: 0.028,
+        count: 37,
+        cents: 1550,
+        spread: 0.33,
+        decay: 69,
+      }),
       band([914, 3350, 780], -10, {
         offset: 0.23,
         length: 0.68,
@@ -335,7 +384,13 @@ export const designs = {
         drift: 0.015,
         attack: 0.04,
       },
-      band([650, 1920, 1500, 642], -13, { length: 0.78, offset: 0.03, flutter: 33, depth: 0.76, attack: 0.05 }),
+      band([650, 1920, 1500, 642], -13, {
+        length: 0.78,
+        offset: 0.03,
+        flutter: 33,
+        depth: 0.76,
+        attack: 0.05,
+      }),
       tone([98, 55], -8, { offset: 0.81, decay: 18 }),
     ],
   },

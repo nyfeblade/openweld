@@ -142,7 +142,8 @@ test(
     assert(gltf.animations.some((x) => x.name === 'Lookout'))
     const textures = join(dir, 'Workspace', 'textures')
     mkdirSync(textures)
-    const white = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC'
+    const white =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC'
     writeFileSync(join(textures, 'test.png'), Buffer.from(white, 'base64'))
     const painted = await call('texture', {
       material: 'Tangerine',
@@ -155,6 +156,20 @@ test(
     assert.equal(back.revision, edited.revision)
     const catalog = await call('studio', { view: 'catalog' })
     assert.ok(catalog.voices.includes('keys'))
+    assert.ok(catalog.inserts.chorus)
+    const directed = await call('apply', {
+      revision: back.revision,
+      operations: [{ op: 'shot', time: 0, props: { aim: [0, 1, 0], field: 4 } }],
+    })
+    const camera = await call('studio', { view: 'director' })
+    assert.equal(camera.shots[0].field, 4)
+    if (process.env.OPENWELD_TEST_RENDER === '1') {
+      const preview = await call('preview', { filmTime: 0.3 })
+      const bytes = Buffer.from(preview.data, 'base64')
+      assert.equal(bytes.readUInt32BE(16), 1280)
+      assert.equal(bytes.readUInt32BE(20), 720)
+    }
+    assert.equal((await call('undo', { revision: directed.revision })).revision, back.revision)
     const music = await call('apply', {
       revision: back.revision,
       operations: [

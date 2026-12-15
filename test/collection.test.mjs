@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { examples } from '../src/examples.js'
+import { blank, applyOps, geometry, validate } from '../src/engine.js'
+import { cameraAt, defaultShot } from '../src/director.js'
+import { toPCM, renderTrack } from '../src/studio/synth.js'
+import { compile } from '../src/studio/plan.js'
+import { audioReport, mix } from '../src/studio/audio.js'
+import { midi, readMidi } from '../src/studio/midi.js'
+import { arrange } from '../src/studio/craft.js'
+import { runRack, inserts, validateRack } from '../src/studio/inserts.js'
+test('array geometry preserves UVs, indices and bounds after transforms', () => {
+  const geo = {
+    type: 'array',
+    source: { type: 'box', size: [2, 1, 1] },
+    copies: [{ p: [-2, 0, 0] }, { p: [3, 0, 0], r: [0, 0, 90], s: [2, 1, 1] }],
+  }
+  const g = geometry(geo)
+  assert.equal(g.index.count, 72)
+  assert.equal(g.attributes.uv.count, 48)
+  assert.deepEqual(g.boundingBox.min.toArray(), [-3, -2, -0.5])
+  assert.deepEqual(g.boundingBox.max.toArray(), [3.5, 2, 0.5])
+  assert.throws(() => geometry({ ...geo, copies: [{ s: [1, 1, 0] }] }))
+  assert.throws(() =>
+    geometry({ ...geo, source: { type: 'sphere', segments: 64 }, copies: Array(1500).fill({}) }),
+  )
+})
+test('camera motion, cut boundaries and object offsets share a clock', () => {
+  const a = defaultShot(),
+    b = { ...a, time: 3, yaw: 360 },
+    c = { ...a, time: 4, follow: 'target', cut: true }
+  const src = blank(),
+    scene = applyOps(
+      src,
+      [c, b, a].map(({ time, ...props }) => ({ op: 'shot', time, props })),
+    )
+  const keys = scene.production.shots
+  assert.equal(cameraAt(keys, 1.5).yaw, 180)
+  assert.equal(cameraAt(keys, 3.99).yaw, 360)
+  assert.deepEqual(cameraAt(keys, 4, a, () => [1, 2, 3]).aim, [1, 2, 3])
+  assert.equal(scene.production.mode, 'director')
+  assert.match(compile(scene).issues.join(' '), /missing node/)
+  assert.equal(applyOps(scene, [{ op: 'shot', time: 4, remove: true }]).production.shots.length, 2)
+  assert.throws(() => applyOps(scene, [{ op: 'shot', time: 3, props: { fov: -1 } }]))
+  assert.equal(scene.production.shots[1].fov, 32)
+  assert.equal(src.production, undefined)
+})
+test('rack processors are finite and bypass is transparent', () => {
+  const raw = Float32Array.from({ length: 4800 }, (_, i) => Math.sin(i * 0.17) * 0.37)
+  for (const type of Object.keys(inserts)) {
+    const a = raw.slice()
+    runRack(a, [{ type, bypass: true }], 48000, 120)
+    assert.deepEqual(a, raw)
+    runRack(a, [{ type }], 48000, 120)
+    assert.ok(a.every(Number.isFinite))
+    assert.notDeepEqual(a, raw)
+  }
+  assert.throws(() => validateRack([{ type: 'bell', hz: 25000 }]))
+  assert.throws(() => validateRack([{ type: 'delay' }]))
+  assert.throws(() => validateRack(Array(9).fill({ type: 'width' })))
+})
+test('phrase operates in beats and preserves source, voices and unrelated cues', () => {
+  const s = blank()
+  s.production = arrange(s, {
+    action: 'compose',
+    seconds: 4,
+    bpm: 120,
+    parts: [
+      {
+        id: 'lead',
+        instrument: 'felt',
+        notes: [
+          [0.07, 48, 1],
+          [0.08, 52, 0.8],
+          [2, 72, 0.6],
+        ],
+        inserts: [{ type: 'chorus' }],
+      },
+    ],
+  })
+  const op = {
+    op: 'phrase',
+    track: 'lead',
+    copy: true,
+    shift: 4,
+    start: 0,
+    end: 2,
+    transpose: 12,
+    grid: 0.25,
+    length: 0.5,
+    velocity: 0.75,
+  }
+  const t = applyOps(s, [op])
+  assert.equal(s.production.tracks[0].cues.length, 3)
+  assert.deepEqual(
+    t.production.tracks[0].cues.slice(3).map((x) => [x.time, x.notes[0], x.duration, x.velocity]),
+    [
+      [2, 60, 0.25, 0.6],
+      [2, 64, 0.2, 0.6],
+    ],
+  )
+  assert.equal(readMidi(midi(compile(t))).tracks[0].cues.length, 5)
+  assert.throws(() => applyOps(s, [{ ...op, transpose: 110 }]))
+})
+test('films have an editable score, camera cuts, valid cues and no digital clipping', () => {
+  for (const name of ['vanta', 'aurelia', 'stillwater']) {
+    const doc = validate(examples[name]()),
+      plan = compile(doc)
+    assert.equal(plan.mode, 'director')
+    assert.equal(plan.seconds, doc.clips[0].end / doc.clips[0].fps)
+    assert.ok(doc.production.shots.some((k) => k.cut))
+    assert.ok(plan.tracks.length >= 5)
+    const report = audioReport(plan, mix(plan))
+    assert.deepEqual(report.issues, [], name)
+    assert.equal(report.clipped, 0)
+    assert.ok(report.rmsDB > -24)
+  }
+})
+test('a stereo recording keeps left and right independent', () => {
+  const left = new Float32Array(16000),
+    right = new Float32Array(left.length)
+  left[500] = 0.6
+  right[1700] = 0.4
+  const sample = {
+    kind: 'sample',
+    id: 'take',
+    time: 0,
+    duration: 0.34,
+    pcm: toPCM(left),
+    pcmRight: toPCM(right),
+    velocity: 1,
+  }
+  const t = { id: 'mic', send: 0, comp: 0, cues: [sample] }
+  const audio = renderTrack({ seconds: 2, bpm: 120 }, t)
+  assert(audio[1000] > 0.59 && audio[3401] > 0.39)
+  assert.equal(audio[1001], 0)
+  assert.equal(audio[3400], 0)
+  const s = blank()
+  assert.throws(
+    () =>
+      applyOps(s, [
+        { op: 'production', props: { tracks: [{ ...t, cues: [{ ...sample, pcmRight: toPCM([0.1]) }] }] } },
+      ]),
+    /matching PCM/,
+  )
+})
