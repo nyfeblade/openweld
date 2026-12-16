@@ -1,3 +1,4 @@
+import { reflection } from './water.js'
 import { withPortraitPose } from './realism/portrait.js'
 import { coatLayer } from './realism/fur.js'
 import { checkPhoto, lens, photograph, prepareTraceColors, shadowKey, textureEdge } from './realism/photo.js'
@@ -269,6 +270,7 @@ export class View {
     let { clientWidth: w, clientHeight: h } = this.el
     if (!h || !w) return
     this.renderer.setSize(w, h, false)
+    this.water?.resize(w, h)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.dirty = true
@@ -298,12 +300,15 @@ export class View {
     try { coat = coatLayer(n.root, doc.nodes, true) }
     catch (e) { dispose(n); throw e }
     if (this.model) {
+      this.water?.dispose()
       this.coat.dispose()
       this.gizmo.detach()
       this.scene.remove(this.model.root)
       dispose(this.model)
     }
     this.model = n
+    this.water = reflection(n, this.el.clientWidth || 1, this.el.clientHeight || 1, doc.production?.grade,
+      [this.helper, this.grid, this.outline, this.shadow.shadow])
     this.coat = coat
     this.scene.add(coat.layer)
     this.scene.add(n.root)
@@ -429,7 +434,14 @@ export class View {
     }
     this.coat.sync()
     this.shadow.draw(this.renderer, this.model.root, this.center, this.size, this.floor)
-    this.renderer.render(this.scene, this.camera)
+    // Keep helpers, snapshots, contact shadows and other shading modes independent
+    // of the mirror pass. Scrubbing and playback use the same clip clock.
+    try {
+      if (this.mode === 'material') this.water?.update(this.seconds ?? 0)
+      this.renderer.render(this.scene, this.camera)
+    } finally {
+      this.water?.detach()
+    }
     this.dirty = false
   }
   async render({

@@ -1,9 +1,9 @@
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { Color } from 'three'
+import { Color, MeshBasicMaterial } from 'three'
 
 // The reflector uses the mesh's local XY plane. Displace the reflected lookup in
 // world space, so ripples don't slide with the camera or require a cached movie.
-export function reflection(model, w, h, grade) {
+export function reflection(model, w, h, grade, helpers = []) {
   const surfaces = model.doc.nodes.filter((n) => n.kind === 'mesh' && model.doc.materials[n.mat].water)
   if (!surfaces.length) return
   if (surfaces.length > 1 || surfaces[0].geo.type !== 'plane')
@@ -51,6 +51,8 @@ export function reflection(model, w, h, grade) {
      vec3 light=reflected.rgb+sky*max(0.,1.-reflected.a);
      float fresnel=.3+.64*pow(1.-near,4.);
      gl_FragColor=vec4(mix(color*max(.2,.58+a*.35*waves),light,fresnel),1.);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
    }`,
   }
   const plane = new Reflector(obj.geometry, {
@@ -60,14 +62,44 @@ export function reflection(model, w, h, grade) {
     textureHeight: Math.min(h, 1080),
     multisample: 0,
   })
-  obj.add(plane)
-  obj.material.visible = false
+  // Only the authored plane should be selectable or included in exported meshes.
+  // Swap its material locally so copies sharing the finish keep rendering.
+  const hidden = new MeshBasicMaterial({ visible: false })
+  let original
+  plane.raycast = () => {}
+  if (helpers.length) {
+    const reflect = plane.onBeforeRender
+    plane.onBeforeRender = function (...args) {
+      const visible = helpers.map((o) => o.visible)
+      try {
+        for (const helper of helpers) helper.visible = false
+        reflect.apply(this, args)
+      } finally {
+        helpers.forEach((o, i) => (o.visible = visible[i]))
+      }
+    }
+  }
+  function detach() {
+    if (!plane.parent) return
+    obj.remove(plane)
+    obj.material = original
+  }
   return {
     update(t) {
+      if (!plane.parent) {
+        original = obj.material
+        obj.material = hidden
+        obj.add(plane)
+      }
       plane.material.uniforms.time.value = t
     },
+    resize(width, height) {
+      plane.getRenderTarget().setSize(Math.min(width, 1920), Math.min(height, 1080))
+    },
+    detach,
     dispose() {
-      obj.remove(plane)
+      detach()
+      hidden.dispose()
       plane.dispose()
     },
   }

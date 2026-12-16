@@ -8,7 +8,7 @@ const scores = {
   stillwater: ['A Light on the Far Bank', 75, 'lake'],
   aurelia: ['Lucent', 90, 'depth'],
   vanta: ['Silver Halide', 168, 'iris'],
-  meridian: ['Escapement', 120, null],
+  meridian: ['Escapement', 120, 'movement'],
   pelagic: ['Blind Sound', 90, null],
 }
 
@@ -58,11 +58,47 @@ function mechanics(bpm) {
   return track('iris', 'Iris & ratchet', cues, { gain: -3, send: 0.15 })
 }
 
+// The balance reaches the opposite end of its swing every four frames.
+// Hear the full mechanism only while the case is open in the macro shot.
+function movement() {
+  const cues = []
+  for (let f = 2; f < 384; f += 4) {
+    const macro = f >= 192 && f < 240
+    if (!macro && (f - 2) % 12) continue
+    const left = f % 8 === 2
+    cues.push(
+      cue('beat' + f, 'tick', f / 24, 0.078, {
+        velocity: (macro ? 0.53 : 0.26) * (left ? 1 : 0.84),
+        pitch: left ? -4 : 1,
+        pan: left ? -0.14 : 0.14,
+      }),
+    )
+  }
+  cues.push(cue('lift', 'swish', 5.67, 1.91, { velocity: 0.4, pitch: -8 }))
+  cues.push(cue('return', 'swish', 10, 1.64, { velocity: 0.36, pitch: -11 }))
+  cues.push(cue('seat', 'latch', 11.75, 0.23, { velocity: 0.61, pitch: -5 }))
+  return track(
+    'movement',
+    'Balance & case',
+    cues.sort((a, b) => a.time - b.time),
+    { gain: -5, send: 0.11 },
+  )
+}
+
 export function rescore(slug, doc) {
   const [name, bpm, id] = scores[slug]
   const p = doc.production
-  const effects = slug === 'vanta' ? mechanics(bpm) : p.tracks.find((t) => t.id === id)
+  const effects =
+    slug === 'vanta' ? mechanics(bpm) : slug === 'meridian' ? movement() : p.tracks.find((t) => t.id === id)
   if (id && !effects) throw Error('Missing Foley track for ' + slug)
+  if (id === 'lake' || id === 'depth') {
+    if (id === 'lake') effects.gain -= 3.5
+    effects.automation = [
+      [0, 0],
+      [p.seconds - 0.78, 0],
+      [p.seconds, -54],
+    ]
+  }
   p.bpm = bpm
   p.master = 0
   p.ceiling = -1.4

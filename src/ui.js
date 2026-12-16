@@ -254,6 +254,7 @@ function seek(f, update = true) {
   frame = Math.max(0, Math.min(c().end, f))
   E.pose(view.model, mode === 'Rig' ? null : c(), frame)
   view.frame = frame
+  view.seconds = frame / c().fps
   if (update)
     for (let input of all('[data-slide^=link_]')) {
       const pair = bindings.get(input.dataset.slide.slice(5))

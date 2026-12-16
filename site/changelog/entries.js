@@ -1,6 +1,18 @@
 // Optional release notes and website updates, newest first. Signed releases appear automatically.
 export const entries = [
   {
+    version: '2.11.2',
+    date: '2026-12-16',
+    title: 'Live water in the scene editor',
+    notes: [
+      'Water reflects the scene in Material view. Scrub the timeline or press Play to see the ripples move with the film.',
+      'Stillwater opens on the lake with a new paddler. His elbows bend as he pulls, and the paddle turns as it clears the water.',
+      'All five films have new scores. The showreel cuts on the beat, Vanta 35 leaves space for the shutter, and you can hear the balance ticking inside Meridian 36.',
+    ],
+    action: ['Edit Stillwater', '../stillwater/'],
+    images: ['stillwater-editor.jpg'],
+  },
+  {
     slug: 'stillwater',
     date: '2026-12-16',
     title: 'Lantern light on Stillwater',

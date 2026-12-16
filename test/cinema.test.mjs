@@ -187,3 +187,41 @@ test('conversation draft reads speaker changes and leaves manual work intact unt
   for (const t of p.tracks) t.mute = true
   assert.throws(() => reviewFilm(d, request), /active cues/)
 })
+
+test('water preview follows the timeline without changing source meshes or materials', async () => {
+  const { reflection } = await import('../src/water.js')
+  const { Mesh, MeshBasicMaterial, PlaneGeometry } = await import('three')
+  const surface = new Mesh(new PlaneGeometry(), new MeshBasicMaterial())
+  const original = surface.material
+  const model = {
+    doc: { nodes: [{ id: 'Lake', kind: 'mesh', geo: { type: 'plane' }, mat: 'Blue' }], materials: { Blue: { color: '#374571' } } },
+    objects: { Lake: surface },
+  }
+  assert.equal(reflection(model, 320, 240), undefined)
+  model.doc.materials.Blue.water = true
+  const lake = reflection(model, 320, 240)
+  assert.equal(surface.children.length, 0)
+  lake.update(8.25)
+  const mirror = surface.children[0]
+  assert.equal(mirror.material.uniforms.time.value, 8.25)
+  assert.equal(original.visible, true)
+  assert.equal(surface.material.visible, false)
+  lake.update(0.5)
+  assert.equal(mirror.material.uniforms.time.value, 0.5)
+  assert.equal(surface.children.length, 1)
+  lake.resize(4000, 3000)
+  assert.equal(mirror.getRenderTarget().width, 1920)
+  assert.equal(mirror.getRenderTarget().height, 1080)
+  lake.detach()
+  assert.equal(surface.children.length, 0)
+  assert.equal(surface.material, original)
+  lake.update(0)
+  let disposed = false
+  mirror.getRenderTarget().addEventListener('dispose', () => { disposed = true })
+  lake.dispose()
+  assert.equal(disposed, true)
+  assert.equal(surface.material, original)
+  assert.equal(surface.children.length, 0)
+  surface.geometry.dispose()
+  original.dispose()
+})

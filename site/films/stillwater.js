@@ -1,4 +1,5 @@
-import { Euler, Object3D, Vector3 } from 'three'
+import { boatman } from './boatman.js'
+import { Object3D, Vector3 } from 'three'
 import { sample, transform } from '../../src/engine.js'
 import { stage, series, random, pi, tau, sin, cos } from '../../src/collection/stage.js'
 import { dusk } from '../../src/collection/music.js'
@@ -253,8 +254,6 @@ function crossing({ doc, mesh, mat, ink, group, key }) {
   const wood = mat('Walnut', '#51281a', 0.06, 0.63, { double: true })
   const tar = mat('Pitch', '#1d1416', 0, 0.6, { double: true })
   const cane = mat('Cane', '#af7137', 0.04, 0.61, { double: true })
-  const coat = mat('Canvas', '#32313f', 0, 0.87, { sheen: 0.43 })
-  const skin = mat('Skin', '#864632', 0, 0.8)
   const bronze = mat('Bronze', '#a96b34', 0.64, 0.27)
   const oval = (id, m, parent, pos, size, r) =>
     mesh(id, m, { type: 'sphere', segments: 24, radius: 1 }, pos, parent, r, size)
@@ -303,111 +302,7 @@ function crossing({ doc, mesh, mat, ink, group, key }) {
   }
   for (const x of [-0.54, 0.34])
     mesh(x < 0 ? 'Seat' : 'Thwart', wood, { type: 'box', size: [0.147, 0.026, 0.333] }, [x, 0.157, 0], boat)
-  const person = group('Fisher', [-0.51, 0.174, 0], boat)
-  for (let i = 0; i < 2; i++) {
-    const z = i ? 0.065 : -0.065
-    oval('Thigh' + i, coat, boat, [-0.366, 0.21, z], [0.19, 0.061, 0.061], [0, 0, 4])
-    oval('Trouser' + i, coat, boat, [-0.18, 0.128, z], [0.049, 0.139, 0.047], [0, 0, 15])
-    oval('Boot' + i, tar, boat, [-0.125, 0.032, z], [0.083, 0.048, 0.048])
-  }
-  oval('Jacket', coat, person, [0.019, 0.168, 0], [0.116, 0.208, 0.113], [0, 0, -8])
-  oval('Collar', tar, person, [0.068, 0.318, 0], [0.095, 0.049, 0.094])
-  oval('Head', skin, person, [0.092, 0.406, 0], [0.073, 0.098, 0.071], [0, 0, -8])
-  oval('Nose', skin, person, [0.158, 0.39, 0], [0.016, 0.021, 0.014])
-  oval('Hair', tar, person, [0.065, 0.414, 0], [0.069, 0.085, 0.072])
-  mesh(
-    'Hat',
-    cane,
-    {
-      type: 'loft',
-      rings: [
-        [0, 0.174, 0.174],
-        [0.014, 0.174, 0.174],
-        [0.079, 0.055, 0.055],
-        [0.092, 0.016, 0.016],
-      ],
-      segments: 70,
-    },
-    [0.095, 0.446, 0],
-    person,
-    [0, 0, -9],
-  )
-  tube(
-    'Brim',
-    wood,
-    person,
-    0.004,
-    ...series(43, (i) => {
-      const a = (tau * i) / 42
-      return [0.095 + 0.174 * cos(a), 0.45 - 0.027 * cos(a), 0.174 * sin(a)]
-    }),
-  )
-  oval('Ear', skin, person, [0.091, 0.402, 0.071], [0.013, 0.024, 0.008])
-  oval('Brow', tar, person, [0.139, 0.417, 0.048], [0.022, 0.006, 0.009], [0, 0, -14])
-  oval('Eye', tar, person, [0.144, 0.406, 0.045], [0.008, 0.004, 0.007])
-  oval('Beard', tar, person, [0.123, 0.351, 0], [0.05, 0.053, 0.058], [0, 0, -18])
-  tube(
-    'Hatcord',
-    wood,
-    person,
-    0.003,
-    [0.133, 0.427, 0.095],
-    [0.136, 0.346, 0.055],
-    [0.133, 0.329, 0],
-    [0.13, 0.342, -0.063],
-    [0.133, 0.427, -0.095],
-  )
-  for (let j = 0; j < 38; j++) {
-    const a = (tau * j) / 38
-    tube(
-      'Straw' + j,
-      wood,
-      person,
-      0.0014,
-      [0.108, 0.53, 0],
-      [0.096 + 0.174 * cos(a), 0.457 - 0.027 * cos(a), 0.174 * sin(a)],
-    )
-  }
-  const stroke = group('Stroke', [0.248, 0.217, 0.256], person)
-  tube('Shaft', cane, stroke, 0.013, [0.01, 0.16, -0.092], [0, 0, 0], [-0.024, -0.55, 0.29])
-  oval('Blade', wood, stroke, [-0.023, -0.508, 0.27], [0.054, 0.154, 0.012], [-28, 0, 0])
-  const hands = [
-    [0.01, 0.148, -0.082],
-    [0, -0.028, 0.012],
-  ]
-  hands.forEach(([x, y, z], i) => {
-    oval('Hand' + i, skin, stroke, [x, y, z], [0.026, 0.03, 0.021])
-    for (let j = 0; j < 4; j++)
-      oval(
-        'Grip' + i + '_' + j,
-        skin,
-        stroke,
-        [x + 0.012, y + 0.012 * j - 0.018, z + 0.004],
-        [0.019, 0.0068, 0.018],
-        [0, 0, -12],
-      )
-    oval('Thumb' + i, skin, stroke, [x + 0.013, y + 0.017, z + 0.012], [0.02, 0.009, 0.01], [0, 0, -28])
-  })
-  // Solve each sleeve from shoulder to grip as the paddle swings.
-  const sleeves = hands.map((b, i) => {
-    const a = [0.034, 0.261, i ? 0.068 : -0.064]
-    const sleeve = fabric(23, 18, (u, v) => {
-      const r = 0.041 + 0.021 * sin(pi * v) - 0.015 * v + 0.003 * cos(42 * v)
-      return [
-        a[0] * (1 - v) + (b[0] + 0.248) * v,
-        a[1] * (1 - v) + (b[1] + 0.217) * v - 0.078 * sin(v * pi) - r * sin(tau * u),
-        a[2] * (1 - v) + (b[2] + 0.256) * v + r * cos(tau * u),
-      ]
-    })
-    const arm = mesh('Sleeve' + i, coat, sleeve, [0, 0, 0], person)
-    // Three translation weights reproduce the full rotating grip, including
-    // the sideways movement as the blade lifts out of the water.
-    sleeve.shapes = ['Reach', 'Lift', 'Pull'].map((name, axis) => ({
-      name,
-      delta: sleeve.vertices.map((_, k) => (k % 3 === axis ? sleeve.uv[2 * Math.floor(k / 3) + 1] : 0)),
-    }))
-    return arm
-  })
+  boatman({ doc, mesh, group, mat, key }, boat)
   const lamp = group('Bowsprit', [0.793, 0.172, 0], boat)
   tube(
     'Crook',
@@ -474,30 +369,12 @@ function crossing({ doc, mesh, mat, ink, group, key }) {
       power: 2.72,
     },
   )
-  function lift(t) {
-    return Math.max(0, sin((tau * (t - 1.16)) / 2.54))
-  }
-  function motion(t) {
-    return -0.91 * cos((tau * (t - 1.16)) / 2.54)
-  }
   series(161, (i) => {
-    const t = i / 10,
-      a = motion(t)
+    const t = i / 10
     key(boat, t, {
       p: [-1.46 + 0.177 * t + 0.014 * sin(2.47 * t), 0.018 + 0.009 * sin(t * 3.44), 1 - 0.032 * t],
       r: [1.89 * sin(2.47 * t), 7 + 1.76 * sin(0.64 * t), 0.68 * sin(t * 2.44)],
     })
-    key(person, t, { r: [1, 0, -5 - 7 * a] })
-    const pitch = -29 * lift(t),
-      rise = 0.192 * lift(t)
-    key(stroke, t, { p: [0.248, 0.217 + rise, 0.256], r: [pitch, 0, (a * 180) / pi] })
-    const rotation = new Euler((pitch * pi) / 180, 0, a)
-    for (const [j, arm] of sleeves.entries()) {
-      const grip = new Vector3(...hands[j])
-      const delta = grip.clone().applyEuler(rotation).sub(grip)
-      delta.y += rise
-      key(arm, t, { w: delta.toArray() })
-    }
     key(light, t, { r: [2 * sin(t * 3.65), 0, 5 * sin(3.4 * t) + 1.2 * sin(6 * t)] })
   })
 }
@@ -535,12 +412,14 @@ function paddleWake({ doc, mesh, mat, key }) {
     specularIntensity: 0.09,
   })
   let hit = 0
+  const liftTimes = []
   let last = bladeAt(0).tip
   let since = 0
   for (let f = 1; f <= clip.end; f++) {
     const { tip: now, grip } = bladeAt(f)
     const submerged = now.y < 0
-    const crossing = (last.y < 0) !== submerged
+    const crossing = last.y < 0 !== submerged
+    if (crossing && !submerged) liftTimes.push(f / clip.fps)
     // Along the submerged pull, leave smaller eddies where the shaft cuts the surface.
     if (crossing || (submerged && since >= 7)) {
       const contact = crossing
@@ -582,6 +461,7 @@ function paddleWake({ doc, mesh, mat, key }) {
     since++
     last = now
   }
+  return liftTimes
 }
 
 export function stillwater() {
@@ -608,9 +488,20 @@ export function stillwater() {
     shadows: false,
     drift: 0.056,
   }
+  // Open on the crossing. Framing the whole valley would lose the boat inside
+  // the much larger sky and reflection planes.
+  doc.nodes.push({
+    kind: 'camera',
+    id: 'Shore',
+    p: [0, 1.48, 9.55],
+    r: [-5, 0, 0],
+    aim: [0, 0.73, 1],
+    fov: 31,
+  })
+  doc.studio = { ...doc.studio, camera: 'Shore', grid: false }
   valley(film, rand)
   crossing(film)
-  paddleWake(film)
+  const liftTimes = paddleWake(film)
   const flock = group('Passage', [-9, 3, -12])
   const feather = ink('Herons', '#291f30', 0.72)
   for (let j = 0; j < 8; j++) {
@@ -713,5 +604,9 @@ export function stillwater() {
     ],
   ])
   dusk(p)
+  const drips = p.tracks.find((track) => track.id === 'lake').cues.filter((cue) => cue.kind === 'drip')
+  drips.forEach((cue, i) => {
+    cue.time = liftTimes[i] ?? cue.time
+  })
   return doc
 }
