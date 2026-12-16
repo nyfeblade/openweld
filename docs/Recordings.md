@@ -11,6 +11,8 @@ OpenWeld Sound was used to write and render the [seven tracks in the listening r
 | [Pelagic](https://nyfeblade.github.io/openweld/media/pelagic.mp4) | Blind Sound |
 | [OpenWeld showreel](https://nyfeblade.github.io/openweld/media/reel.mp4) | Match Cut |
 
+Pelagic uses an adapted great white shark rig by the Voidweld contributors. See the [MIT license](../site/films/Pelagic-LICENSE).
+
 ## Recorded instruments
 
 - **Grand** uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404) by Alexander Holm, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Kinwie's SFZ mapping provides tuning corrections. OpenWeld selects individual stereo strikes, key releases and pedal noises, trims, filters, gain matches, resamples and encodes them as IMA ADPCM. Playback transposes them, adjusts the release envelope and mixes them with other instruments.

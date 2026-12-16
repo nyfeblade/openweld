@@ -7,8 +7,10 @@ import { echoes } from '../src/collection/echoes.js'
 import { gameFile } from '../src/lab/game.js'
 import { cameraFilm as vanta } from './vanta.js'
 import { rescore } from './soundtracks.js'
-import { stillwater } from '../src/collection/stillwater.js'
-import { aurelia } from '../src/collection/aurelia.js'
+import { stillwater } from './films/stillwater.js'
+import { aurelia } from './films/aurelia.js'
+import { meridian } from './films/meridian.js'
+import { pelagic } from './films/pelagic.js'
 import { resonance } from './resonance.js'
 import { validate } from '../src/engine.js'
 import { writeAsset } from '../src/node.js'
@@ -143,9 +145,10 @@ writeFileSync(
     '<link rel="icon" href="../media/favicon.svg"><title>',
   ),
 )
-for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia })) {
+for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia, meridian, pelagic })) {
   embed(slug, rescore(slug, make()), slug, true)
 }
+copyFileSync('site/films/Pelagic-LICENSE', join(out, 'pelagic/LICENSE.txt'))
 writeFileSync(join(out, 'OpenWeld-App.zip'), zip)
 cpSync('site/media', join(out, 'media'), { recursive: true })
 for (const [from, to] of Object.entries({

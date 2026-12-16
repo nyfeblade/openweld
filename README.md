@@ -62,13 +62,15 @@ The local launcher checks for [signed updates](Guide.md#updates) in the backgrou
 
 Open **Production lab** to test camera positions, match a reference, render a storyboard, generate terrain, simulate contacts, export a flight game or merge checkpoints. [Read the lab guide](Guide.md#production-lab).
 
-The projects below open in Director with editable camera keys, a stereo score and a separate effects track. Select **Play** to preview the film. Save a project file to keep your changes. The app menu still opens the original templates.
+The projects below open in Director with editable camera keys and a stereo score. Stillwater, Vanta 35 and Aurelia also have separate effects tracks. Select **Play** to preview the film. Save a project file to keep your changes. The app menu still opens the original templates.
 
 | Open project | Watch film | What to try |
 | --- | --- | --- |
 | [Stillwater](https://nyfeblade.github.io/openweld/stillwater/) | [16 seconds](https://nyfeblade.github.io/openweld/media/stillwater.mp4) | Balance the paddle strokes against *A Light on the Far Bank*. |
 | [Vanta 35](https://nyfeblade.github.io/openweld/vanta/) | [20 seconds](https://nyfeblade.github.io/openweld/media/vanta.mp4) | Inspect nine aperture blades and a synthesized shutter release. |
 | [Aurelia](https://nyfeblade.github.io/openweld/aurelia/) | [16 seconds](https://nyfeblade.github.io/openweld/media/aurelia.mp4) | Follow the filaments and mix *Lucent* with underwater ambience. |
+| [Meridian 36](https://nyfeblade.github.io/openweld/meridian/) | [16 seconds](https://nyfeblade.github.io/openweld/media/meridian.mp4) | Time the watch assembly to *Escapement*. |
+| [Pelagic](https://nyfeblade.github.io/openweld/pelagic/) | [16 seconds](https://nyfeblade.github.io/openweld/media/pelagic.mp4) | Track the shark through a shoal to *Blind Sound*. |
 
 The [Director guide](Guide.md#director) shows how to author camera moves and preview a shot by time. [Sound](Guide.md#processing-and-phrase-editing) covers polyphonic editing, channel inserts and beat-based operations.
 

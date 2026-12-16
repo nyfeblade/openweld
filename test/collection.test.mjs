@@ -1,3 +1,7 @@
+import { pelagic } from '../site/films/pelagic.js'
+import { meridian } from '../site/films/meridian.js'
+import { stillwater } from '../site/films/stillwater.js'
+import { aurelia } from '../site/films/aurelia.js'
 import { rescore } from '../site/soundtracks.js'
 import { cameraFilm } from '../site/vanta.js'
 import { stages, batches } from '../site/flight/sequence.js'
@@ -123,8 +127,10 @@ test('films have an editable score, camera cuts, valid cues and no digital clipp
 test('hosted film scores cover the full cut and keep effects independently editable', () => {
   for (const [name, make, fx] of [
     ['vanta', cameraFilm, 'iris'],
-    ['aurelia', examples.aurelia, 'depth'],
-    ['stillwater', examples.stillwater, 'lake'],
+    ['aurelia', aurelia, 'depth'],
+    ['stillwater', stillwater, 'lake'],
+    ['meridian', meridian],
+    ['pelagic', pelagic],
   ]) {
     const doc = validate(rescore(name, make()))
     const plan = compile(doc)
@@ -136,8 +142,15 @@ test('hosted film scores cover the full cut and keep effects independently edita
     assert.equal(recording.duration, plan.seconds)
     for (const channel of [recording.pcm, recording.pcmRight])
       assert.equal(Buffer.from(channel, 'base64').length, plan.seconds * 48000 * 2)
-    assert.equal(effects.id, fx)
-    assert.ok(effects.cues.length > 0)
+    assert.equal(effects?.id, fx)
+    if (fx) assert.ok(effects.cues.length > 0)
+    const shots = doc.production.shots
+    assert.equal(shots[0].time, 0)
+    assert.equal(shots.at(-1).time, plan.seconds)
+    assert.ok(shots.filter((shot) => shot.cut).length >= 4, name)
+    for (const [i, shot] of shots.entries()) {
+      if (shot.cut) assert.ok(Math.abs((shot.time - shots[i - 1].time) * 24 - 1) < 1e-6, name)
+    }
     if (name === 'vanta') {
       assert.equal(plan.seconds, 20)
       assert.equal(doc.production.shots.filter((shot) => shot.cut).length, 9)
