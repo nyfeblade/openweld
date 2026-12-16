@@ -1,3 +1,4 @@
+import { stages, batches } from '../site/flight/sequence.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { examples } from '../src/examples.js'
@@ -143,4 +144,24 @@ test('a stereo recording keeps left and right independent', () => {
       ]),
     /matching PCM/,
   )
+})
+
+test('Orbit flight snapshots match a single replayable agent patch', () => {
+  const original = examples.orbit()
+  const [base, orange, jets, flying] = stages()
+  assert.deepEqual(base, original)
+  assert.notEqual(base.materials.Tangerine.color, orange.materials.Tangerine.color)
+  assert.deepEqual(orange.nodes, original.nodes)
+  assert.ok(jets.nodes.length > base.nodes.length)
+  assert.deepEqual(jets.clips, original.clips)
+  assert.deepEqual(flying.clips.slice(1), original.clips)
+  const [clip] = flying.clips
+  assert.equal(clip.name, 'Liftoff')
+  assert.equal(clip.end / clip.fps, 5)
+  for (const keys of Object.values(clip.keys)) {
+    assert.equal(keys[0].f, 0)
+    assert.deepEqual(keys.at(-1), { ...keys[0], f: clip.end })
+  }
+  const replay = applyOps(original, JSON.parse(JSON.stringify(batches.flat())))
+  assert.deepEqual(replay, { ...flying, clips: [...original.clips, clip] })
 })

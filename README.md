@@ -1,18 +1,52 @@
-![OpenWeld — 3D and sound for AI agents](docs/banner.png)
-
 # OpenWeld
 
-**The open-source creative engine for AI agents.**
+**Agent-native 3D modeling, animation and sound.** Build a scene in the browser, hand an AI agent a specific edit, then pick up the same project by hand. The editor, command line and Model Context Protocol (MCP) server share one editable JSON file.
 
-OpenWeld brings a 3D editor and digital audio workstation into one local app. Model a prop, animate its parts, attach sounds to the motion, and render the finished film locally. The browser editor, command line and Model Context Protocol (MCP) server all read and write the same JSON scene.
+[**Try the flight demo**](https://nyfeblade.github.io/openweld/flight/) · [Open the studio](https://nyfeblade.github.io/openweld/studio/) · [Download for offline use](https://nyfeblade.github.io/openweld/OpenWeld-App.zip) · [Connect an agent](Guide.md#mcp-for-autonomous-agents) · [Build from source](#run-from-source)
 
-![OpenWeld Sound playing a six-track watch project](docs/sound.jpg)
+[![Orbit starts with blue panels, gets orange paint and twin jets, then lifts off. Open the interactive demo.](docs/Orbit-flight.gif)](https://nyfeblade.github.io/openweld/flight/)
 
-[Launch the studio](https://nyfeblade.github.io/openweld/studio/) · [Website and showcase](https://nyfeblade.github.io/openweld/) · [Download the app](https://raw.githubusercontent.com/nyfeblade/openweld/main/releases/OpenWeld-App.zip) · [Read the guide](Guide.md) · [Connect Claude Code](#connect-claude-code) · [Build from source](#run-from-source)
+## Give Orbit a jetpack
 
-Unzip the app and open **OpenWeld.html** to work offline. For a connected editor, run `node agent.mjs serve Workspace/scene.json --open` in the extracted folder using Node.js 22 or newer. The launcher checks for [signed updates](Guide.md#updates) in the background. Disable them in **Software updates** or with `node agent.mjs update off`.
+[Open the demo](https://nyfeblade.github.io/openweld/flight/) and choose **02 Fit twin jets**. Rotate the robot to see where the jets attach. Choose **03 Lift off** and drag the timeline to see the knees bend before takeoff. **Edit in studio** opens the version you picked, including its meshes, joints, materials and animation clips.
 
-![The OpenWeld modeling workspace](docs/studio.jpg)
+This is a replay of saved edits. It runs in a WebGL 2 browser without an account, API key or model. Choose **View operations** to inspect exactly what changes at each step. For example, this one operation repaints 29 parts that share a material.
+
+```json
+[{"op":"material","id":"Tangerine","props":{"color":"#ff5514","metalness":0.24,"roughness":0.26}}]
+```
+
+[Animated GLB](https://nyfeblade.github.io/openweld/flight/3/Orbit.glb) · [Editable project](https://nyfeblade.github.io/openweld/flight/3/Orbit.openweld.json) · [All 55 operations](https://nyfeblade.github.io/openweld/flight/Orbit-flight.json) · [How the jetpack works](site/flight/sequence.js)
+
+<details>
+<summary>Reproduce the flight using the command line</summary>
+
+Unzip the [desktop package](https://nyfeblade.github.io/openweld/OpenWeld-App.zip). In the extracted folder, use Node.js 22 or newer and a fresh filename for the scene.
+
+```sh
+curl -fL https://nyfeblade.github.io/openweld/flight/Orbit-flight.json -o Orbit-flight.json
+node agent.mjs init flight.json orbit
+node agent.mjs apply flight.json Orbit-flight.json
+node agent.mjs check flight.json '{"clip":"Liftoff","frames":[0,35,120],"ids":["Orbit","Spine","Head"]}'
+node agent.mjs export flight.json flight.glb
+node agent.mjs serve flight.json --open
+```
+
+Choose **Liftoff** in the clip menu. The patch appends it after the four original clips. The demo puts it first for playback.
+
+</details>
+
+## Make your own edit
+
+Open **OpenWeld.html** from the download to work offline. To connect a local agent, start the editor with `node agent.mjs serve Workspace/scene.json --open` and follow the [MCP setup](Guide.md#mcp-for-autonomous-agents) or [Claude Code instructions](#connect-claude-code). A connected model can inspect a scene, apply edits, check poses at specific frames and export the result.
+
+To try this prompt, download the [flight project](https://nyfeblade.github.io/openweld/flight/3/Orbit.openweld.json) and use its path in place of `Workspace/scene.json` for both the server and your MCP client.
+
+> Give Orbit a softer landing. Keep the jets, colors and existing clips. Make a new clip called SoftLanding. Show me the last second from the side and check whether either foot goes through the floor.
+
+The local launcher checks for [signed updates](Guide.md#updates) in the background. Disable them in **Software updates** or with `node agent.mjs update off`.
+
+[Watch the showreel](https://nyfeblade.github.io/openweld/media/reel.mp4) · [Browse interactive projects](https://nyfeblade.github.io/openweld/) · [Read the guide](Guide.md) · [Report a problem or suggest an edit](https://github.com/nyfeblade/openweld/issues)
 
 ## Made with OpenWeld
 

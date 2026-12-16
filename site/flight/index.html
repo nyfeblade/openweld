@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Orbit flight test · OpenWeld</title>
+  <meta name="theme-color" content="#090b10">
+  <meta name="description" content="Give a 3D robot a jetpack in three editable steps. Replay real OpenWeld operations and download the animated GLB.">
+  <link rel="canonical" href="https://nyfeblade.github.io/openweld/flight/">
+  <meta property="og:title" content="Give Orbit a jetpack · OpenWeld">
+  <meta property="og:description" content="See how an AI agent can edit a 3D scene. Inspect the model and take the animated GLB with you.">
+  <meta property="og:image" content="https://nyfeblade.github.io/openweld/media/flight.jpg">
+  <meta property="og:image:alt" content="Orbit-07 in flight with orange panels and twin jets">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../media/favicon.svg">
+  <link rel="stylesheet" href="./flight.css">
+  <script type="module" src="./flight.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><img src="../media/openweld.svg" width="34" height="34" alt="">OpenWeld</a>
+  <a href="https://github.com/nyfeblade/openweld">GitHub {{icon:ArrowUpRight}}</a>
+</header>
+<main>
+  <section id="stage" aria-label="Orbit 3D preview">
+    <img class="still" src="../media/flight.jpg" alt="Orbit in flight with a twin jetpack">
+    <canvas tabindex="0" hidden aria-label="Orbit model. Drag or use arrow keys to rotate. Home resets the view."></canvas>
+    <div class="hud"><span><i></i>ORBIT–07</span>
+      <div id="angles" hidden><button id="back" title="View the jetpack from behind" aria-pressed="false">{{icon:Rotate3D}} Rear</button><button id="reset" title="Reset camera" aria-label="Reset camera">{{icon:Scan}}</button></div>
+    </div>
+    <div class="transport" hidden>
+      <button id="play" aria-label="Pause" title="Pause">{{icon:Play}}{{icon:Pause}}</button>
+      <span id="clip">Liftoff</span>
+      <input id="scrub" type="range" min="0" max="120" step="1" aria-label="Animation frame">
+      <output for="scrub" aria-live="off">000 / 120</output>
+    </div>
+    <div id="hint" hidden>{{icon:MoveHorizontal}} Drag to rotate</div>
+    <noscript>Enable JavaScript for the interactive model.</noscript>
+  </section>
+  <section class="controls" aria-labelledby="title">
+    <small>OPENWELD  /  AGENT DEMO</small>
+    <h1 id="title">Give Orbit <br>a jetpack<span>.</span></h1>
+    <p>Replay three edits an agent can make in OpenWeld. Pick a step to inspect the model and its commands.</p>
+    <div id="steps" role="group" aria-label="Choose a version">
+      <button data-step="0" aria-pressed="false"><b>00</b>Original robot <em>Base</em></button>
+      <button data-step="1" aria-pressed="false"><b>01</b>Repaint the panels <em>Material</em></button>
+      <button data-step="2" aria-pressed="false"><b>02</b>Fit twin jets <em>Geometry</em></button>
+      <button data-step="3" aria-pressed="true"><b>03</b>Lift off <em>Animation</em></button>
+    </div>
+    <div class="actions">
+      <a id="studio" href="./3/" target="_blank" rel="noopener">Edit in studio {{icon:ArrowUpRight}}</a>
+      <a id="glb" href="./3/Orbit.glb" download="Orbit-Liftoff.glb">{{icon:Download}} GLB</a>
+    </div>
+    <div class="extras">
+      <button id="inspect">{{icon:CodeXml}} <span>View operations</span></button>
+      <a id="project" href="./3/Orbit.openweld.json" download="Orbit-Liftoff.openweld.json">Project file {{icon:Download}}</a>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+</main>
+<footer>
+  <span>Runs locally with WebGL 2. This replay uses a saved sequence of operations.</span>
+  <a href="../#quickstart">Connect your agent {{icon:ArrowUpRight}}</a>
+</footer>
+<dialog aria-labelledby="opsHeading">
+  <div class="row"><h2 id="opsHeading">Operations</h2><button id="close" aria-label="Close">{{icon:X}}</button></div>
+  <p id="explain"></p>
+  <pre tabindex="0"><code></code></pre>
+  <div class="row"><button id="copy">{{icon:Copy}} <span>Copy JSON</span></button><a id="batch" href="./Orbit-flight.json" download>Full patch {{icon:Download}}</a></div>
+</dialog>
+</body>
+</html>

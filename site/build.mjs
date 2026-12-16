@@ -10,6 +10,8 @@ import { stillwater } from '../src/collection/stillwater.js'
 import { aurelia } from '../src/collection/aurelia.js'
 import { resonance } from './resonance.js'
 import { validate } from '../src/engine.js'
+import { writeAsset } from '../src/node.js'
+import { stages, batches } from './flight/sequence.js'
 import { arrange } from '../src/studio/craft.js'
 import * as icons from 'lucide'
 import { digest, manifest } from '../src/updates.js'
@@ -62,6 +64,14 @@ function embed(slug, scene, filename, studio = false) {
   writeFileSync(join(out, slug, filename + '.openweld.json'), json + '\n')
 }
 embed('resonance', doc, 'Resonance')
+const flight = join(out, 'flight')
+mkdirSync(flight)
+writeFileSync(join(flight, 'Orbit-flight.json'), JSON.stringify(batches.flat(), null, 2) + '\n')
+for (const [step, version] of stages().entries()) {
+  embed('flight/' + step, version, 'Orbit')
+  const asset = await writeAsset(version, 'glb')
+  writeFileSync(join(flight, String(step), 'Orbit.glb'), asset)
+}
 const adventure = echoes()
 embed('echoes', adventure, 'echoes', true)
 const player = await build({
@@ -103,11 +113,12 @@ function icon(_, name) {
     .join('')
   return `<svg class="icon i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`
 }
+let demo = readFileSync('site/flight/index.html', 'utf8').replace(/\{\{icon:(\w+)\}\}/g, icon)
 let html = readFileSync('site/index.html', 'utf8')
   .replaceAll('{{version}}', meta.version)
   .replace(/\{\{icon:(\w+)\}\}/g, icon)
 const bundle = await build({
-  entryPoints: ['site/main.js', 'site/style.css'],
+  entryPoints: ['site/main.js', 'site/style.css', 'site/flight/flight.js', 'site/flight/flight.css'],
   entryNames: '[name]-[hash]',
   metafile: true,
   outdir: out,
@@ -116,13 +127,20 @@ const bundle = await build({
   format: 'esm',
   target: 'es2022',
   splitting: true,
-  external: ['./media/*'],
+  external: ['./media/*', '../media/*'],
   logLevel: 'info',
 })
 for (const [file, info] of Object.entries(bundle.metafile.outputs)) {
-  if (info.entryPoint) html = html.replace('./' + basename(info.entryPoint), './' + basename(file))
+  if (info.entryPoint?.startsWith('site/flight/'))
+    demo = demo.replace('./' + basename(info.entryPoint), '../' + basename(file))
+  else if (info.entryPoint) html = html.replace('./' + basename(info.entryPoint), './' + basename(file))
 }
 writeFileSync(join(out, 'index.html'), html)
+writeFileSync(join(flight, 'index.html'), demo)
+for (const [, url] of demo.matchAll(/(?:href|src)="(\.[^"#]*)/g)) {
+  const path = join(flight, url.endsWith('/') ? url + 'index.html' : url)
+  if (!statSync(path).isFile() || !statSync(path).size) throw Error('Missing demo asset ' + url)
+}
 // Catch broken relative links, assets and section anchors before publication.
 if (html.includes('{{')) throw Error('Unresolved website placeholder')
 for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
