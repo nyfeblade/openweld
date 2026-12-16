@@ -140,6 +140,7 @@ async function load() {
     canvas.hidden = true
     $('.still-life').hidden = false
     $('.track-name span').textContent = 'Audio'
+    $('.hint').hidden = true
   }
   try {
     if (!canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' }))
@@ -166,7 +167,7 @@ new IntersectionObserver(([entry]) => {
   visible = entry.isIntersecting
   if (visible) load()
   sync()
-}).observe($('.hero'))
+}).observe($('.instrument'))
 
 function rotate(x, y) {
   yaw = x

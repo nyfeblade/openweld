@@ -1,12 +1,14 @@
-# OpenWeld
+# [![OpenWeld](docs/openweld-cover.jpg)](https://nyfeblade.github.io/openweld/)
 
-**Agent-native 3D modeling, animation and sound.** Build a scene in the browser, hand an AI agent a specific edit, then pick up the same project by hand. The editor, command line and Model Context Protocol (MCP) server share one editable JSON file.
+[**Launch studio**](https://nyfeblade.github.io/openweld/studio/) · [Try the agent demo](https://nyfeblade.github.io/openweld/flight/) · [Download](https://nyfeblade.github.io/openweld/OpenWeld-App.zip) · [Connect an agent](Guide.md#mcp-for-autonomous-agents) · [Guide](Guide.md)
 
-[**Try the flight demo**](https://nyfeblade.github.io/openweld/flight/) · [Open the studio](https://nyfeblade.github.io/openweld/studio/) · [Download for offline use](https://nyfeblade.github.io/openweld/OpenWeld-App.zip) · [Connect an agent](Guide.md#mcp-for-autonomous-agents) · [Build from source](#run-from-source)
+OpenWeld is an open-source studio for **agent-native 3D modeling, animation and sound**. You and your agent edit the same JSON project through the browser, command line or Model Context Protocol (MCP).
 
-[![Orbit starts with blue panels, gets orange paint and twin jets, then lifts off. Open the interactive demo.](docs/Orbit-flight.gif)](https://nyfeblade.github.io/openweld/flight/)
+[Take the Vanta 35 apart](https://nyfeblade.github.io/openweld/) in the browser, then [open the camera project](https://nyfeblade.github.io/openweld/vanta/) to change the focus pull or retime the shutter sound.
 
 ## Give Orbit a jetpack
+
+[![Orbit starts with blue panels, gets orange paint and twin jets, then lifts off. Open the interactive demo.](docs/Orbit-flight.gif)](https://nyfeblade.github.io/openweld/flight/)
 
 [Open the demo](https://nyfeblade.github.io/openweld/flight/) and choose **02 Fit twin jets**. Rotate the robot to see where the jets attach. Choose **03 Lift off** and drag the timeline to see the knees bend before takeoff. **Edit in studio** opens the version you picked, including its meshes, joints, materials and animation clips.
 

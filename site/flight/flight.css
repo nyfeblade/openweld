@@ -10,10 +10,10 @@
   font-display: swap;
 }
 :root {
-  color-scheme: dark;
-  --line: #ffffff23;
-  --ice: #8fc5ff;
-  --muted: #acb6c7;
+  color-scheme: light;
+  --line: #1f201b38;
+  --action: #ad3009;
+  --muted: #595952;
   --mono: Plex, monospace;
 }
 * {
@@ -23,8 +23,8 @@
   display: none !important;
 }
 body {
-  background: #090b10;
-  color: #f8f9fe;
+  background: #f6f5f1;
+  color: #191916;
   font:
     15px/1.5 Inter,
     sans-serif;
@@ -49,13 +49,13 @@ a {
 }
 a:hover,
 button:hover {
-  color: var(--ice);
+  color: var(--action);
 }
 button:focus-visible,
 a:focus-visible,
 canvas:focus-visible,
 pre:focus-visible {
-  outline: 2px solid var(--ice);
+  outline: 2px solid var(--action);
   outline-offset: 2px;
 }
 .icon {
@@ -77,12 +77,19 @@ footer,
   justify-content: space-between;
 }
 header {
-  height: 81px;
+  height: 86px;
   border-bottom: 1px solid var(--line);
 }
+.brand img {
+  filter: brightness(0) invert(9%);
+}
+.return {
+  margin: 0 auto 0 42px;
+  font-size: 14px;
+}
 .brand {
-  font-size: 23px;
-  font-weight: 670;
+  font-size: 25px;
+  font-weight: 700;
   letter-spacing: -0.06em;
 }
 main {
@@ -95,19 +102,14 @@ main {
 #stage {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: radial-gradient(ellipse at 49% 43%, #244970 0%, #142a4b 38%, #0b1526 76%);
+  border-radius: 5px;
+  color: #faf9f4;
+  background: radial-gradient(ellipse 72% 75% at 49% 40%, #535e64, #22282b 75%, #1e2224);
   height: clamp(610px, 74vh, 850px);
   isolation: isolate;
 }
-#stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(#bbd9ff29 0.85px, transparent 1px) center / 23px 23px;
-  mask-image: linear-gradient(transparent 1%, black 28%, black 72%, transparent);
-  z-index: -1;
+#stage button:hover {
+  color: #ffab85;
 }
 .still,
 canvas {
@@ -118,7 +120,7 @@ canvas {
 }
 canvas {
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   outline-offset: -3px !important;
 }
 canvas:active {
@@ -140,9 +142,9 @@ canvas:active {
 }
 .hud button,
 .transport {
-  background: #090e19a8;
-  border: 1px solid #d2e6ff26;
-  border-radius: 12px;
+  background: #101213aa;
+  border: 1px solid #ffffff32;
+  border-radius: 4px;
   backdrop-filter: blur(12px);
 }
 .hud button {
@@ -154,14 +156,12 @@ canvas:active {
   padding: 0 10px;
 }
 .hud button[aria-pressed='true'] {
-  background: #325481;
+  background: #97411e;
 }
 .hud i {
   width: 7px;
   height: 7px;
-  border-radius: 100%;
-  background: #65ffdb;
-  box-shadow: 0 0 12px #70ffe4;
+  background: #ff611e;
 }
 #hint {
   position: absolute;
@@ -170,7 +170,7 @@ canvas:active {
   font-size: 12px;
   gap: 7px;
   justify-content: center;
-  color: #bccee5;
+  color: #ecf0ec;
   pointer-events: none;
 }
 .transport {
@@ -196,14 +196,14 @@ canvas:active {
   display: none;
 }
 input {
-  accent-color: #a5d1ff;
+  accent-color: #ff6b35;
   flex: 1;
   min-width: 0;
   cursor: pointer;
 }
 output {
   font: 12px var(--mono);
-  color: #cedaea;
+  color: #f8f7f3;
 }
 .controls {
   padding-right: min(1.5vw, 28px);
@@ -215,18 +215,19 @@ em {
   color: var(--muted);
 }
 small {
-  letter-spacing: 0.11em;
-  color: var(--ice);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 h1 {
   font-size: clamp(46px, 4.7vw, 76px);
   font-weight: 590;
   line-height: 0.99;
-  letter-spacing: -0.071em;
+  letter-spacing: -0.066em;
   margin: 17px 0;
 }
 h1 span {
-  color: #ff753c;
+  color: #ff531c;
 }
 p {
   color: var(--muted);
@@ -237,28 +238,26 @@ p {
 }
 #steps {
   display: grid;
-  gap: 6px;
+  border-top: 1px solid var(--line);
 }
 #steps button {
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: #ffffff08;
-  min-height: 53px;
+  min-height: 57px;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   justify-content: start;
-  gap: 17px;
+  gap: 20px;
   padding: 0 16px;
 }
 #steps button:hover {
-  background: #ffffff0f;
+  background: #2321180b;
 }
 #steps button[aria-pressed='true'] {
-  background: #152843;
-  color: #f4f9ff;
-  border-color: #689de2;
+  background: #ebe9e2;
+  box-shadow: inset 3px 0 #ff531c;
+  font-weight: 630;
 }
-#steps button[aria-pressed='true'] :is(b, em) {
-  color: #a5d5ff;
+#steps button[aria-pressed='true'] b {
+  color: #ae3108;
 }
 em {
   margin-left: auto;
@@ -270,23 +269,24 @@ em {
   gap: 10px;
 }
 .actions a {
-  border-radius: 11px;
+  border-radius: 5px;
   min-height: 51px;
-  border: 1px solid #ffffff39;
+  border: 1px solid var(--line);
   font-weight: 620;
 }
 #studio {
-  background: #ecf4ff;
-  color: #0b1423;
+  background: #191916;
+  color: #fff;
 }
 #studio:hover {
-  background: #c4e3ff;
+  background: #ff531c;
+  color: #191916;
 }
 .extras,
 footer,
 .row {
   font-size: 14px;
-  color: #c0cbdd;
+  color: #363731;
   gap: 12px;
 }
 .extras svg,
@@ -294,7 +294,7 @@ footer svg {
   width: 16px;
 }
 #status {
-  color: #fbd095;
+  color: #98410a;
   font-size: 14px;
 }
 footer {
@@ -304,21 +304,22 @@ footer {
   font-size: 13px;
 }
 footer a {
-  color: var(--ice);
+  color: #191916;
 }
 dialog {
   width: min(660px, 93vw);
-  border: 1px solid #334159;
-  border-radius: 18px;
-  background: #11161f;
+  border: 0;
+  border-radius: 6px;
+  background: #1d1e1b;
   padding: 24px;
   color: white;
 }
 dialog::backdrop {
   background: #000b;
 }
-dialog .row {
-  color: var(--ice);
+dialog .row,
+dialog p {
+  color: #efeee8;
 }
 h2 {
   color: white;
@@ -336,10 +337,10 @@ pre {
   white-space: pre-wrap;
   word-break: break-word;
   overflow: auto;
-  background: #080b11;
+  background: #10110e;
   padding: 16px;
-  border-radius: 10px;
-  color: #cde1ff;
+  border-radius: 3px;
+  color: #ebe9e2;
   font: 13px/1.45 var(--mono);
 }
 @media (max-width: 1050px) {
@@ -358,8 +359,11 @@ pre {
   }
 }
 @media (max-width: 780px) {
+  .return {
+    display: none;
+  }
   header {
-    height: 60px;
+    height: 68px;
   }
   .brand {
     font-size: 19px;
@@ -373,7 +377,7 @@ pre {
   }
   #stage {
     height: clamp(310px, 54svh, 530px);
-    border-radius: 16px;
+    border-radius: 5px;
   }
   .hud {
     inset: 9px 10px auto 16px;

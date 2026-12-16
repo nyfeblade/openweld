@@ -78,10 +78,10 @@ function viewer(context) {
     clip,
     yaw,
     pitch
-  const light = new T.DirectionalLight(0x74cfff, 3.2)
+  const light = new T.DirectionalLight(0xb5def0, 2.3)
   light.position.set(-3, 3, -4)
   scene.add(light)
-  const rim = new T.DirectionalLight(0x4568ff, 1.18)
+  const rim = new T.DirectionalLight(0x84a3c9, 0.95)
   rim.position.set(0, -3, 0)
   scene.add(rim)
   const disk = new T.Group()
@@ -90,7 +90,7 @@ function viewer(context) {
     const ring = new T.Mesh(
       new T.RingGeometry(r, r + 0.009, 128),
       new T.MeshBasicMaterial({
-        color: 0xa5ceff,
+        color: 0xd5dedc,
         transparent: true,
         opacity: r === 1.5 ? 0.48 : 0.17,
         side: T.DoubleSide,

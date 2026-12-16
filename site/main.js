@@ -3,6 +3,12 @@ const $ = (s) => document.querySelector(s)
 const all = (s) => [...document.querySelectorAll(s)]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
+import('./viewfinder.js')
+  .then(({ viewfinder }) => viewfinder($('.viewer')))
+  .catch(() => {
+    $('#camera').hidden = true
+  })
+
 const nav = $('#nav')
 function menu(open) {
   nav.classList.toggle('open', open)
@@ -23,6 +29,7 @@ document.addEventListener('focusin', (event) => {
 })
 matchMedia('(max-width:790px)').onchange = () => menu(false)
 
+let stopPreview
 const gallery = $('#gallery')
 function slide(direction) {
   const projects = all('.project:not([hidden])')
@@ -51,6 +58,7 @@ function arrows() {
 }
 new ResizeObserver(arrows).observe(gallery)
 choices('filter', (type) => {
+  stopPreview?.()
   $('#echoes').hidden = !['all', 'film', '3d'].includes(type)
   for (const card of all('.project')) card.hidden = type !== 'all' && card.dataset.type !== type
   gallery.scrollLeft = 0
@@ -84,6 +92,7 @@ for (const button of all('.command button')) {
 const dialog = $('dialog')
 const media = $('#media')
 function preview(title, caption, ...items) {
+  stopPreview?.()
   $('#player-title').textContent = title
   $('#caption').textContent = caption
   $('#project-actions').hidden = true
@@ -186,3 +195,41 @@ $('#orbit').onclick = () => {
     orbit().catch(fallback)
   }
 }
+
+// Load one small, silent cut only when the visitor pauses over a film.
+// The full film (and its audio) still requires an explicit click.
+for (const link of all('[data-preview-src]')) {
+  function startPreview() {
+    if (reduced.matches || navigator.connection?.saveData || dialog.open || link.hidden) return
+    stopPreview?.()
+    let cut
+    const timer = setTimeout(() => {
+      cut = document.createElement('video')
+      cut.playsInline = true
+      cut.muted = true
+      cut.setAttribute('aria-hidden', 'true')
+      cut.src = link.dataset.previewSrc
+      const art = link.querySelector('.art') || link
+      art.append(cut)
+      cut.onplaying = () => cut.classList.add('show')
+      cut.onended = stop
+      cut.play().catch(stop)
+    }, 220)
+    stopPreview = stop
+    function stop() {
+      clearTimeout(timer)
+      cut?.pause()
+      cut?.remove()
+      if (stopPreview === stop) stopPreview = null
+    }
+    link.onblur = link.onpointerleave = link.onpointerdown = link.onkeydown = stop
+  }
+  link.onpointerenter = (e) => {
+    if (e.pointerType === 'mouse') startPreview()
+  }
+  link.onfocus = () => {
+    if (link.matches(':focus-visible')) startPreview()
+  }
+}
+reduced.addEventListener('change', () => stopPreview?.())
+document.addEventListener('visibilitychange', () => stopPreview?.())
