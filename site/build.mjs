@@ -1,6 +1,6 @@
 // Build from the same signed package visitors download. No server code is served.
 import { statSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync, rmSync } from 'node:fs'
-import { join, basename } from 'node:path'
+import { join, basename, dirname, sep } from 'node:path'
 import { build } from 'esbuild'
 import { unzipSync, gzipSync, strToU8 } from 'fflate'
 import { echoes } from '../src/collection/echoes.js'
@@ -127,10 +127,20 @@ const bundle = await build({
   format: 'esm',
   target: 'es2022',
   splitting: true,
-  external: ['./media/*', '../media/*'],
+  external: ['./media/*'],
   logLevel: 'info',
 })
 for (const [file, info] of Object.entries(bundle.metafile.outputs)) {
+  // Both stylesheets are published at the site root, including the flight demo's.
+  if (file.endsWith('.css')) {
+    const css = readFileSync(file, 'utf8')
+    for (const [, url] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+      if (url.startsWith('data:')) continue
+      const asset = join(dirname(file), url)
+      if (!asset.startsWith(join(out) + sep) || !statSync(asset).isFile())
+        throw Error('Invalid stylesheet asset ' + url + ' in ' + file)
+    }
+  }
   if (info.entryPoint?.startsWith('site/flight/'))
     demo = demo.replace('./' + basename(info.entryPoint), '../' + basename(file))
   else if (info.entryPoint) html = html.replace('./' + basename(info.entryPoint), './' + basename(file))
