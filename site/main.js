@@ -27,7 +27,7 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('focusin', (event) => {
   if (!event.target.closest('header')) menu(false)
 })
-matchMedia('(max-width:790px)').onchange = () => menu(false)
+matchMedia('(max-width:840px)').onchange = () => menu(false)
 
 let stopPreview
 const gallery = $('#gallery')

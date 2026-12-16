@@ -6,6 +6,7 @@ import { unzipSync, gzipSync, strToU8 } from 'fflate'
 import { echoes } from '../src/collection/echoes.js'
 import { gameFile } from '../src/lab/game.js'
 import { cameraFilm as vanta } from './vanta.js'
+import { changelog } from './changelog/render.js'
 import { rescore } from './soundtracks.js'
 import { stillwater } from './films/stillwater.js'
 import { aurelia } from './films/aurelia.js'
@@ -182,7 +183,11 @@ function clock(value) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 function escapeText(value) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
 }
 const playlist = songs
   .map(({ slug, title, seconds, detail, peaks }, index) => {
@@ -197,6 +202,10 @@ const playlist = songs
   .join('\n')
 const length = clock(songs.reduce((total, song) => total + song.seconds, 0))
 
+let history = readFileSync('site/changelog/index.html', 'utf8')
+  .replaceAll('{{version}}', meta.version)
+  .replace('{{entries}}', () => changelog(meta.version, escapeText))
+  .replace(/\{\{icon:(\w+)\}\}/g, icon)
 let demo = readFileSync('site/flight/index.html', 'utf8').replace(/\{\{icon:(\w+)\}\}/g, icon)
 let html = readFileSync('site/index.html', 'utf8')
   .replaceAll('{{version}}', meta.version)
@@ -204,7 +213,14 @@ let html = readFileSync('site/index.html', 'utf8')
   .replace('{{musicLength}}', songs.length + ' tracks &nbsp; ' + length)
   .replace(/\{\{icon:(\w+)\}\}/g, icon)
 const bundle = await build({
-  entryPoints: ['site/main.js', 'site/style.css', 'site/flight/flight.js', 'site/flight/flight.css'],
+  entryPoints: [
+    'site/main.js',
+    'site/style.css',
+    'site/flight/flight.js',
+    'site/flight/flight.css',
+    'site/changelog/changelog.css',
+    'site/changelog/changelog.js',
+  ],
   entryNames: '[name]-[hash]',
   metafile: true,
   outdir: out,
@@ -217,7 +233,7 @@ const bundle = await build({
   logLevel: 'info',
 })
 for (const [file, info] of Object.entries(bundle.metafile.outputs)) {
-  // Both stylesheets are published at the site root, including the flight demo's.
+  // All stylesheets are published at the site root, including the flight demo's.
   if (file.endsWith('.css')) {
     const css = readFileSync(file, 'utf8')
     for (const [, url] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
@@ -229,27 +245,36 @@ for (const [file, info] of Object.entries(bundle.metafile.outputs)) {
   }
   if (info.entryPoint?.startsWith('site/flight/'))
     demo = demo.replace('./' + basename(info.entryPoint), '../' + basename(file))
+  else if (info.entryPoint?.startsWith('site/changelog/'))
+    history = history.replace('./' + basename(info.entryPoint), '../' + basename(file))
   else if (info.entryPoint) html = html.replace('./' + basename(info.entryPoint), './' + basename(file))
 }
+const logDir = join(out, 'changelog')
+mkdirSync(logDir)
+writeFileSync(join(logDir, 'index.html'), history)
 writeFileSync(join(out, 'index.html'), html)
 writeFileSync(join(flight, 'index.html'), demo)
-for (const [, url] of demo.matchAll(/(?:href|src)="(\.[^"#]*)/g)) {
-  const path = join(flight, url.endsWith('/') ? url + 'index.html' : url)
-  if (!statSync(path).isFile() || !statSync(path).size) throw Error('Missing demo asset ' + url)
-}
-// Catch broken relative links, assets and section anchors before publication.
-const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])
-if (new Set(ids).size !== ids.length) throw Error('Duplicate element ID on the homepage')
-if (html.includes('{{')) throw Error('Unresolved website placeholder')
-for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-  if (url.startsWith('https://')) continue
-  if (url.startsWith('#')) {
-    if (!html.includes(`id="${url.slice(1)}"`)) throw Error('Missing section ' + url)
-    continue
+// Check nested Pages links, including links between release notes and homepage sections.
+const pages = new Map([
+  [out, html],
+  [flight, demo],
+  [logDir, history],
+])
+for (const [dir, page] of pages) {
+  const ids = [...page.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])
+  if (new Set(ids).size !== ids.length) throw Error('Duplicate element ID in ' + dir)
+  if (page.includes('{{')) throw Error('Unresolved website placeholder in ' + dir)
+  for (const [, url] of page.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (url.startsWith('https://')) continue
+    const [address, anchor] = url.split('#')
+    const resource = address.split('?')[0]
+    if (resource && !/^\.\.?\//.test(resource)) throw Error('Expected a relative path for ' + url)
+    const target = join(dir, resource).replace(/[\\/]$/, '')
+    const file = !resource || resource.endsWith('/') ? join(target, 'index.html') : target
+    if (!file.startsWith(out + sep) || !statSync(file).isFile() || !statSync(file).size)
+      throw Error('Invalid website asset ' + file)
+    if (anchor && !pages.get(target)?.includes(`id="${anchor}"`))
+      throw Error('Missing section ' + url + ' in ' + dir)
   }
-  if (!url.startsWith('./')) throw Error('Expected a project-relative path for ' + url)
-  const resource = url.split('?')[0]
-  const path = join(out, resource.endsWith('/') ? resource + 'index.html' : resource)
-  if (!statSync(path).isFile() || !statSync(path).size) throw Error('Empty website asset ' + path)
 }
 console.log('Prepared OpenWeld ' + meta.version + ' in ' + out)

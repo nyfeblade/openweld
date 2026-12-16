@@ -50,7 +50,7 @@ To try this prompt, download the [flight project](https://nyfeblade.github.io/op
 
 The local launcher checks for [signed updates](Guide.md#updates) in the background. Disable them in **Software updates** or with `node agent.mjs update off`.
 
-[Watch the showreel](https://nyfeblade.github.io/openweld/media/reel.mp4) · [Browse interactive projects](https://nyfeblade.github.io/openweld/) · [Read the guide](Guide.md) · [Report a problem or suggest an edit](https://github.com/nyfeblade/openweld/issues)
+[Watch the showreel](https://nyfeblade.github.io/openweld/media/reel.mp4) · [Changelog](https://nyfeblade.github.io/openweld/changelog/) · [Browse interactive projects](https://nyfeblade.github.io/openweld/) · [Read the guide](Guide.md) · [Report a problem or suggest an edit](https://github.com/nyfeblade/openweld/issues)
 
 ## Made with OpenWeld
 
