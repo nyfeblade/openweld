@@ -326,7 +326,13 @@ export function vanta() {
 
   // The back of the film door, eyepiece, hinge and ISO reminder.
   box('Back_gasket', seam, [0, -0.223, -0.61], [3.608, 1.626, 0.041], 0.02)
-  box('Film_door', hide, [0, -0.223, -0.638], [3.56, 1.575, 0.05], 0.024)
+  // The door has unit-square UVs, unlike the distance-mapped body shell.
+  const wrap = doc.materials[hide]
+  const backing = mat('Door_grain', wrap.color, wrap.metalness, wrap.roughness, {
+    ...wrap,
+    repeat: [3.56 * wrap.repeat[0], 1.575 * wrap.repeat[1]],
+  })
+  box('Film_door', backing, [0, -0.223, -0.638], [3.56, 1.575, 0.05], 0.024)
   for (let i = 0; i < 5; i++)
     disk('Hinge' + i, black, [-1.785, -0.819 + i * 0.295, -0.624], 0.043, 0.289, root, up)
   box('Eyecup_base', black, [1.425, 0.934, -0.655], [0.721, 0.49, 0.159], 0.078)
@@ -336,20 +342,38 @@ export function vanta() {
   const memo = group('Film_speed', [0, -0.212, -0.657], root, [0, 180, 0])
   disk('Memo_back', black, [0, 0, 0.025], 0.481, 0.072, memo)
   bead('Memo_trim', nickel, [0, 0, 0.065], 0.458, 0.008, memo)
+  // The axes of the scale are local X and Y. Only the constant Z
+  // clearance above the 0.061 face should change with machining depth.
   for (let j = 0; j < 9; j++) {
     const a = ((j - 4) * pi) / 5
+    const angle = -a / deg
+    const polar = (radius, height) => [radius * sin(a), radius * cos(a), height]
+    box('Stop_mark' + j, j === 4 ? red : white, polar(0.307, 0.062), [0.007, 0.029, 0.002], 0.0007, memo, [
+      0,
+      0,
+      angle,
+    ])
     text(
       'ISO' + j,
       j === 4 ? red : white,
-      [0.373 * sin(a), 0.063, 0.373 * cos(a)],
+      polar(0.377, 0.0625),
       String([25, 50, 100, 200, 400, 800, 1600, 3200, 6400][j]),
-      0.045,
+      0.041,
       memo,
-      [0, 0, -a / deg],
+      [0, 0, angle + (cos(a) < 0 ? 180 : 0)],
     )
   }
   disk('Reminder', rim, [0, 0, 0.071], 0.281, 0.03, memo)
-  text('ISO', white, [0, 0, 0.087], 'ISO', 0.082, memo)
+  bead('Indicator_lip', pewter, [0, 0, 0.086], 0.271, 0.005, memo)
+  copies(
+    'Grip_flutes',
+    rim,
+    { type: 'box', size: [0.009, 0.012, 0.026] },
+    series(88, (i, u, a) => ({ p: [0.481 * sin(a), 0.481 * cos(a), 0.038], r: [0, 0, -360 * u] })),
+    [0, 0, 0],
+    memo,
+  )
+  text('ISO', white, [0, 0, 0.087], 'ISO', 0.074, memo)
   box('Index', red, [0, 0.221, 0.088], [0.017, 0.079, 0.003], 0.001, memo)
   disk('Tripod_seat', pewter, [0.175, -1.253, 0], 0.162, 0.029, root, up)
   disk('Tripod_hole', seam, [0.175, -1.27, 0], 0.088, 0.009, root, up)

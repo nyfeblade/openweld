@@ -200,3 +200,24 @@ test('Orbit flight snapshots match a single replayable agent patch', () => {
   const replay = applyOps(original, JSON.parse(JSON.stringify(batches.flat())))
   assert.deepEqual(replay, { ...flying, clips: [...original.clips, clip] })
 })
+
+test('the Vanta ISO scale sits on the face of the film-speed dial with 400 under its index', () => {
+  const { nodes } = cameraFilm()
+  const scale = nodes.filter((n) => /^ISO\d+$/.test(n.id))
+  const base = nodes.find((n) => n.id === 'Memo_back')
+  const front = base.p[2] + base.geo.height / 2
+  assert.deepEqual(
+    scale.map((n) => n.geo.text),
+    ['25', '50', '100', '200', '400', '800', '1600', '3200', '6400'],
+  )
+  for (const {
+    p: [x, y, z],
+    parent,
+  } of scale) {
+    assert.equal(parent, 'Film_speed')
+    assert.ok(z > front && z - front < 0.003)
+    assert.ok(Math.abs(Math.hypot(x, y) - 0.377) < 1e-6)
+  }
+  assert.equal(scale[4].p[0], 0)
+  assert.ok(scale[4].p[1] > 0)
+})
