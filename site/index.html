@@ -36,6 +36,7 @@
         >
         <nav aria-label="Main" id="nav">
           <a href="#showcase">Projects</a>
+          <a href="#music">Music</a>
           <a href="#studio">Studio</a>
           <a href="./flight/">Agent demo</a>
           <a href="#quickstart">Setup</a>
@@ -85,7 +86,7 @@
               href="./media/reel.mp4"
               data-player="video"
               data-title="OpenWeld showreel"
-              data-caption="Original score · Night Drive"
+              data-caption="Match Cut · Original OpenWeld score"
               ><i>{{icon:Play}}</i>Watch reel <small>0:25</small></a
             >
           </div>
@@ -124,7 +125,7 @@
               data-player="video"
               data-project="vanta"
               data-title="Vanta 35"
-              data-caption="7 tracks · Analog synths and a mechanical shutter"
+              data-caption="Silver Halide · 168 BPM · 20 seconds"
               >Watch film {{icon:Play}}</a
             >
           </figcaption>
@@ -156,7 +157,7 @@
             data-player="video"
             data-project="aurelia"
             data-title="Aurelia"
-            data-caption="5 tracks · Bowed strings, harp and underwater ambience"
+            data-caption="Lucent · Harp, bells and underwater ambience"
             data-preview-src="./media/previews/aurelia.mp4"
           >
             <div class="art">
@@ -180,7 +181,7 @@
             data-player="video"
             data-project="stillwater"
             data-title="Stillwater"
-            data-caption="5 tracks · Felt piano, reeds and shoreline sounds"
+            data-caption="A Light on the Far Bank · Piano, upright bass and shoreline sounds"
             data-preview-src="./media/previews/stillwater.mp4"
           >
             <div class="art">
@@ -217,7 +218,7 @@
             href="./media/meridian.mp4"
             data-player="video"
             data-title="Meridian 36"
-            data-caption="Five watch assemblies · Synchronized sound"
+            data-caption="Escapement · Mallets, piano and upright bass"
             data-preview-src="./media/previews/meridian.mp4"
           >
             <div class="art">
@@ -275,7 +276,7 @@
             href="./media/pelagic.mp4"
             data-player="video"
             data-title="Pelagic"
-            data-caption="Animated shark study · Silent film"
+            data-caption="Blind Sound · Bowed strings and sub-bass"
             data-preview-src="./media/previews/pelagic.mp4"
           >
             <div class="art">
@@ -311,33 +312,26 @@
             <div class="info">
               <div>
                 <h3>Night Drive</h3>
-                <p>Showreel soundtrack</p>
+                <p>Electronic score</p>
               </div>
               {{icon:Play}}
             </div>
           </a>
-          <a
-            class="project premiere"
-            data-type="film"
-            href="./media/vanta.mp4"
-            data-player="video"
-            data-project="vanta"
-            data-title="Vanta 35"
-            data-caption="7 tracks · Analog synths and a mechanical shutter"
-            data-preview-src="./media/previews/vanta.mp4"
-          >
+          <a class="project" data-type="3d" href="./expedition/" target="_blank" rel="noopener">
             <div class="art">
               <img
-                src="./media/vanta.jpg"
-                alt="A silver and black rangefinder with a brass-trimmed lens"
-              /><span>{{icon:Play}} Film &nbsp; / &nbsp; 0:12</span>
+                src="./media/expedition.jpg"
+                loading="lazy"
+                alt="The underwater ring course in Expedition"
+              />
+              <span>{{icon:Gamepad2}} Game</span>
             </div>
             <div class="info">
               <div>
-                <h3>Vanta 35</h3>
-                <p>Inside a rangefinder</p>
+                <h3>Expedition</h3>
+                <p>Pilot the dive</p>
               </div>
-              {{icon:Play}}
+              {{icon:ArrowUpRight}}
             </div>
           </a>
           <button class="project" id="orbit" data-type="3d">
@@ -397,7 +391,7 @@
             href="./media/reel.mp4"
             data-player="video"
             data-title="OpenWeld showreel"
-            data-caption="Original score · Night Drive"
+            data-caption="Match Cut · Original OpenWeld score"
             data-preview-src="./media/previews/reel.mp4"
           >
             <div class="art">
@@ -414,64 +408,71 @@
             </div>
           </a>
         </div>
-        <article class="feature" id="echoes">
+        <article class="feature" id="vanta">
           <a
             class="feature-art"
-            href="./media/echoes.mp4"
+            href="./media/vanta.mp4"
             data-player="video"
-            data-title="Echoes"
-            data-project="echoes"
-            data-caption="3 minutes · 22 shots · 10 tracks"
-            aria-label="Watch Echoes"
-            data-preview-src="./media/previews/echoes.mp4"
+            data-title="Vanta 35"
+            data-project="vanta"
+            data-caption="Silver Halide · 168 BPM · 20 seconds"
+            aria-label="Watch Vanta 35"
+            data-preview-src="./media/previews/vanta.mp4"
           >
-            <img
-              src="./media/echoes.jpg"
-              alt="A brass diving robot among fish and a submerged city"
-              loading="lazy"
-            />
+            <img src="./media/vanta.jpg" alt="Vanta 35 with a brass-trimmed lens" loading="lazy" />
             <span>{{icon:Play}}</span>
           </a>
           <div class="feature-copy">
-            <div class="kicker">FEATURED PROJECT &nbsp; / &nbsp; 03:00</div>
-            <h3>Echoes</h3>
+            <div class="kicker">FEATURED PROJECT &nbsp; / &nbsp; 00:20</div>
+            <h3>Vanta 35</h3>
             <p>
-              A little explorer hears a signal from a sunken city. Watch the film, pilot the dive, or open the
-              project to change the shots and score.
+              The lens comes apart to a breakbeat. One click of the shutter leaves a tenor sax and piano to
+              finish <em>Silver Halide</em>, the original score for Vanta 35.
             </p>
             <div class="feature-actions">
               <a
-                href="./media/echoes.mp4"
+                href="./media/vanta.mp4"
                 data-player="video"
-                data-title="Echoes"
-                data-project="echoes"
-                data-caption="3 minutes · 22 shots · 10 tracks"
+                data-title="Vanta 35"
+                data-project="vanta"
+                data-caption="Silver Halide · 168 BPM · 20 seconds"
                 class="button primary"
                 >{{icon:Play}} Watch film</a
               >
-              <a href="./expedition/" class="button" target="_blank" rel="noopener"
-                >{{icon:Gamepad2}} Play game</a
-              >
-              <a class="text-link" href="./echoes/" target="_blank" rel="noopener"
+              <a class="text-link" href="./vanta/" target="_blank" rel="noopener"
                 >Edit project {{icon:ArrowUpRight}}</a
               >
             </div>
           </div>
         </article>
       </section>
-      <section class="instrument" aria-labelledby="listen">
+      <section class="instrument" id="music" aria-labelledby="listen">
         <div class="wrap">
           <div class="session">
             <div>
-              <div class="kicker">Sound &amp; motion</div>
-              <h2 id="listen">Resonance</h2>
-              <p>
-                Turn the sculpture and scrub the waveform. All 210 blades move to a twenty-bar score, written
-                in the same project.
-              </p>
-              <a class="text-link" href="./resonance/Resonance.openweld.json" download
-                >Download project {{icon:ArrowDownToLine}}</a
-              >
+              <div class="kicker">OpenWeld Sound &nbsp; / &nbsp; {{musicLength}}</div>
+              <h2 id="listen">Listening room</h2>
+              <div class="playlist" role="group" aria-label="Playlist">{{playlist}}</div>
+              <div class="music-links">
+                <a
+                  class="text-link"
+                  href="https://github.com/nyfeblade/openweld/blob/main/docs/Recordings.md"
+                  target="_blank"
+                  rel="noopener"
+                  >Instrument credits {{icon:ArrowUpRight}}</a
+                >
+                <a class="text-link" href="./resonance/" target="_blank" rel="noopener"
+                  >Edit sculpture {{icon:ArrowUpRight}}</a
+                >
+                <a
+                  class="text-link"
+                  href="./resonance/Resonance.openweld.json"
+                  download
+                  aria-label="Download Resonance and its original Glass Tides score"
+                  title="Download Resonance with Glass Tides"
+                  >{{icon:ArrowDownToLine}}</a
+                >
+              </div>
             </div>
             <div class="sculpture" role="group" aria-label="Resonance, interactive kinetic sculpture">
               <img
@@ -489,36 +490,23 @@
               <div class="hint" aria-hidden="true">{{icon:Rotate3D}} Drag to rotate</div>
             </div>
           </div>
-          <div class="transport" role="group" aria-label="Resonance playback">
-            <audio id="score" src="./media/glass-tides.mp3" loop preload="none" muted></audio>
-            <button id="run" aria-label="Play scene" aria-pressed="false" title="Play scene">
-              {{icon:Pause}}{{icon:Play}}
-            </button>
-            <div class="track-name"><strong>Glass Tides</strong><span>Live 3D &amp; audio</span></div>
+          <div class="transport" role="group" aria-label="Music playback">
+            <audio id="score" preload="none"></audio>
+            <div class="playback">
+              <button id="previous-track" aria-label="Previous track">{{icon:SkipBack}}</button>
+              <button id="run" aria-label="Play" aria-pressed="false">{{icon:Pause}}{{icon:Play}}</button>
+              <button id="next-track" aria-label="Next track">{{icon:SkipForward}}</button>
+            </div>
+            <div class="track-name" role="status"><strong></strong><span></span></div>
             <div class="timeline">
               <canvas id="wave" aria-hidden="true"></canvas>
-              <input
-                type="range"
-                id="seek"
-                min="0"
-                max="51.064"
-                step="0.01"
-                value="0"
-                aria-label="Scene time"
-              />
+              <input type="range" id="seek" min="0" step="0.01" value="0" aria-label="Seek in track" />
             </div>
-            <div class="time"><span id="position">0:00</span><b>/</b>0:51</div>
-            <button id="volume" aria-label="Enable sound" title="Enable sound" aria-pressed="false">
+            <div class="time"><span id="position">0:00</span><b>/</b><span id="duration"></span></div>
+            <button id="volume" aria-label="Mute" title="Mute" aria-pressed="true">
               {{icon:VolumeX}}{{icon:Volume2}}
             </button>
-            <a
-              class="project-link"
-              href="./resonance/"
-              target="_blank"
-              rel="noopener"
-              aria-label="Open Resonance project"
-              >Open project {{icon:ArrowUpRight}}</a
-            >
+            <a id="save-track" download aria-label="Download track">{{icon:ArrowDownToLine}}</a>
           </div>
         </div>
       </section>
@@ -688,7 +676,7 @@
           href="./media/reel.mp4"
           data-player="video"
           data-title="OpenWeld showreel"
-          data-caption="Original score · Night Drive"
+          data-caption="Match Cut · Original OpenWeld score"
           >{{icon:Play}} Watch reel</a
         >
         <a href="https://github.com/nyfeblade/openweld">GitHub</a>

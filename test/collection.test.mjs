@@ -1,3 +1,5 @@
+import { rescore } from '../site/soundtracks.js'
+import { cameraFilm } from '../site/vanta.js'
 import { stages, batches } from '../site/flight/sequence.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -115,6 +117,33 @@ test('films have an editable score, camera cuts, valid cues and no digital clipp
     assert.deepEqual(report.issues, [], name)
     assert.equal(report.clipped, 0)
     assert.ok(report.rmsDB > -24)
+  }
+})
+test('hosted film scores cover the full cut and keep effects independently editable', () => {
+  for (const [name, make, fx] of [
+    ['vanta', cameraFilm, 'iris'],
+    ['aurelia', examples.aurelia, 'depth'],
+    ['stillwater', examples.stillwater, 'lake'],
+  ]) {
+    const doc = validate(rescore(name, make()))
+    const plan = compile(doc)
+    const [score, effects] = doc.production.tracks
+    const [recording] = score.cues
+    assert.deepEqual(plan.issues, [], name)
+    assert.equal(plan.seconds, doc.clips[0].end / doc.clips[0].fps)
+    assert.equal(recording.kind, 'sample')
+    assert.equal(recording.duration, plan.seconds)
+    for (const channel of [recording.pcm, recording.pcmRight])
+      assert.equal(Buffer.from(channel, 'base64').length, plan.seconds * 48000 * 2)
+    assert.equal(effects.id, fx)
+    assert.ok(effects.cues.length > 0)
+    if (name === 'vanta') {
+      assert.equal(plan.seconds, 20)
+      assert.equal(doc.production.shots.filter((shot) => shot.cut).length, 9)
+      const lens = doc.clips[0].keys.Prime
+      assert.deepEqual(lens[0].p, lens.at(-1).p)
+      assert.ok(lens.some((key) => key.p[2] > lens[0].p[2]))
+    }
   }
 })
 test('a stereo recording keeps left and right independent', () => {

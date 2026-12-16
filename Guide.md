@@ -159,7 +159,7 @@ Start the downloaded app with its launcher. From the local project menu, choose 
 
 ## Director
 
-Open **Echoes**, **Stillwater**, **Vanta 35** or **Aurelia** from the project menu. **Sound → Director** puts the camera above the score. Select the numbered keys to jump between lenses. Move the playhead and choose **Key** to interpolate to a new view, or **Cut** for a hard switch. Edit aim, vertical field height in scene units, yaw, tilt, roll, vertical field of view in degrees, focus distance multiplier, blur and exposure. With Follow set, aim is an offset from the animated node’s world origin. Use **Lighting** for sky colors, fog, bloom, environment and lights. Preview and export from **Video → Director** or use **Sound → Export** for the studio mix.
+Open **Stillwater**, **Vanta 35** or **Aurelia** from the project menu. **Sound → Director** puts the camera above the score. Select the numbered keys to jump between lenses. Move the playhead and choose **Key** to interpolate to a new view, or **Cut** for a hard switch. Edit aim, vertical field height in scene units, yaw, tilt, roll, vertical field of view in degrees, focus distance multiplier, blur and exposure. With Follow set, aim is an offset from the animated node’s world origin. Use **Lighting** for sky colors, fog, bloom, environment and lights. Preview and export from **Video → Director** or use **Sound → Export** for the studio mix.
 
 ```sh
 node agent.mjs init lake.json stillwater

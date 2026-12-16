@@ -52,19 +52,21 @@ The local launcher checks for [signed updates](Guide.md#updates) in the backgrou
 
 ## Made with OpenWeld
 
-[![Echoes, a diving robot in a lost city](site/media/echoes.jpg)](https://nyfeblade.github.io/openweld/media/echoes.mp4)
+[![Vanta 35 rangefinder](site/media/vanta.jpg)](https://nyfeblade.github.io/openweld/media/vanta.mp4)
 
-**Echoes** follows a little explorer into a submerged city. The project contains 22 shots, ten audio tracks and a playable dive. [Watch the film](https://nyfeblade.github.io/openweld/media/echoes.mp4) · [Play the game](https://nyfeblade.github.io/openweld/expedition/) · [Edit the project](https://nyfeblade.github.io/openweld/echoes/)
+[Watch Vanta 35](https://nyfeblade.github.io/openweld/media/vanta.mp4) separate into its lens elements and snap back together to *Silver Halide*. [Open the project](https://nyfeblade.github.io/openweld/vanta/) and solo the shutter to hear how it lands between the breakbeat and the tenor solo.
+
+[Play Expedition](https://nyfeblade.github.io/openweld/expedition/) to pilot a diving robot through eight rings in a submerged city.
 
 Open **Production lab** to test camera positions, match a reference, render a storyboard, generate terrain, simulate contacts, export a flight game or merge checkpoints. [Read the lab guide](Guide.md#production-lab).
 
-Each film opens in the browser with its camera keys, geometry and score ready to edit. Select **Play** to watch the edit. Use the back arrow for the modeling workspace. Save a project file before closing an example. You can also choose these projects from the app menu.
+The projects below open in Director with editable camera keys, a stereo score and a separate effects track. Select **Play** to preview the film. Save a project file to keep your changes. The app menu still opens the original templates.
 
 | Open project | Watch film | What to try |
 | --- | --- | --- |
-| [Stillwater](https://nyfeblade.github.io/openweld/stillwater/) | [16 seconds](https://nyfeblade.github.io/openweld/media/stillwater.mp4) | Move the camera over the lake, change reflections or edit piano chords. |
-| [Vanta 35](https://nyfeblade.github.io/openweld/vanta/) | [12 seconds](https://nyfeblade.github.io/openweld/media/vanta.mp4) | Inspect nine aperture blades and a synthesized shutter release. |
-| [Aurelia](https://nyfeblade.github.io/openweld/aurelia/) | [16 seconds](https://nyfeblade.github.io/openweld/media/aurelia.mp4) | Follow translucent filaments or remix the underwater score. |
+| [Stillwater](https://nyfeblade.github.io/openweld/stillwater/) | [16 seconds](https://nyfeblade.github.io/openweld/media/stillwater.mp4) | Balance the paddle strokes against *A Light on the Far Bank*. |
+| [Vanta 35](https://nyfeblade.github.io/openweld/vanta/) | [20 seconds](https://nyfeblade.github.io/openweld/media/vanta.mp4) | Inspect nine aperture blades and a synthesized shutter release. |
+| [Aurelia](https://nyfeblade.github.io/openweld/aurelia/) | [16 seconds](https://nyfeblade.github.io/openweld/media/aurelia.mp4) | Follow the filaments and mix *Lucent* with underwater ambience. |
 
 The [Director guide](Guide.md#director) shows how to author camera moves and preview a shot by time. [Sound](Guide.md#processing-and-phrase-editing) covers polyphonic editing, channel inserts and beat-based operations.
 
@@ -93,6 +95,8 @@ Choose **Export → Sprite sheet** to turn one animated model into a transparent
 ![Eight views and eight poses of the Midnight anglerfish](docs/sprites.png)
 
 ## Sound
+
+[Listen to seven OpenWeld tracks](https://nyfeblade.github.io/openweld/#music), from the piano trio on *The Last Booth* to the chopped breaks on *Glasshouse*. Select a track, drag the waveform to seek, or download the mix. [Instrument credits](docs/Recordings.md) cover the playlist and film scores.
 
 Choose **New audio session** in the project menu. The **Create** tab builds editable musical arrangements and layered effects. Try a [sound design reel](examples/foley.json) or a [score for Midnight](examples/midnight.json) using the `sound` command. For a synchronized example, open **Meridian 36** and click **Sound**. Adjust instruments, timing, automation and effects, then export stereo WAVs, stems, MIDI or a video. The [studio guide](Guide.md#sound-studio) includes an agent workflow and current limits.
 

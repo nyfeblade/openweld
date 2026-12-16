@@ -1,4 +1,4 @@
-import peaks from './peaks.json'
+import songs from './music.json'
 
 const $ = (selector) => document.querySelector(selector)
 const score = $('#score')
@@ -7,7 +7,7 @@ const wave = $('#wave')
 const volume = $('#volume')
 const run = $('#run')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const duration = Number(seek.max)
+let duration, peaks
 const ctx = wave.getContext('2d')
 let waveform,
   level = 0
@@ -20,10 +20,6 @@ let time = 0,
   frame = 0,
   visible = false,
   loading = false
-let playing = !reduced.matches,
-  sound = false,
-  suspended = false
-
 // The waveform is measured from the exported mix. Only redraw the progress overlay while playing.
 function resizeWave() {
   const w = wave.clientWidth,
@@ -47,11 +43,9 @@ function resizeWave() {
 function updateWave() {
   const fraction = time / duration
   seek.value = time
-  const label = '0:' + String(Math.floor(time)).padStart(2, '0')
-  if ($('#position').textContent !== label) {
-    $('#position').textContent = label
-    seek.setAttribute('aria-valuetext', label + ' of 0:51')
-  }
+  const label = clock(time)
+  if ($('#position').textContent !== label) $('#position').textContent = label
+  seek.setAttribute('aria-valuetext', label + ' of ' + $('#duration').textContent)
   if (!waveform) return
   ctx.clearRect(0, 0, wave.width, wave.height)
   ctx.fillStyle = '#525660'
@@ -69,7 +63,7 @@ function paint() {
   const t = time / duration
   const energy = peaks[Math.min(peaks.length - 1, Math.floor(t * peaks.length))] / 255
   level += 0.2 * (energy - level)
-  draw?.(t, yaw, pitch, reduced.matches ? 0 : level)
+  draw?.(reduced.matches ? 0 : (time / 51) % 1, yaw, pitch, reduced.matches ? 0 : level)
   updateWave()
 }
 function label(button, on, text) {
@@ -77,60 +71,112 @@ function label(button, on, text) {
   button.title = text
   button.setAttribute('aria-label', text)
 }
+const rows = [...document.querySelectorAll('.playlist a')]
+const save = $('#save-track')
+const dialog = $('dialog')
+let current = 0
+function clock(value) {
+  const seconds = Math.floor(value)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+function select(i) {
+  score.pause()
+  current = (i + songs.length) % songs.length
+  const song = songs[current]
+  time = 0
+  duration = song.seconds
+  seek.max = duration
+  peaks = song.peaks
+  $('#duration').textContent = clock(Math.round(duration))
+  $('.track-name strong').textContent = song.title
+  $('.track-name span').textContent = song.detail
+  score.src = rows[current].href
+  save.href = rows[current].href
+  save.title = 'Download ' + song.title
+  save.setAttribute('aria-label', save.title)
+  level = 0
+  resizeWave()
+  sync()
+}
+function failed() {
+  $('.track-name span').textContent = 'Unable to play. Try again.'
+  sync()
+}
+function play() {
+  if (dialog.open) return
+  $('.track-name span').textContent = songs[current].detail
+  if (score.error) score.load()
+  score.play().catch((error) => {
+    if (error.name !== 'AbortError') failed()
+  })
+}
+function toggle() {
+  if (score.paused) play()
+  else score.pause()
+}
+function step(delta) {
+  select(current + delta)
+  play()
+}
+rows.forEach((row, i) => {
+  row.onclick = (e) => {
+    if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    if (i === current) toggle()
+    else {
+      select(i)
+      play()
+    }
+  }
+})
+$('#previous-track').onclick = () => step(-1)
+$('#next-track').onclick = () => step(1)
+run.onclick = toggle
+volume.onclick = () => {
+  score.muted = !score.muted
+  label(volume, !score.muted, score.muted ? 'Unmute' : 'Mute')
+}
+score.volume = 0.8
+score.onended = () => {
+  if (current + 1 < songs.length) step(1)
+  else select(0)
+}
+score.onerror = failed
+score.onplay = score.onpause = sync
+seek.oninput = () => {
+  time = Number(seek.value)
+  score.currentTime = time
+  paint()
+}
 function tick(now) {
-  if (now - last >= 32) {
-    if (sound && !score.paused) time = Math.min(duration, score.currentTime)
-    else if (last) time = (time + (now - last) / 1000) % duration
-    paint()
+  if (now - last >= (reduced.matches ? 150 : 32)) {
     last = now
+    time = Math.min(duration, score.currentTime)
+    paint()
   }
   frame = requestAnimationFrame(tick)
 }
 function sync() {
-  const active = playing && !suspended && !document.hidden && visible
+  const playing = !score.paused
   cancelAnimationFrame(frame)
-  last = 0
-  if (!active || !sound) score.pause()
-  else if (score.paused) {
-    score.muted = false
-    score.currentTime = time
-    score.play().catch((error) => {
-      if (error.name === 'AbortError') return
-      sound = false
-      sync()
-      label(volume, false, 'Sound unavailable. Try again.')
-    })
-  }
-  if (active) frame = requestAnimationFrame(tick)
-  else paint()
-  label(run, playing, playing ? 'Pause scene' : 'Play scene')
-  label(volume, sound, sound ? 'Mute sound' : 'Enable sound')
-}
-seek.oninput = () => {
-  time = Number(seek.value)
-  if (sound) score.currentTime = time
+  label(run, playing, (playing ? 'Pause ' : 'Play ') + songs[current].title)
+  rows.forEach((row, i) => {
+    const active = current === i
+    row.setAttribute('aria-current', String(active))
+    row.classList.toggle('playing', active && playing)
+    row.setAttribute('aria-label', (active && playing ? 'Pause ' : 'Play ') + songs[i].title)
+  })
+  time = Math.min(duration, score.currentTime)
   paint()
+  if (visible && playing && !document.hidden) frame = requestAnimationFrame(tick)
 }
-run.onclick = () => {
-  playing = !playing
-  sync()
-}
-volume.onclick = () => {
-  sound = !sound
-  if (sound) playing = true
-  sync()
-}
-score.volume = 0.64
-reduced.onchange = () => {
-  playing = !reduced.matches
-  sync()
-}
+select(0)
+reduced.onchange = sync
 document.addEventListener('visibilitychange', sync)
-const dialog = $('dialog')
 new MutationObserver(() => {
-  suspended = dialog.open
-  sync()
+  if (dialog.open) score.pause()
 }).observe(dialog, { attributes: true, attributeFilter: ['open'] })
+
 const canvas = $('#kinetic')
 async function load() {
   if (loading) return
@@ -139,7 +185,6 @@ async function load() {
     draw = null
     canvas.hidden = true
     $('.still-life').hidden = false
-    $('.track-name span').textContent = 'Audio'
     $('.hint').hidden = true
   }
   try {
@@ -172,7 +217,7 @@ new IntersectionObserver(([entry]) => {
 function rotate(x, y) {
   yaw = x
   pitch = Math.max(-1.55, Math.min(y, 1.55))
-  if (!playing) paint()
+  if (score.paused || reduced.matches) paint()
 }
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return

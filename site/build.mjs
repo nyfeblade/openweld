@@ -5,7 +5,8 @@ import { build } from 'esbuild'
 import { unzipSync, gzipSync, strToU8 } from 'fflate'
 import { echoes } from '../src/collection/echoes.js'
 import { gameFile } from '../src/lab/game.js'
-import { vanta } from '../src/collection/vanta.js'
+import { cameraFilm as vanta } from './vanta.js'
+import { rescore } from './soundtracks.js'
 import { stillwater } from '../src/collection/stillwater.js'
 import { aurelia } from '../src/collection/aurelia.js'
 import { resonance } from './resonance.js'
@@ -73,7 +74,6 @@ for (const [step, version] of stages().entries()) {
   writeFileSync(join(flight, String(step), 'Orbit.glb'), asset)
 }
 const adventure = echoes()
-embed('echoes', adventure, 'echoes', true)
 const player = await build({
   entryPoints: ['src/lab/player.js'],
   bundle: true,
@@ -84,7 +84,7 @@ const player = await build({
 mkdirSync(join(out, 'expedition'))
 writeFileSync(join(out, 'expedition', 'index.html'), gameFile(adventure, player.outputFiles[0].text))
 for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia })) {
-  embed(slug, make(), slug, true)
+  embed(slug, rescore(slug, make()), slug, true)
 }
 writeFileSync(join(out, 'OpenWeld-App.zip'), zip)
 cpSync('site/media', join(out, 'media'), { recursive: true })
@@ -113,9 +113,32 @@ function icon(_, name) {
     .join('')
   return `<svg class="icon i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`
 }
+const songs = JSON.parse(readFileSync('site/music.json', 'utf8'))
+function clock(value) {
+  const seconds = Math.round(value)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+function escapeText(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+const playlist = songs
+  .map(({ slug, title, seconds, detail, peaks }, index) => {
+    if (!/^[a-z0-9-]+$/.test(slug) || !peaks.length || !(seconds > 0))
+      throw Error('Invalid music entry ' + slug)
+    return `<a href="./media/music/${slug}.mp3">
+    <span class="number">${String(index + 1).padStart(2, '0')}</span>
+    {{icon:Play}}{{icon:Pause}}
+    <strong>${escapeText(title)}</strong><span class="genre">${escapeText(detail)}</span><span>${clock(seconds)}</span>
+  </a>`
+  })
+  .join('\n')
+const length = clock(songs.reduce((total, song) => total + song.seconds, 0))
+
 let demo = readFileSync('site/flight/index.html', 'utf8').replace(/\{\{icon:(\w+)\}\}/g, icon)
 let html = readFileSync('site/index.html', 'utf8')
   .replaceAll('{{version}}', meta.version)
+  .replace('{{playlist}}', playlist)
+  .replace('{{musicLength}}', songs.length + ' tracks &nbsp; ' + length)
   .replace(/\{\{icon:(\w+)\}\}/g, icon)
 const bundle = await build({
   entryPoints: ['site/main.js', 'site/style.css', 'site/flight/flight.js', 'site/flight/flight.css'],
@@ -152,6 +175,8 @@ for (const [, url] of demo.matchAll(/(?:href|src)="(\.[^"#]*)/g)) {
   if (!statSync(path).isFile() || !statSync(path).size) throw Error('Missing demo asset ' + url)
 }
 // Catch broken relative links, assets and section anchors before publication.
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])
+if (new Set(ids).size !== ids.length) throw Error('Duplicate element ID on the homepage')
 if (html.includes('{{')) throw Error('Unresolved website placeholder')
 for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
   if (url.startsWith('https://')) continue

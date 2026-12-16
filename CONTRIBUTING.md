@@ -13,7 +13,7 @@ Start with a small scene that demonstrates the behavior you want to change. Desc
 - `src/filmPanel.js` and `src/filmAudio.js` handle previews. `src/score.js` synthesizes sound and `src/mp4.js` packages the encoded footage.
 - `src/director.js` interpolates camera keys and `src/water.js` renders reflections. The camera and audio editors live in `src/studio/` alongside the sequencer and effects.
 - `src/lab/` contains camera and audio checks, reference search, procedural worlds, physics, navigation, the flight game, project merging and paired editing. Test changes with `test/lab.test.mjs`.
-- `src/collection/` builds Echoes, Stillwater, Vanta 35 and Aurelia, including their music and sound effects. The site and editor use the same scene generators.
+- `src/collection/` builds Echoes, Stillwater, Vanta 35 and Aurelia, including their music and sound effects. The site uses the game exporter for Expedition. The hosted films use the scene generators with a separate edit for Vanta 35 in `site/vanta.js`.
 - `src/examples.js` defines the bundled scenes. The sample edit is in `Orbit-patch.json`.
 
 ## Before submitting
@@ -35,13 +35,12 @@ Forks distributing independent updates should set their own HTTPS origin in `src
 
 Run `npm ci` and `npm run build:site` at the repo root. Preview with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages` and visit [localhost](http://127.0.0.1:8080/). Use relative URLs for site resources so they also work under `/openweld/` on [GitHub Pages](https://nyfeblade.github.io/openweld/).
 
-Edit the landing page in `site/`. The homepage and its editable Resonance project use the same loft geometry and animation in `site/resonance.js`. The homepage uses a custom lighting shader and the engine’s Glass Tides score. The editor shows the regular material preview. The Orbit viewer in the showcase uses the engine's example, rig and lighting. The editor and two interactive examples come from the signed release archive, which the site build verifies using the public key. Publishing a new app package updates the version, download and hosted studio together. The embedded films and music in `site/media` are original OpenWeld project exports. Keep local workspaces outside this directory.
+Edit the landing page in `site/`. The homepage and its editable Resonance project use the same loft geometry and animation in `site/resonance.js`. The listening room uses a custom lighting shader and amplitude peaks from each recording in `site/music.json`. Keep the original Glass Tides arrangement in the downloadable Resonance project. The editor shows the regular material preview. The Orbit viewer in the showcase uses the engine's example, rig and lighting. The editor and two interactive examples come from the signed release archive, which the site build verifies using the public key. Publishing a new app package updates the version, download and hosted studio together. The embedded films and music in `site/media` are original OpenWeld project exports. Keep local workspaces outside this directory.
 
-To reproduce a film after `npm run build`, run the following from a fresh checkout at the repository root. Substitute `vanta` or `aurelia` for `stillwater` to render the other films. The full-resolution files stay outside the site. Use a compressed copy for the gallery.
+The hosted films use stereo PCM16 masters in `site/scores/` at 48 kHz. The site build pairs them with the effects in `site/soundtracks.js`. Keep [recording credits](docs/Recordings.md) with any distributed mix. To render the hosted cut after `npm run build` and `npm run build:site`, run the following at the repository root. Substitute `vanta` or `aurelia` for `stillwater` to render the other films. The full-resolution files stay outside the site. Use a compressed copy for the gallery.
 
 ```sh
-node dist/agent.mjs init stillwater.openweld.json stillwater
-node dist/agent.mjs export stillwater.openweld.json stillwater.mp4 '{"width":1920,"height":1080,"fps":24,"sound":"studio","mode":"director"}'
+node dist/agent.mjs export dist/pages/stillwater/stillwater.openweld.json stillwater.mp4 '{"width":1920,"height":1080,"fps":24,"sound":"studio","mode":"director"}'
 ```
 
 The Pages workflow checks site builds in pull requests that touch the site, its assets, or its workflow. Only main can publish. After deployment, check the display modes, gallery, reel, launch link, ZIP and setup tabs at desktop and phone widths.
