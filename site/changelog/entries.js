@@ -1,4 +1,4 @@
-// Newest first. Use a version for a signed release or a stable slug for a website update.
+// Optional release notes and website updates, newest first. Signed releases appear automatically.
 export const entries = [
   {
     slug: 'film-collection',

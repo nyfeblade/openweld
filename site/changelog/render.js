@@ -1,9 +1,8 @@
 import { newer } from '../../src/updates.js'
-import { entries } from './entries.js'
 
 const dates = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'medium' })
 
-export function changelog(current, escapeText, items = entries) {
+export function changelog(current, escapeText, items) {
   const ids = new Set()
   let previous
   const rendered = items.map(({ slug, version, date, commit, title, notes, upgrade, action, images }, i) => {

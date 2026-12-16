@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Build the archive of signed releases, including multiple releases pushed together.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

@@ -7,6 +7,7 @@ import { echoes } from '../src/collection/echoes.js'
 import { gameFile } from '../src/lab/game.js'
 import { cameraFilm as vanta } from './vanta.js'
 import { changelog } from './changelog/render.js'
+import { releaseHistory } from './changelog/releases.js'
 import { rescore } from './soundtracks.js'
 import { stillwater } from './films/stillwater.js'
 import { aurelia } from './films/aurelia.js'
@@ -21,10 +22,8 @@ import * as icons from 'lucide'
 import { digest, manifest } from '../src/updates.js'
 
 const out = 'dist/pages'
-const meta = manifest(
-  readFileSync('releases/desktop/openweld.json'),
-  readFileSync('scripts/release-public.pem'),
-)
+const publisher = readFileSync('scripts/release-public.pem')
+const meta = manifest(readFileSync('releases/desktop/openweld.json'), publisher)
 const expectedVersion = JSON.parse(readFileSync('package.json', 'utf8')).version
 if (meta.version !== expectedVersion)
   throw Error('Website needs a signed OpenWeld ' + expectedVersion + ' package. Found ' + meta.version)
@@ -187,6 +186,7 @@ function escapeText(value) {
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
+    .replaceAll('{', '&#123;')
     .replaceAll('"', '&quot;')
 }
 const playlist = songs
@@ -204,7 +204,7 @@ const length = clock(songs.reduce((total, song) => total + song.seconds, 0))
 
 let history = readFileSync('site/changelog/index.html', 'utf8')
   .replaceAll('{{version}}', meta.version)
-  .replace('{{entries}}', () => changelog(meta.version, escapeText))
+  .replace('{{entries}}', () => changelog(meta.version, escapeText, releaseHistory(meta.version, publisher)))
   .replace(/\{\{icon:(\w+)\}\}/g, icon)
 let demo = readFileSync('site/flight/index.html', 'utf8').replace(/\{\{icon:(\w+)\}\}/g, icon)
 let html = readFileSync('site/index.html', 'utf8')
