@@ -129,7 +129,7 @@ test('hosted film scores cover the full cut and keep effects independently edita
     ['vanta', cameraFilm, 'iris'],
     ['aurelia', aurelia, 'depth'],
     ['stillwater', stillwater, 'lake'],
-    ['meridian', meridian],
+    ['meridian', meridian, 'movement'],
     ['pelagic', pelagic],
   ]) {
     const doc = validate(rescore(name, make()))
@@ -149,7 +149,15 @@ test('hosted film scores cover the full cut and keep effects independently edita
     assert.equal(shots.at(-1).time, plan.seconds)
     assert.ok(shots.filter((shot) => shot.cut).length >= 4, name)
     for (const [i, shot] of shots.entries()) {
-      if (shot.cut) assert.ok(Math.abs((shot.time - shots[i - 1].time) * 24 - 1) < 1e-6, name)
+      if (!shot.cut) continue
+      const { fps, end } = doc.clips[0]
+      assert.ok(Math.abs((shot.time - shots[i - 1].time) * fps - 1) < 1e-6, name)
+      const beat = Math.round((shot.time * plan.bpm) / 60)
+      const frame = Math.round((beat * 60 * fps) / plan.bpm)
+      assert.equal(Math.round(shot.time * fps), frame, name)
+      const sampled = cameraAt(shots, (frame / end) * plan.seconds)
+      assert.ok(Math.abs(sampled.yaw - shot.yaw) < 1e-6, name + ' cut at beat ' + beat)
+      assert.ok(Math.abs(sampled.field - shot.field) < 1e-6, name + ' field at beat ' + beat)
     }
     if (name === 'vanta') {
       assert.equal(plan.seconds, 20)

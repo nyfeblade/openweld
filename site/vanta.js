@@ -5,10 +5,15 @@ export function cameraFilm() {
   const doc = vanta()
   const p = doc.production,
     clip = doc.clips[0]
-  const at = (b) => Math.round(((b * 60) / 168) * 24) / 24
   p.seconds = 20
   p.bpm = 168
-  clip.end = 480
+  clip.end = p.seconds * clip.fps
+  // Key the cut at the earlier of the two floating-point representations.
+  // Director samples (frame / end) * seconds, the timeline uses frame / fps.
+  const at = (beat) => {
+    const frame = Math.round((beat * 60 * clip.fps) / p.bpm)
+    return Math.min(frame / clip.fps, (frame / clip.end) * p.seconds)
+  }
   p.grade = { ...vantaGrade }
   clip.keys = {}
   p.shots = []
