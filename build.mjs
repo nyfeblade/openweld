@@ -95,6 +95,17 @@ const cadWorker = await pack('src/cad/worker.js', {
   external: ['node:*', 'fs', 'path', 'crypto'],
 })
 const player = await pack('src/lab/player.js', { plugins: [shared] })
+const foleyWorker = await pack('src/studio/foleyLab/worker.js', {
+  // Foley uses synthesis, contact models and user samples, never the recorded band.
+  plugins: [
+    {
+      name: 'foley-voices',
+      setup(ctx) {
+        ctx.onLoad({ filter: /[\\/]band[\\/]library\.js$/ }, () => ({ contents: 'export const library={}' }))
+      },
+    },
+  ],
+})
 const sound = await pack('src/studio/soundWorker.js', { plugins: [shared, speech] })
 const score = await pack('src/scoreWorker.js', { plugins: [shared] })
 const drape = await pack('src/clothWorker.js')
@@ -105,8 +116,10 @@ let html = readFileSync('index.html', 'utf8')
   js = await pack('src/ui.js', {
     banner: { js: "const openweldAudioSource = document.getElementById('ow-audio').textContent;" },
     plugins: [shared],
+    loader: { '.woff2': 'dataurl', '.md': 'text', '.html': 'text', '.css': 'text' },
     define: {
       __PLAYER__: JSON.stringify(player),
+      __FOLEY_WORKER__: JSON.stringify(foleyWorker),
       __AUDIO_SOURCE__: 'openweldAudioSource',
       __DRAPE_SOURCE__: JSON.stringify(drape),
       __SCORE_SOURCE__: JSON.stringify(score),

@@ -1,0 +1,631 @@
+// Preset times are in seconds. Frame numbers use the source project rate.
+import { designs } from '../patch.js'
+export const types = {
+  escapement: 'Hardened steel',
+  click: 'Metal detent',
+  leaf: 'Shutter spring',
+  wood: 'Hull resonance',
+  thump: 'Low impact',
+  rush: 'Air pressure',
+  drops: 'Droplets',
+  spray: 'Surface scatter',
+  iris: 'Iris blades',
+  chime: 'Bell tone',
+  motor: 'Rotor',
+  grain: 'Shingle',
+}
+const tone = (hz, db, extra = {}) => ({ source: 'sine', hz, db, ...extra })
+const band = (cutoff, db, extra = {}) => ({ source: 'noise', filter: 'band', cutoff, db, ...extra })
+const ring = (hz, db, partials, extra = {}) => ({
+  source: 'partials',
+  hz,
+  db,
+  partials,
+  attack: 0.00008,
+  ...extra,
+})
+export const patches = {
+  escapement: [
+    band([9100, 4880], -2, { attack: 0.00006, decay: 485, q: 0.98 }),
+    band([3400, 1900], -5, { attack: 0.00015, decay: 268, q: 1.35, offset: 0.035 }),
+    band(6140, -8, { filter: 'high', attack: 0.00013, decay: 375, offset: 0.122 }),
+    ring(3370, -16, [
+      [1, 0.52, 110],
+      [1.61, 0.81, 154],
+      [2.31, 0.39, 187],
+      [3.72, 0.21, 330],
+    ]),
+    ring(
+      935,
+      -17,
+      [
+        [1, 0.49, 213],
+        [3.47, 0.63, 220],
+        [4.21, 0.15, 310],
+      ],
+      { offset: 0.046 },
+    ),
+  ],
+  click: [
+    band([6720, 2870], 1, { attack: 0.00004, decay: 494, q: 1.4 }),
+    band([2840, 1300], -3, { offset: 0.076, attack: 0.00006, decay: 322, q: 1.75 }),
+    ring(1890, -11, [
+      [1, 0.9, 152],
+      [1.835, 0.64, 201],
+      [2.48, 0.81, 285],
+      [4.28, 0.24, 293],
+    ]),
+    band(10500, -8, { filter: 'high', attack: 0.0001, decay: 353, offset: 0.12 }),
+  ],
+  leaf: [
+    band([6340, 3480, 2300], 0, { attack: 0.00005, decay: 201, q: 1.6 }),
+    ring(683, -6, [
+      [1, 0.6, 78],
+      [1.68, 0.68, 98],
+      [3.56, 0.53, 108],
+      [5.18, 0.4, 189],
+      [7.61, 0.3, 287],
+    ]),
+    band([1940, 857], 2, { offset: 0.037, decay: 86, attack: 0.0001 }),
+    tone([266, 105, 87], -11, { offset: 0.043, decay: 54 }),
+    band([7300, 4200], -3, { offset: 0.183, attack: 0.00006, decay: 153 }),
+    ring(
+      537,
+      -9,
+      [
+        [1, 0.7, 44],
+        [1.37, 0.44, 108],
+        [3.46, 0.52, 68],
+        [6.1, 0.22, 108],
+      ],
+      { offset: 0.19 },
+    ),
+    band(1500, -6, {
+      count: 8,
+      grain: 0.012,
+      offset: 0.201,
+      length: 0.36,
+      cents: 565,
+      decay: 149,
+      spread: 0.23,
+    }),
+  ],
+  wood: [
+    ring(
+      116,
+      -5,
+      [
+        [1, 0.8, 14],
+        [1.58, 0.68, 23],
+        [2.49, 0.35, 29],
+        [4.16, 0.52, 28],
+        [7.32, 0.23, 52],
+      ],
+      { attack: 0.002 },
+    ),
+    band([790, 330], -5, { decay: 49 }),
+  ],
+  thump: [
+    tone([142, 66, 46, 40, 37, 32, 31, 31], -5, { attack: 0.001, decay: 8.5, drive: 1.5 }),
+    band([600, 230, 91], -1, { decay: 18, attack: 0.0002 }),
+    ring(81, -13, [
+      [1, 0.71, 7],
+      [1.5, 0.62, 7],
+      [2.24, 0.44, 17],
+    ]),
+  ],
+  rush: [
+    band([113, 345, 790, 2310, 894, 429, 150], -3, {
+      amp: [0, 0.13, 0.46, 0.88, 1, 0.69, 0.33, 0.085, 0],
+      q: 0.82,
+    }),
+    band([50, 165, 380, 152, 79], -1, { amp: [0, 0.21, 0.73, 1, 0.58, 0.11, 0], flutter: 32, depth: 0.22 }),
+  ],
+  drops: [
+    tone([518, 597, 651], -22, {
+      grain: 0.035,
+      count: 58,
+      cents: 2300,
+      attack: 0.001,
+      decay: 104,
+      spread: 0.7,
+    }),
+    band([1870, 4600, 920], -12, {
+      grain: 0.031,
+      count: 51,
+      cents: 1523,
+      decay: 84,
+      scatter: 1,
+      spread: 0.82,
+    }),
+  ],
+  spray: [
+    band([735, 2550, 924], -9, {
+      grain: 0.04,
+      count: 85,
+      cents: 1380,
+      scatter: 1,
+      attack: 0.0018,
+      decay: 69,
+      spread: 0.75,
+    }),
+    band([2110, 6511, 1980], -18, {
+      grain: 0.018,
+      count: 166,
+      cents: 922,
+      scatter: 1,
+      spread: 0.87,
+      decay: 91,
+    }),
+  ],
+  iris: [
+    band([2920, 1110, 2400], -4, {
+      count: 11,
+      grain: 0.023,
+      decay: 143,
+      attack: 0.00015,
+      cents: 414,
+      spread: 0.16,
+    }),
+    band([860, 1580, 468], -8, { flutter: 85, depth: 0.82, amp: [0.02, 0.75, 0.85, 0.47, 0] }),
+    ring(
+      873,
+      -18,
+      [
+        [1, 0.43, 10],
+        [2.29, 0.18, 12],
+        [4.71, 0.1, 14],
+      ],
+      { attack: 0.023 },
+    ),
+  ],
+  chime: [
+    ring(
+      616,
+      -9,
+      [
+        [1, 0.67, 2.8],
+        [1.006, 0.45, 2.35],
+        [1.494, 0.47, 3.2],
+        [2.48, 0.33, 3.8],
+        [3.977, 0.28, 6],
+        [7.72, 0.12, 8.2],
+      ],
+      { attack: 0.001 },
+    ),
+  ],
+  motor: [
+    {
+      source: 'fm',
+      hz: [52, 65, 109, 202, 301, 368, 345],
+      ratio: 3.035,
+      index: [0.21, 0.38, 0.97, 2.33, 1.65, 0.65],
+      cutoff: [170, 780, 2150, 1610],
+      db: -11,
+      attack: 0.045,
+      release: 0.13,
+      drift: 0.007,
+    },
+    band([200, 1000, 3500], -9, { flutter: 79, depth: 0.36, attack: 0.15, release: 0.12 }),
+  ],
+  grain: [
+    band([3250, 970], -6, { count: 54, scatter: 0.94, cents: 1500, spread: 0.7, grain: 0.018, decay: 140 }),
+    tone(639, -17, { count: 17, grain: 0.012, cents: 1820, spread: 0.48, decay: 104 }),
+  ],
+}
+// Pressure and air are independent stereo fields. Short granular layers add
+// detail without looping the long sweeps, even on a continuous shot.
+const pass = [0, 0.13, 0.52, 1, 0.82, 0.53, 0.22, 0.06, 0]
+const build = [0, 0.04, 0.13, 0.32, 0.63, 1, 0.55, 0.17, 0]
+Object.assign(types, {
+  helical: 'Helical focus ring',
+  velour: 'Damped glide',
+  flange: 'Case latch',
+  undertow: 'Deep current',
+  bowWave: 'Displacement',
+  silt: 'Suspended air',
+  feather: 'Wing downstroke',
+  paddle: 'Blade entry',
+  trickle: 'Blade runoff',
+  seal: 'F♯ glass harmonics',
+})
+Object.assign(patches, {
+  helical: [
+    band([380, 804, 1620, 1170, 841, 315], -4, { q: 1.4, amp: pass, flutter: 42, depth: 0.53 }),
+    band([3300, 4410, 2300], -12, { amp: pass, flutter: 107, depth: 0.41 }),
+    band([4831, 1370], -14, {
+      grain: 0.019,
+      count: 55,
+      scatter: 0.51,
+      cents: 658,
+      decay: 124,
+      spread: 0.19,
+      release: 0.004,
+    }),
+  ],
+  velour: [
+    band([89, 241, 453, 1190, 331, 108, 72], 2, { q: 0.61, amp: build, flutter: 8.5, depth: 0.09 }),
+    band([254, 1597, 3100, 840, 170], -12, { amp: build, flutter: 27, depth: 0.11 }),
+    band([6700, 4320], -24, {
+      grain: 0.046,
+      count: 65,
+      scatter: 0.95,
+      cents: 690,
+      spread: 0.74,
+      attack: 0.012,
+      release: 0.028,
+    }),
+  ],
+  flange: [
+    ring(430, -8, [
+      [1, 0.69, 43],
+      [1.54, 0.4, 55],
+      [2.744, 0.31, 58],
+      [4.085, 0.29, 42],
+      [7.79, 0.18, 91],
+    ]),
+    band([4960, 1490], 1, { decay: 125, attack: 0.00014 }),
+    band([742, 261], 4, { offset: 0.033, decay: 75, q: 0.79 }),
+    band(4610, -5, { offset: 0.11, decay: 189 }),
+    tone([171, 83, 59], -9, { attack: 0.001, decay: 41 }),
+  ],
+  undertow: [
+    ...[-0.78, 0.78].flatMap((pan, i) => [
+      band(i ? [91, 131, 82, 113, 75, 121, 67] : [133, 96, 145, 81, 115, 89], 3, {
+        q: 0.62,
+        pan,
+        attack: 0.34,
+        release: 0.73,
+        flutter: 0.37 + i * 0.19,
+        depth: 0.27,
+      }),
+      band([244, 508, 310, 633, 308, 202], -9, {
+        pan,
+        attack: 0.41,
+        release: 0.62,
+        flutter: 0.91 + i * 0.32,
+        depth: 0.35,
+      }),
+      band(650, -18, { grain: 0.28, count: 98, cents: 1204, pan, attack: 0.081, release: 0.157, scatter: 1 }),
+    ]),
+  ],
+  bowWave: [
+    band([44, 77, 128, 216, 143, 69, 45], 6, { amp: pass, q: 0.57, flutter: 11, depth: 0.19 }),
+    band([181, 401, 619, 707, 459, 114], -3, { amp: pass, flutter: 5.1, depth: 0.31 }),
+    band([872, 435], -21, {
+      count: 52,
+      grain: 0.074,
+      cents: 1024,
+      attack: 0.015,
+      release: 0.047,
+      scatter: 1,
+      spread: 0.64,
+    }),
+  ],
+  silt: [
+    tone([732, 862, 963], -23, {
+      count: 71,
+      grain: 0.038,
+      cents: 1785,
+      attack: 0.003,
+      decay: 91,
+      spread: 0.98,
+      scatter: 1,
+    }),
+    band([704, 1610, 970], -19, {
+      grain: 0.086,
+      count: 51,
+      attack: 0.016,
+      release: 0.048,
+      spread: 1,
+      scatter: 1,
+      cents: 1354,
+    }),
+    band([480, 1231, 767, 400], -11, { amp: pass, flutter: 9, depth: 0.45 }),
+  ],
+  feather: [
+    band([326, 561, 1306, 640, 205], 0, { amp: pass, flutter: 32, depth: 0.22 }),
+    band([864, 1948, 534], -9, {
+      count: 16,
+      grain: 0.031,
+      scatter: 0.35,
+      attack: 0.004,
+      release: 0.022,
+      spread: 0.16,
+      cents: 518,
+    }),
+    band([2281, 4177, 1369], -11, { amp: build, flutter: 74, depth: 0.36 }),
+  ],
+  paddle: [
+    band([876, 425, 217, 109], -2, { amp: [0, 1, 0.61, 0.43, 0.27, 0.08, 0], flutter: 23, depth: 0.27 }),
+    band([1820, 670], -14, {
+      grain: 0.067,
+      count: 36,
+      length: 0.67,
+      attack: 0.003,
+      decay: 52,
+      spread: 0.37,
+      cents: 973,
+      scatter: 1,
+    }),
+    tone([344, 422, 549], -14, {
+      count: 26,
+      grain: 0.043,
+      attack: 0.0016,
+      decay: 89,
+      cents: 1377,
+      spread: 0.39,
+      scatter: 1,
+    }),
+    band([4167, 1000], -23, {
+      count: 51,
+      grain: 0.033,
+      length: 0.79,
+      attack: 0.003,
+      decay: 65,
+      cents: 923,
+      spread: 0.51,
+    }),
+  ],
+  trickle: [
+    band([920, 2010, 1240], -16, {
+      grain: 0.057,
+      count: 37,
+      attack: 0.004,
+      decay: 57,
+      length: 0.54,
+      spread: 0.53,
+      cents: 1473,
+    }),
+    tone([713, 825, 942], -16, {
+      grain: 0.033,
+      count: 29,
+      attack: 0.0014,
+      decay: 104,
+      spread: 0.65,
+      cents: 1520,
+      scatter: 1,
+    }),
+    band([4940, 1104], -19, {
+      grain: 0.026,
+      count: 55,
+      attack: 0.0021,
+      decay: 82,
+      spread: 0.68,
+      cents: 1189,
+    }),
+  ],
+  seal: [
+    ring(
+      184.997,
+      -11,
+      [
+        [1, 0.66, 1.9],
+        [2, 0.7, 1.74],
+        [3, 0.38, 1.54],
+        [4.007, 0.25, 2.34],
+        [6.01, 0.11, 3.6],
+      ],
+      { attack: 0.003, pan: -0.21 },
+    ),
+    ring(
+      277.183,
+      -14,
+      [
+        [1, 0.54, 2.2],
+        [2, 0.56, 2.12],
+        [2.67, 0.22, 2.3],
+        [4.005, 0.21, 3.1],
+      ],
+      { offset: 0.034, attack: 0.013, pan: 0.37 },
+    ),
+    band([3620, 700], -13, { decay: 64, attack: 0.001 }),
+  ],
+})
+
+for (const [k, d] of Object.entries(designs)) {
+  patches['ow_' + k] = d.layers
+  types['ow_' + k] = d.name
+}
+export function layer(label, type, start, duration, gain, options = {}) {
+  return {
+    label,
+    type,
+    start,
+    duration,
+    gain,
+    pan: 0,
+    pitch: 0,
+    send: 0.07,
+    count: 1,
+    span: 0,
+    curve: 0,
+    jitter: 0.18,
+    sweep: 0,
+    env: [1, 1, 1, 1, 1, 1, 1, 1, 1],
+    ...options,
+  }
+}
+const L = layer
+export const scenes = [
+  [
+    'Vanta 35',
+    'Leaf shutter',
+    'vanta',
+    10,
+    26,
+    [
+      L('Aperture ring', 'iris', 0.075, 0.333, -7, { pitch: -3, pan: -0.21 }),
+      L('Half press', 'click', 0.488, 0.136, -3, { pitch: -8, pan: -0.05 }),
+      L('Iris movement', 'rush', 0.566, 0.687, -17, { pitch: -8, sweep: 0.5 }),
+      L('Shutter', 'leaf', 26 / 24, 0.435, 0, { lock: true }),
+      L('Body return', 'thump', 1.111, 0.55, -10, { pitch: 4, pan: -0.035 }),
+      L('Spring reset', 'click', 1.44, 0.103, -8, {
+        pitch: -11,
+        count: 4,
+        span: 0.136,
+        curve: 0.38,
+        pan: 0.13,
+      }),
+    ],
+  ],
+  [
+    'Meridian 36',
+    'Escapement',
+    'meridian',
+    8,
+    2,
+    [
+      L('Hairspring', 'escapement', 2 / 24, 0.081, -1, {
+        count: 6,
+        span: 40 / 24,
+        jitter: 0,
+        pan: -0.19,
+        lock: true,
+      }),
+      L('Pallet fork', 'escapement', 6 / 24, 0.077, -2.5, {
+        count: 6,
+        span: 40 / 24,
+        jitter: 0,
+        pitch: 1.8,
+        pan: 0.18,
+        lock: true,
+      }),
+      L('Case coupling', 'wood', 0.092, 0.069, -23, { count: 12, span: 44 / 24, jitter: 0.024, pitch: 9 }),
+      L('Tooth recoil', 'iris', 0.106, 0.057, -28, { count: 12, span: 44 / 24, pitch: 9, jitter: 0.08 }),
+      L('Crown turn', 'scrape', 0.19, 1.44, -24, {
+        material: 'brass',
+        pitch: 11,
+        roughness: 0.26,
+        loss: 0.78,
+        env: [0, 0.36, 0.85, 0.61, 0.43, 0.71, 0.91, 0.68, 0],
+      }),
+    ],
+  ],
+  [
+    'Stillwater',
+    'Paddle stroke',
+    'stillwater',
+    8,
+    16,
+    [
+      L('Waterline', 'ow_shore', 0, 2, -9, { env: [0.3, 0.96, 0.99, 0.91, 1, 0.95, 0.98, 0.91, 0.23] }),
+      L('Wood strain', 'scrape', 0.097, 0.42, -15, { material: 'wood', loss: 0.8, pitch: -6, pan: -0.21 }),
+      L('Blade entry', 'splash', 16 / 24, 0.985, -10, { density: 0.21, pan: -0.18, pitch: 1, lock: true }),
+      L('Bow slap', 'wood', 0.714, 0.35, -17, { pitch: -3 }),
+      L('Turbulence', 'spray', 0.72, 0.712, -10, { env: [0.6, 1, 0.94, 0.88, 0.84, 0.67, 0.4, 0.18, 0] }),
+      L('Wake', 'drops', 0.868, 0.97, -9, {
+        pan: 0.16,
+        pitch: 2,
+        env: [1, 0.97, 0.96, 0.85, 0.8, 0.68, 0.63, 0.49, 0.08],
+      }),
+    ],
+  ],
+  [
+    'Afterburn',
+    'Flyby',
+    '',
+    0,
+    24,
+    [
+      L('Turbine', 'turbine', 0, 1.98, -2, {
+        sweep: 1,
+        env: [0.21, 0.55, 0.81, 0.92, 1, 0.96, 0.83, 0.67, 0.05],
+      }),
+      L('Pressure front', 'rush', 0.34, 1.21, -2, { sweep: 0.91, pitch: -4 }),
+      L('Engine core', 'motor', 0.02, 1.47, -7, {
+        sweep: 0.84,
+        pitch: -7,
+        env: [0, 0.65, 0.8, 0.9, 0.94, 1, 0.9, 0.64, 0],
+      }),
+      L('Body shock', 'thump', 0.989, 0.84, -5, { pitch: -5 }),
+      L('Jet wash', 'exhaust', 0.95, 1.04, -8, {
+        pitch: -9,
+        pan: 0.35,
+        env: [0.3, 1, 0.9, 0.89, 0.72, 0.68, 0.54, 0.32, 0],
+      }),
+    ],
+  ],
+  [
+    'Flint',
+    'Porcelain drop',
+    '',
+    0,
+    12,
+    [
+      L('Clink', 'drop', 0.5, 1.47, -2, { material: 'glass', loss: 0.35, pitch: -3 }),
+      L('Slab', 'wood', 0.508, 0.43, -4, { pitch: 3 }),
+      L('Fragments', 'grain', 0.576, 1.1, -8, { env: [1, 0.86, 0.63, 0.5, 0.85, 0.51, 0.45, 0.29, 0.1] }),
+      L('Ring', 'chime', 0.51, 1.46, -16, { pitch: 8, send: 0.18 }),
+    ],
+  ],
+  [
+    'Switchyard',
+    'Industrial gate',
+    '',
+    0,
+    33,
+    [
+      L('Solenoid', 'leaf', 0.084, 0.36, -4, { pitch: -14 }),
+      L('Drive', 'actuator', 0.14, 1.18, -4, { pitch: -11 }),
+      L('Travel', 'rolling', 0.33, 1.08, -5, { material: 'steel', pitch: -7 }),
+      L('Air brake', 'rush', 1, 0.54, -4, { pitch: 7 }),
+      L('Stop', 'strike', 1.375, 0.613, 1, { material: 'steel', pitch: -13, hardness: 0.77, loss: 0.24 }),
+      L('Mass', 'thump', 1.39, 0.589, -1, { pitch: -4 }),
+      L('Washers', 'chatter', 1.42, 0.53, -10, { material: 'steel' }),
+    ],
+  ],
+  [
+    'Shelter',
+    'Rain on glass',
+    '',
+    0,
+    18,
+    [
+      L('Window', 'rain', 0, 2, -2, {
+        material: 'glass',
+        density: 0.45,
+        loss: 0.56,
+        env: [0.62, 0.95, 0.99, 0.94, 0.96, 0.95, 0.97, 0.88, 0.48],
+      }),
+      L('Crosswind', 'wind', 0, 2, -7, {
+        sweep: -0.38,
+        pitch: -5,
+        env: [0.14, 0.87, 0.92, 0.9, 1, 0.87, 0.85, 0.69, 0.12],
+      }),
+      L('Runoff', 'drops', 0.27, 1.36, -14, { pitch: 10 }),
+      L('Sill', 'wood', 0.75, 0.146, -21, { count: 3, span: 0.85, curve: 0.6, jitter: 0.85 }),
+    ],
+  ],
+  [
+    'Signal',
+    'Interface confirm',
+    '',
+    0,
+    12,
+    [
+      L('Press', 'click', 0.5, 0.083, -6, { pitch: -4 }),
+      L('Response', 'chime', 0.513, 1.45, -8, { pitch: -5, pan: -0.12 }),
+      L('Overtone', 'chime', 0.641, 1.14, -13, { pitch: 2, pan: 0.2 }),
+      L('Bloom', 'rush', 0.503, 0.88, -17, { pitch: 7, sweep: 0.7 }),
+    ],
+  ],
+]
+export function scene(index = 0) {
+  const [title, description, film, offset, frame, ls] = structuredClone(scenes[index])
+  return {
+    format: 'OpenWeld.FoleyLab',
+    version: 1,
+    title,
+    description,
+    film,
+    offset,
+    frame,
+    seconds: 2,
+    fps: 24,
+    master: [2, 1, 8, 2, 2, 2, 7, 6][index],
+    seed: 1234,
+    serial: ls.length,
+    layers: ls.map((l, i) => ({ ...l, id: 'layer' + (i + 1) })),
+  }
+}

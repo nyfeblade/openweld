@@ -2,6 +2,7 @@ import { pelagic } from '../site/films/pelagic.js'
 import { meridian } from '../site/films/meridian.js'
 import { stillwater } from '../site/films/stillwater.js'
 import { aurelia } from '../site/films/aurelia.js'
+import { check, session } from '../src/studio/foleyLab/engine.js'
 import { rescore } from '../site/soundtracks.js'
 import { cameraFilm } from '../site/vanta.js'
 import { stages, batches } from '../site/flight/sequence.js'
@@ -180,7 +181,7 @@ test('hosted film scores cover the full cut and keep effects independently edita
     ['aurelia', aurelia, 'depth'],
     ['stillwater', stillwater, 'lake'],
     ['meridian', meridian, 'movement'],
-    ['pelagic', pelagic],
+    ['pelagic', pelagic, 'current'],
   ]) {
     const doc = validate(rescore(name, make()))
     const plan = compile(doc)
@@ -193,12 +194,32 @@ test('hosted film scores cover the full cut and keep effects independently edita
     for (const channel of [recording.pcm, recording.pcmRight])
       assert.equal(Buffer.from(channel, 'base64').length, plan.seconds * 48000 * 2)
     assert.equal(effects?.id, fx)
-    if (fx) assert.ok(effects.cues.length > 0)
+    assert.equal(effects.role, 'effects')
+    assert.equal(effects.cues.length, 1)
+    const [print] = effects.cues
+    assert.equal(print.kind, 'sample')
+    assert.equal(print.duration, plan.seconds)
+    assert.equal(print.time, 0)
+    const design = check(print.foleyLab)
+    assert.equal(design.fps, doc.clips[0].fps)
+    assert.equal(design.seconds, plan.seconds)
+    for (const side of [print.pcm, print.pcmRight]) {
+      const bytes = Buffer.from(side, 'base64')
+      assert.equal(bytes.length, plan.seconds * 48000 * 2)
+      assert.ok(bytes.some((v) => v !== 0))
+    }
+    const fxDoc = session(design)
+    const fxPlan = compile(fxDoc)
+    assert.deepEqual(fxPlan.issues, [])
     if (name === 'meridian') {
-      const beats = effects.cues.filter((c) => c.id.startsWith('beat') && c.time >= 8 && c.time < 10)
+      const beats = fxDoc.production.tracks
+        .filter((t) => t.name.endsWith('pallet'))
+        .flatMap((t) => t.cues)
+        .filter((c) => c.time >= 8 && c.time < 10)
+        .sort((a, b) => a.time - b.time)
       assert.equal(beats.length, 12)
       for (const [i, c] of beats.entries()) {
-        assert.equal(c.time * 24, 194 + i * 4)
+        assert.ok(Math.abs(c.time * 24 - (194 + i * 4)) < 1e-8)
         assert.equal(c.kind, 'patch')
         assert.ok(c.layers.some((l) => l.source === 'noise' && l.offset > 0))
         assert.ok(c.layers.some((l) => l.source === 'partials'))

@@ -1326,3 +1326,10 @@ dialog.psDesk {
   width: 19px;
   background: transparent;
 }
+
+/* Leave the transport and export actions accessible on narrow desks. */
+#psRoot .psNavTabs {min-width: 0;overflow-x:auto;scrollbar-width:none}
+#psRoot .psNavTabs button {flex-shrink:0;white-space:nowrap}
+@media (min-width:1051px) and (max-width:1470px) {
+  #psRoot .psNavTabs button {padding-inline:6px;gap:4px}
+}

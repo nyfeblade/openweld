@@ -23,7 +23,7 @@ This is a replay of saved edits. It runs in a WebGL 2 browser without an account
 <details>
 <summary>Reproduce the flight using the command line</summary>
 
-**Upgrading from 2.4?** Save your projects first. The 2.11 editor includes CAD kernels and recorded instruments that exceed the old updater’s size limit. Download the new package once and open it in a fresh folder.
+**Upgrading from 2.4?** Save your projects first. The current editor includes CAD kernels and recorded instruments that exceed the old updater’s size limit. Download the new package once and open it in a fresh folder.
 
 Unzip the [desktop package](https://nyfeblade.github.io/openweld/OpenWeld-App.zip). In the extracted folder, use Node.js 22 or newer and a fresh filename for the scene.
 
@@ -103,6 +103,18 @@ Choose **Export → Sprite sheet** to turn one animated model into a transparent
 [Listen to seven OpenWeld tracks](https://nyfeblade.github.io/openweld/#music), from the piano trio on *The Last Booth* to the chopped breaks on *Glasshouse*. Select a track, drag the waveform to seek, or download the mix. [Instrument credits](docs/Recordings.md) cover the playlist and film scores.
 
 Choose **New audio session** in the project menu. The **Create** tab builds editable musical arrangements and layered effects. Try a [sound design reel](examples/foley.json) or a [score for Midnight](examples/midnight.json) using the `sound` command. For a synchronized example, open **Meridian 36** and click **Sound**. Adjust instruments, timing, automation and effects, then export stereo WAVs, stems, MIDI or a video. The [studio guide](Guide.md#sound-studio) includes an agent workflow and current limits.
+
+### Foley Lab
+
+[Edit the showreel](https://nyfeblade.github.io/openweld/reel/) or [try Stillwater](https://nyfeblade.github.io/openweld/stillwater/). Choose **Foley Lab** in Sound. Solo **Blade lift** in Stillwater to hear the water fall from the paddle. Foley Lab ships as part of OpenWeld under the [MIT license](LICENSE).
+
+![Stillwater in the Foley Lab editor](site/media/foley-lab.jpg)
+
+Open **Sound → Foley Lab** to design effects against a scene or load a local reference clip. Use **Timing** to set the shot length (2–30 seconds) and frame rate. **Follow motion** can turn movement inside a selected area into an amplitude envelope or a sequence of impacts. **Learn material** analyzes the resonances of a recorded tap.
+
+Build up to 16 layers per cue. Lock the sounds you like and use **New take** to vary the others. **Full mix** auditions the edit through the project's mixer. Choose **Add to Sound** or **Update cue** to commit the stereo render and its editable design together. Save the OpenWeld project to keep both. Reopen a cue from its track, or start another from **Create → New effect**. Imported video is for reference and stays outside the saved project.
+
+The [film designs](site/foley.js) use the same engine as the editor. Their timing maps are in picture frames, including the 30 fps reel. Use **Export** inside Foley Lab for isolated layers, variations or a reusable sound library.
 
 ## Dandelion at dusk
 

@@ -1,3 +1,5 @@
+import { openFoleyLab } from './foleyLab/app.js'
+import { place } from './foleyLab/track.js'
 import { samplerPanel, printSettings } from './resample/panel.js'
 import { producerPanel } from './producer/panel.js'
 import { syllables } from './producer/voices.js'
@@ -45,6 +47,7 @@ import { midi, readMidi } from './midi.js'
 const shades = ['#a9c4ff', '#52d4bb', '#7bb8ff', '#c5a1ff', '#efa6cc', '#e8c461', '#69d8e9', '#9ed675']
 const tabs = {
   Sound: 'AudioWaveform',
+  'Foley Lab': 'Footprints',
   Create: 'Piano',
   Producer: 'Headphones',
   Beat: 'Drum',
@@ -202,11 +205,11 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     for (const [, a] of jobs) a[1](Error('The audio worker stopped. Reopen Sound to retry.'))
     jobs.clear()
   }
-  function request(fmt, opts) {
+  function request(fmt, opts, sourcePlan = plan) {
     return new Promise((ok, no) => {
       const id = ++job
       jobs.set(id, [ok, no])
-      worker.postMessage({ id, plan, fmt, opts })
+      worker.postMessage({ id, plan:sourcePlan, fmt, opts })
     })
   }
   dialog.classList.add('psDesk')
@@ -298,7 +301,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   }
   function createPanel() {
     const used = p.tracks.some((t) => t.cues.length)
-    return `<div class="psHead">${icon('Piano')}<b>Compose music</b><span class="grow"></span>${button('tab:Producer','Headphones','Producer','border')}${button('writeScore', 'AudioLines', used ? 'Replace audio tracks' : 'Create tracks', 'primary')}</div>
+    return `<div class="psHead">${icon('Piano')}<b>Compose music</b><span class="grow"></span>${button('newFoley','Footprints','New effect','border')}${button('tab:Producer','Headphones','Producer','border')}${button('writeScore', 'AudioLines', used ? 'Replace audio tracks' : 'Create tracks', 'primary')}</div>
     <div class="psForm">
     ${select(
       'draft.style',
@@ -428,6 +431,10 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       track.cues.filter((q) => q.kind === 'sample').map((q) => track.name + ' / ' + q.id),
     )
     const music = melodic.includes(a.kind)
+    if (a.foleyLab && a.kind === 'sample')
+      out +=
+        button('tab:Foley Lab', 'Footprints', 'Edit in Foley Lab', 'border') +
+        button('newFoley', 'Plus', 'New effect', 'border')
     if (a.kind === 'foley' || a.kind === 'sample') out += acoustics.panel()
     out += `<div class="psForm">${select('cue', 'Cue', listCues(), qi, 'psWide')}
    ${select(
@@ -711,7 +718,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           const percent = ((stop - start) / p.seconds) * 100
           if (pitched)
             return `<div class="psStrip psPitch ${ti === i && qi === j ? 'picked' : ''}" title="${esc(q.kind)} · MIDI ${q.notes[0]} · ${num(c.time, 3)} s" data-strip="${i}:${j}" style="top:${80 - ((q.notes[0] - low) / spread) * 66}%;left:${(100 * start) / p.seconds}%;width:${percent}%"></div>`
-          return `<div class="psStrip ${ti === i && qi === j ? 'picked' : ''}" title="${esc(q.kind + ' · ' + (q.node || '') + ' ' + num(c.time, 3) + ' s')}" data-strip="${i}:${j}" style="left:${(100 * start) / p.seconds}%;width:${percent}%">${percent > 11 ? '<span>' + esc(title(q.kind) + (q.repeat ? '  ↻' : '')) + '</span>' : ''}</div>`
+          return `<div class="psStrip ${ti === i && qi === j ? 'picked' : ''}" title="${esc(q.kind + ' · ' + (q.node || '') + ' ' + num(c.time, 3) + ' s')}" data-strip="${i}:${j}" style="left:${(100 * start) / p.seconds}%;width:${percent}%">${percent > 11 ? '<span>' + esc((q.foleyLab ? 'Foley Lab' : title(q.kind)) + (q.repeat ? '  ↻' : '')) + '</span>' : ''}</div>`
         })
         .join('')
       rows += `<div class="psLane ${t.ride?.length ? 'owTake' : ''} ${i === ti ? 'psChosen' : ''} ${t.mute || (solo && !t.solo) ? 'psMuted' : ''}" style="--ink:${color}">
@@ -1323,6 +1330,55 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     $('[data-action=record]').classList.add('mute')
     status('Recording… Click the microphone to finish')
   }
+  let closeLab
+  function launchLab(fresh) {
+    if (closeLab || mic?.state === 'recording') return
+    pause()
+    const prints = p.tracks.flatMap((t, i) =>
+      t.cues.flatMap((c, j) => (c.foleyLab && c.kind === 'sample' ? [{ track: i, cue: j }] : [])),
+    )
+    const slot = fresh
+      ? null
+      : (prints.find((c) => c.track === ti && c.cue === qi) ?? (prints.length === 1 ? prints[0] : null))
+    const current = slot && p.tracks[slot.track].cues[slot.cue]
+    const stage = (design, audio, time) => {
+      const next = structuredClone(p)
+      const focus = place(next, design, audio, time, slot, Math.min(0, -5 - (p.master ?? 0)))
+      return { next, focus, staged: compile({ ...doc, production: next }) }
+    }
+    const picture = document.getElementById('bundledPicture')
+    const reference = picture?.dataset.project === doc.name ? picture : null
+    closeLab = openFoleyLab({
+      initial: current?.foleyLab,
+      fps: doc.clips.find((c) => c.name === p.clip)?.fps,
+      seconds: p.seconds,
+      time: current ? current.time : Math.min(atCursor(), p.seconds - 2),
+      picture: reference?.textContent.trim(),
+      movie: reference?.dataset.movie,
+      draw: film ? (time) => film.draw(time / p.seconds) : null,
+      async preview(design, audio, time) {
+        const { staged } = stage(design, audio, time)
+        const mix = await request(undefined, undefined, staged)
+        const first = 2 * Math.round(time * rate)
+        return mix.audio.subarray(first, first + audio.length)
+      },
+      apply(design, audio, time) {
+        const { next, focus } = stage(design, audio, time)
+        edit(() => {
+          doc.production = p = next
+          ti = focus.track
+          qi = focus.cue
+          sec = time
+          tab = 'Sound'
+          page = 'Source'
+        })
+      },
+      done() {
+        closeLab = null
+        if (!closed) draw()
+      },
+    })
+  }
   async function action(data, shift = false) {
     const [a, b, c] = data.split(':'),
       i = Number(b)
@@ -1330,6 +1386,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     if (live.recording() && !['live:finish', 'live:jam'].includes(data) && !data.startsWith('live:scene:')) {
       if (a === 'stop' || a === 'play') return live.finish()
       status('Keep or cancel the take first.', true)
+      return
+    }
+    if (data === 'tab:Foley Lab' || data === 'newFoley') {
+      try {
+        launchLab(data === 'newFoley')
+      } catch (e) {
+        status(e.message, true)
+      }
       return
     }
     if (a === 'resample') {
@@ -1828,6 +1892,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     () => {
       if (live.recording()) live.finish()
       closed = true
+      closeLab?.()
       clearTimeout(pending)
       sizeObserver.disconnect()
       clearTimeout(recTimer)

@@ -417,6 +417,19 @@ node agent.mjs render fish.json flat.png '{"projection":"orthographic","shading"
 
 ## Sound studio
 
+### Foley Lab
+
+Open **Sound → Foley Lab** to edit an effect against the scene. If a project contains multiple effects, select the cue first. **Create → New effect** adds another cue. For a film without a 3D scene, use **Load clip** to attach a local video. Its audio stays muted. Reattach it when reopening a standalone project file.
+
+1. Set **Start** on the project timeline. Choose **Timing** to set a length of 2–30 seconds and a frame rate of 12–120 fps. Step through the picture with the arrow keys and turn on **Snap** to move a layer by whole frames.
+2. Add up to 16 layers. Choose a sound source, import audio or use **Learn material** on an isolated tap. **Follow motion** analyzes a region of the picture and can shape the level or place impacts at motion peaks.
+3. Draw the amplitude envelope. Set the pitch and stereo position, then solo a layer to hear its contribution. **Lock take** preserves a sound when **New take** varies the remaining layers.
+4. Enable **Full mix** to audition the result through the project mixer. **Add to Sound** or **Update cue** places a stereo render and its editable design in the same cue. Use Sound’s undo command to revert the change.
+
+**Save** inside Foley Lab writes a `.foley.json` design. **Export** offers the rendered sound, layers, variations and reusable library assets. Save in Sound to keep the entire OpenWeld project, including any imported audio.
+
+Try the [Stillwater project](https://nyfeblade.github.io/openweld/stillwater/). Choose **Foley Lab**, solo **Blade entry** and listen at frame 56. Switch to **Blade lift** at frame 87 to hear the runoff. The [showreel project](https://nyfeblade.github.io/openweld/reel/) uses the finished cut as a video reference at 30 fps.
+
 ### Sampler, speech and MP3
 
 **New audio session → Create → Sampler** prints a playable instrument at the playhead. Type a short English phrase, set speed, MIDI root and vocoder mix, then choose **Add at playhead**. The offline voice uses the CMU Pronouncing Dictionary, a formant synthesizer and a 25-band vocoder. It spells unfamiliar words and reads digits individually. Keep phrases under eight seconds. A source track can replace the synthetic voice. Use its offset to select up to eight seconds of audio.

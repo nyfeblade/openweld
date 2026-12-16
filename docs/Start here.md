@@ -26,6 +26,10 @@ Open the project menu beside the OpenWeld mark and select **Vesper · Flight rig
 
 Use a fresh clip to drive Vesper’s 25 flexible parts from the flight solver. Selecting the existing Preflight clip preserves its authored wing curves by default. To replace those curves, enable wing flex and overlapping motion in the flight dialog. The left and right channels in the exported GLB use the same parent-space units as the model.
 
+## Design sound effects
+
+Open **Sound → Foley Lab**. Select a layer and press Space to listen. Use **Full mix** to hear it with the project, then **Add to Sound** or **Update cue** and save the project. The [Stillwater film](https://nyfeblade.github.io/openweld/stillwater/) includes an editable paddle stroke.
+
 ## Try the soundstage
 
 Open **Examples/Threshold.openweld.json** and choose **Sound**. Follow the listener from the workshop to the exterior and inspect the walls in Master. **Examples/Riftcoast.openweld.json** contains the game’s 18 individual sound sources. Preview them one at a time. The game combines and automates those voices in response to the camera, aircraft, ground and weather.

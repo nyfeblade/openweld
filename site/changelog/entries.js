@@ -1,6 +1,18 @@
 // Optional release notes and website updates, newest first. Signed releases appear automatically.
 export const entries = [
   {
+    version: '2.12.0',
+    date: '2026-12-16',
+    title: 'Foley Lab joins OpenWeld Sound',
+    notes: [
+      'Open Sound and choose Foley Lab to build an effect against a 3D scene or a video. Follow motion to time a layer, or record a tap to capture how a material rings.',
+      'Lock the sounds you like, try another take and listen with the score before updating the cue. The project keeps the layers and a stereo render together.',
+      'All five films and the showreel have new effects. Open Stillwater and solo Blade entry or Blade lift to hear the two halves of a paddle stroke.',
+    ],
+    action: ['Edit Stillwater', '../stillwater/'],
+    images: ['foley-lab.jpg'],
+  },
+  {
     version: '2.11.2',
     date: '2026-12-16',
     title: 'Live water in the scene editor',

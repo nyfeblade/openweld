@@ -1,0 +1,167 @@
+<header>
+  <button id="return" class="flat" title="Back to Sound">‹ Sound</button>
+  <div id="brand">
+    <svg viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="3.5">
+      <path d="M2 10v12M9 4v24M16 1v30M23 7v18M30 3v26M37 11v10" /></svg
+    >OpenWeld <span>Foley Lab</span>
+  </div>
+  <div class="line"></div>
+  <button id="project" class="flat"></button>
+  <div class="fill"></div>
+  <button id="undo" class="flat" title="Undo (⌘ Z)" aria-label="Undo" data-icon="undo"></button>
+  <button id="redo" class="flat" title="Redo (⇧ ⌘ Z)" aria-label="Redo" data-icon="redo"></button>
+  <button id="open" class="flat" data-icon="open">Open</button>
+  <button id="save" data-icon="save">Save</button>
+  <button id="export" data-icon="export">Export</button>
+  <button id="applyCue" disabled class="accent">Apply</button>
+</header>
+<main>
+  <div id="bar">
+    <button
+      id="restart"
+      class="flat"
+      title="Return to start"
+      aria-label="Return to start"
+      data-icon="start"
+    ></button>
+    <button
+      id="play"
+      class="accent"
+      title="Play or pause (Space)"
+      aria-label="Play"
+      data-icon="play"
+      disabled
+    ></button>
+    <button id="loop" class="flat" title="Loop playback" aria-label="Loop" data-icon="loop"></button>
+    <div id="clock" class="mono">00:00.000</div>
+    <small id="total"></small>
+    <div class="line"></div>
+    <button
+      id="prev"
+      class="flat"
+      title="Previous frame (←)"
+      aria-label="Previous frame"
+      data-icon="prev"
+    ></button>
+    <small id="frame"></small>
+    <button id="next" class="flat" title="Next frame (→)" aria-label="Next frame" data-icon="next"></button>
+    <button id="snap" class="flat" title="Snap layer start to the nearest frame" data-icon="snap">
+      Snap
+    </button>
+    <div class="fill"></div>
+    <button
+      id="monitorMix"
+      aria-pressed="false"
+      title="Hear this edit through the project mixer"
+      data-icon="music"
+    >
+      Full mix
+    </button>
+    <button id="lengthEdit" class="flat" title="Set effect duration and frame rate">Timing</button>
+    <label id="position">Start <input type="number" id="offsetSec" value="0" step=".001" min="0" /> s</label
+    ><small id="take"></small>
+    <button id="vary" data-icon="vary" title="Generate another version of unlocked layers">New take</button>
+  </div>
+  <div id="works">
+    <section class="panel" id="monitor">
+      <div class="strip">
+        <b>Picture</b><small id="sync" hidden></small>
+        <div class="fill"></div>
+        <button
+          id="motion"
+          class="flat"
+          data-icon="wave"
+          title="Map motion in a region of this shot to the selected layer"
+        >
+          Follow motion</button
+        ><button id="film" class="flat" title="Use a local reference video" data-icon="film">
+          Load clip
+        </button>
+      </div>
+      <div id="media">
+        <video playsinline muted preload="auto"></video
+        ><canvas id="picture" hidden width="864" height="486"></canvas
+        ><canvas id="scope" width="900" height="480" hidden></canvas><span id="tag"></span>
+      </div>
+      <div id="output">
+        <div class="strip">
+          <b>Master</b><small id="peak"></small>
+          <div class="fill"></div>
+          <small>48 kHz · 24 bit</small>
+        </div>
+        <div id="waveBox"><canvas id="wave" width="1160" height="184"></canvas><i class="needle"></i></div>
+        <label id="masterlabel"
+          >Output<input id="master" type="range" min="-18" max="18" step=".5" /><output id="db"></output
+        ></label>
+      </div>
+    </section>
+    <section class="panel" id="lanes">
+      <div class="strip">
+        <b>Layers</b><small id="num"></small>
+        <div class="fill"></div>
+        <button class="flat" data-icon="audio" id="record">Import audio</button
+        ><button class="flat" data-icon="tap" id="tap" title="Analyze a recording of an isolated impact">
+          Learn material</button
+        ><button data-icon="add" id="add">Layer</button>
+      </div>
+      <div id="trackzone">
+        <div class="lane">
+          <div id="rate" class="mono"></div>
+          <div id="ruler"></div>
+        </div>
+        <div id="rows"></div>
+        <div id="timeline"><i class="needle"></i></div>
+      </div>
+    </section>
+  </div>
+  <section id="editor" class="panel">
+    <div class="strip">
+      <span id="tint"></span><input id="layername" aria-label="Layer name" maxlength="38" />
+      <select id="source" title="Sound source" aria-label="Sound source"></select>
+      <div class="fill"></div>
+      <button id="lock" class="flat" title="Hold this layer steady across new takes" data-icon="lock">
+        Lock take
+      </button>
+      <button
+        id="duplicate"
+        class="flat"
+        title="Duplicate layer"
+        aria-label="Duplicate layer"
+        data-icon="copy"
+      ></button>
+      <button
+        id="delete"
+        class="flat"
+        title="Delete layer"
+        aria-label="Delete layer"
+        data-icon="delete"
+      ></button>
+    </div>
+    <div id="modules">
+      <div id="shape">
+        <div class="caption">
+          AMPLITUDE
+          <div class="fill"></div>
+          <button class="flat" id="flat">Reset</button>
+        </div>
+        <canvas
+          id="envelope"
+          width="768"
+          height="226"
+          title="Drag to draw the amplitude envelope"
+          aria-label="Amplitude envelope"
+        ></canvas>
+        <div class="ends"><small id="begin"></small><small>Draw to shape</small><small id="end"></small></div>
+      </div>
+      <div id="timing"></div>
+      <div id="tone"></div>
+      <div id="mixer"></div>
+    </div>
+  </section>
+  <footer>
+    <span id="indicator"></span><span id="status" role="status">Preparing audio…</span
+    ><span class="fill"></span><button id="help" class="flat" data-icon="help">Shortcuts &amp; help</button>
+  </footer>
+</main>
+<dialog id="menu"><div id="inside"></div></dialog>
+<input type="file" id="file" hidden />

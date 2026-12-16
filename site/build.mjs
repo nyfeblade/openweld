@@ -8,7 +8,7 @@ import { gameFile } from '../src/lab/game.js'
 import { cameraFilm as vanta } from './vanta.js'
 import { changelog } from './changelog/render.js'
 import { releaseHistory } from './changelog/releases.js'
-import { rescore } from './soundtracks.js'
+import { rescore, reelProject } from './soundtracks.js'
 import { stillwater } from './films/stillwater.js'
 import { aurelia } from './films/aurelia.js'
 import { meridian } from './films/meridian.js'
@@ -105,7 +105,11 @@ function embed(slug, scene, filename, studio = false) {
     packed +
     '</script>'
   mkdirSync(join(out, slug))
-  const page = studioPage(slug, tag)
+  const picture =
+    slug === 'reel'
+      ? '<script type="application/octet-stream" id="bundledPicture" data-project="Showreel" data-movie="../media/reel.mp4"></script>'
+      : ''
+  const page = studioPage(slug, tag + picture)
   writeFileSync(join(out, slug, 'index.html'), page)
   writeFileSync(join(out, slug, filename + '.openweld.json'), json + '\n')
 }
@@ -148,6 +152,7 @@ writeFileSync(
 for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia, meridian, pelagic })) {
   embed(slug, rescore(slug, make()), slug, true)
 }
+embed('reel', reelProject(), 'reel', true)
 copyFileSync('site/films/Pelagic-LICENSE', join(out, 'pelagic/LICENSE.txt'))
 writeFileSync(join(out, 'OpenWeld-App.zip'), zip)
 cpSync('site/media', join(out, 'media'), { recursive: true })
