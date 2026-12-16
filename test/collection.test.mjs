@@ -194,6 +194,16 @@ test('hosted film scores cover the full cut and keep effects independently edita
       assert.equal(Buffer.from(channel, 'base64').length, plan.seconds * 48000 * 2)
     assert.equal(effects?.id, fx)
     if (fx) assert.ok(effects.cues.length > 0)
+    if (name === 'meridian') {
+      const beats = effects.cues.filter((c) => c.id.startsWith('beat') && c.time >= 8 && c.time < 10)
+      assert.equal(beats.length, 12)
+      for (const [i, c] of beats.entries()) {
+        assert.equal(c.time * 24, 194 + i * 4)
+        assert.equal(c.kind, 'patch')
+        assert.ok(c.layers.some((l) => l.source === 'noise' && l.offset > 0))
+        assert.ok(c.layers.some((l) => l.source === 'partials'))
+      }
+    }
     const shots = doc.production.shots
     assert.equal(shots[0].time, 0)
     assert.equal(shots.at(-1).time, plan.seconds)

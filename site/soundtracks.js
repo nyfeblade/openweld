@@ -34,10 +34,65 @@ function recording(slug, seconds) {
   return cue('master', 'sample', 0, seconds, { pcm: side(0), pcmRight: side(2), velocity: 1 })
 }
 
+// A short contact, a smaller rebound, and a damped case resonance.
+// Layer offsets are fractions of the cue's duration.
+function detent(watch, alternate) {
+  const hit = watch ? 6700 : 3550
+  const rebound = watch ? 0.09 : 0.13
+  return [
+    {
+      source: 'noise',
+      filter: 'band',
+      cutoff: [hit, hit * 0.54],
+      q: 1.1,
+      db: -4,
+      length: 0.12,
+      attack: 0.00004,
+      decay: 410,
+      release: 0.002,
+    },
+    {
+      source: 'noise',
+      filter: 'high',
+      cutoff: hit * 0.69,
+      db: -13,
+      length: 0.17,
+      attack: 0.00012,
+      decay: 265,
+      release: 0.003,
+    },
+    {
+      source: 'noise',
+      filter: 'band',
+      cutoff: hit * 0.39,
+      q: 1.9,
+      db: -6,
+      offset: alternate ? rebound : rebound * 0.76,
+      length: 0.23,
+      attack: 0.0001,
+      decay: 265,
+      release: 0.004,
+    },
+    {
+      source: 'partials',
+      hz: watch ? 2220 : 853,
+      db: -12,
+      attack: 0.00012,
+      release: 0.009,
+      partials: [
+        [1, 0.56, 190],
+        [1.68, 0.85, 320],
+        [2.71, 0.66, 206],
+        [3.36, 0.57, 390],
+      ],
+    },
+  ]
+}
+
 function mechanics(bpm) {
   const cues = []
   function add(kind, beat, velocity, pan = 0, pitch = 0, duration = 0.5) {
-    const preset = designs[kind]
+    const preset = kind === 'tick' ? { duration, layers: detent(false, cues.length % 2) } : designs[kind]
     cues.push(
       cue(
         'fx' + cues.length,
@@ -67,9 +122,10 @@ function movement() {
     if (!macro && (f - 2) % 12) continue
     const left = f % 8 === 2
     cues.push(
-      cue('beat' + f, 'tick', f / 24, 0.078, {
-        velocity: (macro ? 0.53 : 0.26) * (left ? 1 : 0.84),
-        pitch: left ? -4 : 1,
+      cue('beat' + f, 'patch', f / 24, 0.078, {
+        layers: detent(true, left),
+        velocity: (macro ? 0.84 : 0.29) * (left ? 1 : 0.84),
+        pitch: (left ? -0.85 : 0.64) + 0.11 * Math.sin(f),
         pan: left ? -0.14 : 0.14,
       }),
     )
@@ -92,7 +148,8 @@ export function rescore(slug, doc) {
     slug === 'vanta' ? mechanics(bpm) : slug === 'meridian' ? movement() : p.tracks.find((t) => t.id === id)
   if (id && !effects) throw Error('Missing Foley track for ' + slug)
   if (id === 'lake' || id === 'depth') {
-    if (id === 'lake') effects.gain -= 3.5
+    if (id === 'lake') effects.gain -= 7.5
+    else effects.gain -= 4
     effects.automation = [
       [0, 0],
       [p.seconds - 0.78, 0],

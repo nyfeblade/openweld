@@ -15,6 +15,8 @@ Pelagic uses an adapted great white shark rig by the Voidweld contributors. See 
 
 ## Recorded instruments
 
+The six film arrangements use individual notes and percussion hits from two CC0 collections by Versilian Studios. The strings, harp, flute and French horn come from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e). The vibraphone, claps, shakers, tambourine, suspended cymbal and bass drum come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e). The recordings were trimmed and tuned before arranging and rendering in OpenWeld Sound.
+
 - **Grand** uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404) by Alexander Holm, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Kinwie's SFZ mapping provides tuning corrections. OpenWeld selects individual stereo strikes, key releases and pedal noises, trims, filters, gain matches, resamples and encodes them as IMA ADPCM. Playback transposes them, adjusts the release envelope and mixes them with other instruments.
 - **Upright** uses [Sneakybass](https://github.com/sfzinstruments/karoryfer.sneakybass) by Drogomir Smolken for Karoryfer, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). OpenWeld trims, tunes, levels, resamples and encodes individual articulations.
 - **Studio kit** uses [Virtuosity Drums](https://versilian-studios.com/virtuosity-drums/) by Versilian Studios, played by Austin McMahon, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). OpenWeld selects hits, balances microphones, trims and encodes the takes.
