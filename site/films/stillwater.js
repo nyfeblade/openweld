@@ -1,3 +1,5 @@
+import { Euler, Object3D, Vector3 } from 'three'
+import { sample, transform } from '../../src/engine.js'
 import { stage, series, random, pi, tau, sin, cos } from '../../src/collection/stage.js'
 import { dusk } from '../../src/collection/music.js'
 import { pngURI } from '../../src/realism/transfer.js'
@@ -40,35 +42,28 @@ function afterglow() {
   return pngURI(data, n)
 }
 
-function valley({ mesh, ink, mat, key, copies, group }, rand) {
-  const sky = ink('Twilight', '#ffffff', 1.54, { emissiveMap: afterglow() })
-  mesh('Stratus', sky, { type: 'plane', size: [88, 25], segments: 4 }, [0, 11.5, -36])
-  key('Stratus', 0, { p: [-0.85, 11.5, -36] })
-  key('Stratus', 16, { p: [0.85, 11.5, -36] })
-  const sun = group('Sunset', [3.3, 4.86, -30])
-  mesh('Sun', ink('Amber', '#ffd188', 6.4), { type: 'sphere', radius: 1.12, segments: 72 }, [0, 0, 0], sun)
-  const halo = ink('Corona', '#ff903c', 1.6, { additive: true, opacity: 0.014 })
-  for (let i = 0; i < 30; i++)
-    mesh(
-      'Veil' + i,
-      halo,
-      { type: 'cylinder', radius: 1.135 + 0.0048 * i * i, height: 0.002, segments: 88 },
-      [0, 0, -0.012 * i],
-      sun,
-      [90, 0, 0],
-    )
-  key(sun, 0, { p: [3.3, 4.86, -30] })
-  key(sun, 16, { p: [3.3, 4.27, -30] })
-
-  // Sample a different watershed at each distance. Warm haze gathers at
-  // the feet of the mountains. Isolated high ridges catch the last sunlight.
-  for (const [layer, z, width, high, base, paint] of [
-    [0, -24, 61, 6.2, 1.9, '#a56661'],
-    [1, -16, 46, 3.82, 1.14, '#714962'],
-    [2, -10, 35, 2.33, 0.43, '#44364f'],
-    [3, -7, 31, 1.36, 0.13, '#292a43'],
-  ]) {
-    const profile = (x) => {
+// Give each ridge a summit and a receding watershed. The close shot looks
+// between the slopes, so sample more densely in the pass than at the margins.
+function mountains({ mesh, ink }) {
+  const size = 2048,
+    rows = size / 4,
+    pad = 6
+  const pixels = new Uint8ClampedArray(size * size * 4)
+  const stone = 'Alpenglow'
+  const ranges = [
+    // distance, span, relief, saddle, shadow, alpenglow
+    [-24, 61, 6.2, 1.9, [147, 89, 91], [250, 169, 113]],
+    [-16, 46, 3.82, 1.14, [94, 62, 92], [183, 110, 113]],
+    [-10, 35, 2.33, 0.43, [52, 44, 72], [121, 79, 96]],
+    [-7, 31, 1.36, 0.13, [31, 32, 55], [77, 56, 73]],
+  ]
+  for (const [layer, [z, width, high, base, dark, sun]] of ranges.entries()) {
+    const xAt = (u) => {
+      const s = 2 * u - 1
+      return width * (0.26 * s + 0.24 * s ** 3)
+    }
+    const depth = high * 0.69 + 0.84
+    const height = (x, v) => {
       const k = 60 * layer,
         r = (x * 47) / width
       const ridge =
@@ -76,44 +71,127 @@ function valley({ mesh, ink, mat, key, copies, group }, rand) {
         0.84 * bell((r - 10 - layer * 1.7) / 4.7) +
         0.36 * bell((r + 17) / 6)
       const climb = clamp(Math.abs((r - 1.9) / 7))
-      return (
-        base +
-        high *
-          (0.39 * climb +
-            0.62 * ridge +
-            0.41 * (fractal(0.49 * r, k + 11) - 0.91) * (0.37 + 0.81 * climb) +
-            0.04 * noise(29 * r, k))
-      )
+      const runoff = (v * depth * 47) / width
+      const spine = r + runoff * (0.21 * sin(1.25 * r + k) + 0.24 * (noise(1.4 * r, k + runoff) - 0.5))
+      const crag = fractal(0.49 * spine, k + 11 + runoff * 0.76) - 0.91
+      // Rotate successive octaves to break up parallel gullies.
+      let a = 1.28 * spine + k + 0.52 * noise(r * 2, runoff * 2),
+        b = 1.43 * runoff + noise(spine, k)
+      let relief = 0,
+        scale = 0.095
+      for (let i = 0; i < 6; i++) {
+        relief += scale * (0.4 - Math.abs(noise(a, b) * 2 - 1))
+        const t = a * 1.67 + b * 1.25
+        b = b * 1.67 - a * 1.25
+        a = t
+        scale *= 0.52
+      }
+      const summit =
+        base + high * (0.39 * climb + 0.62 * ridge + (0.38 * crag + relief) * (0.51 + 0.68 * climb) + 0.018)
+      return summit * (1 - v ** 1.14) - 0.24 * v
     }
-    const m = mat('Stone' + layer, '#ffffff', 0, 1, {
-      emissive: paint,
-      glow: 0.79,
-      double: true,
-      specularIntensity: 0,
+
+    // Project the visible surface into elevation space first. Deriving the
+    // normals on this grid keeps rock detail the same scale on steep slopes.
+    const heights = new Float32Array(size * rows)
+    const xs = Float32Array.from({ length: size }, (_, i) => xAt((i - pad) / (size - 1 - 2 * pad)))
+    const dy = (base + high * 1.48 + 0.24) / (rows - 1 - 2 * pad)
+    const yAt = (j) => (j - pad) * dy - 0.24
+    const skyline = new Uint16Array(size)
+    for (let i = 0; i < size; i++) {
+      const x = xs[i]
+      let j = 0
+      let prev = -0.24
+      // Work up from the foot of the ridge to keep the frontmost sample.
+      for (let k = 0; k <= rows; k++) {
+        const h = height(x, 1 - k / rows)
+        while (j < rows && yAt(j) <= h) {
+          const f = k ? (yAt(j) - prev) / (h - prev) : 0
+          heights[j * size + i] = depth * (1 - (k - 1 + f) / rows)
+          j++
+        }
+        prev = h
+      }
+      skyline[i] = j
+      // Surface fractures are independent of the density of the mesh.
+      for (let m = 0; m < j; m++) {
+        const y = yAt(m)
+        const a = ((x + 0.52 * y) * 20) / high + layer * 11
+        const b = ((y - 0.35 * x) * 25) / high
+        const grain = fractal(a + noise(b, a), b)
+        heights[m * size + i] += 0.025 * high * (grain - 1)
+      }
+    }
+    for (let i = 0; i < size; i++) {
+      const x = xs[i],
+        lightX = Math.tanh((2.6 - x) * 0.78)
+      for (let j = 0; j < skyline[i]; j++) {
+        const y = yAt(j)
+        const slope = (d) => {
+          const l = Math.max(0, i - d),
+            r = Math.min(size - 1, i + d)
+          const low = Math.max(0, j - d),
+            upper = Math.min(rows - 1, j + d)
+          const dx = (heights[j * size + l] - heights[j * size + r]) / (xs[r] - xs[l])
+          const up = (heights[low * size + i] - heights[upper * size + i]) / ((upper - low) * dy)
+          return (lightX * dx + 0.33 * up - 0.38) / Math.hypot(dx, up, 1)
+        }
+        const facing = 0.41 * slope(1) + 0.34 * slope(4) + 0.25 * slope(12)
+        const light = clamp(0.15 + facing * 0.81)
+        const snow = layer === 0 ? clamp((y - 5.1 + 0.6 * facing) * 1.48) * clamp(0.52 + facing) : 0
+        const mist = bell(y / (0.58 + 0.106 * high)) * (1 - 0.21 * layer)
+        const haze = bell((x - 2.8) / 5) * (1 - layer / 3) * (0.22 + 0.48 * mist)
+        const offset = 4 * ((layer * rows + j) * size + i)
+        for (let c = 0; c < 3; c++) {
+          const value = dark[c] + light * (sun[c] - dark[c])
+          pixels[offset + c] =
+            value + snow * ([255, 211, 186][c] - value) + mist * [62, 38, 25][c] + haze * [83, 52, 24][c]
+        }
+        pixels[offset + 3] = 255
+      }
+      for (let j = skyline[i]; j < rows; j++) {
+        const p = 4 * (layer * size * rows + j * size + i)
+        pixels.copyWithin(p, p - size * 4, p - size * 4 + 4)
+      }
+    }
+    const terrain = fabric(896, 26, (u, v) => {
+      const x = xAt(u)
+      return [x, height(x, v), z + 0.49 + depth * v]
     })
-    mesh(
-      'Range' + layer,
-      m,
-      fabric(466, 36, (u, v) => {
-        const x = (u - 0.5) * width,
-          h = profile(x),
-          y = v * (h + 0.22) - 0.22
-        const side = x + (1 - v) * sin(x * 0.7) * (h * 0.52)
-        const g = fractal(side * 1.6 + v + 0.47 * noise(x * 3, y * 2), y * 0.74)
-        const face = clamp((g - 0.78) * 1.61 + 0.07) * (1 - 0.15 * layer)
-        const snow =
-          layer === 0 ? clamp((y - 5.05 + g - 0.43 * noise(x * 3, y)) * 1.24) * clamp((g - 0.82) * 2.67) : 0
-        const mist = bell(y / (0.6 + 0.13 * high)) * (1 - 0.25 * layer)
-        const light = 0.134 * face + 0.58 * snow + 0.64 * mist + 0.046 * noise(x * 9, y * 6)
-        return [
-          x + 0.21 * (1 - v) * sin(x * 1.19),
-          y,
-          z + 0.54 * g + 1.25 * (1 - v),
-          [light, light * 0.47, light * 0.34 + 0.045 * face],
-        ]
-      }),
-    )
+    for (let i = 0; i < terrain.uv.length / 2; i++) {
+      const y = terrain.vertices[3 * i + 1]
+      terrain.uv[2 * i] = +((pad + 0.5 + terrain.uv[2 * i] * (size - 1 - 2 * pad)) / size).toFixed(6)
+      terrain.uv[2 * i + 1] = +((layer * rows + pad + 0.5 + (y + 0.24) / dy) / size).toFixed(6)
+    }
+    mesh('Range' + layer, stone, terrain)
   }
+  ink(stone, '#ffffff', 1, { emissiveMap: pngURI(pixels, size), specularIntensity: 0 })
+}
+
+// A continuous halo avoids visible bands around the two light sources.
+function falloff() {
+  const n = 128,
+    pixels = new Uint8ClampedArray(n * n * 4)
+  for (let i = 0; i < n * n; i++) {
+    const r = (Math.hypot((i % n) + 0.5 - n / 2, Math.floor(i / n) + 0.5 - n / 2) * 2) / n
+    pixels.set([255, 255, 255, 255 * (0.7 * bell(r / 0.25) + 0.3 * bell(r / 0.52)) * clamp(4 - 4 * r)], 4 * i)
+  }
+  return pngURI(pixels, n)
+}
+
+function valley({ mesh, ink, mat, key, copies, group }, rand) {
+  const sky = ink('Twilight', '#ffffff', 1.54, { emissiveMap: afterglow() })
+  mesh('Stratus', sky, { type: 'plane', size: [88, 25], segments: 4 }, [0, 11.5, -36])
+  key('Stratus', 0, { p: [-0.85, 11.5, -36] })
+  key('Stratus', 16, { p: [0.85, 11.5, -36] })
+  const sun = group('Sunset', [3.3, 4.86, -30])
+  mesh('Sun', ink('Amber', '#ffd188', 6.4), { type: 'sphere', radius: 1.12, segments: 72 }, [0, 0, 0], sun)
+  const halo = ink('Corona', '#ff993d', 0.55, { map: falloff(), additive: true, specularIntensity: 0 })
+  mesh('SolarHalo', halo, { type: 'plane', size: [12, 12] }, [0, 0, 0.04], sun)
+  key(sun, 0, { p: [3.3, 4.86, -30] })
+  key(sun, 16, { p: [3.3, 4.27, -30] })
+
+  mountains({ mesh, ink })
   // The trunk and 116 tapered limb sprays make one reusable fir crown.
   const vertices = [],
     indices = []
@@ -170,12 +248,12 @@ function valley({ mesh, ink, mat, key, copies, group }, rand) {
 }
 
 // The paddler and the lamp have independent pivots on the rolling hull.
-function crossing({ mesh, mat, ink, group, key }) {
+function crossing({ doc, mesh, mat, ink, group, key }) {
   const boat = group('Canoe', [-1.46, 0.015, 1])
   const wood = mat('Walnut', '#51281a', 0.06, 0.63, { double: true })
   const tar = mat('Pitch', '#1d1416', 0, 0.6, { double: true })
   const cane = mat('Cane', '#af7137', 0.04, 0.61, { double: true })
-  const coat = mat('Canvas', '#222432', 0, 0.9, { sheen: 0.32 })
+  const coat = mat('Canvas', '#32313f', 0, 0.87, { sheen: 0.43 })
   const skin = mat('Skin', '#864632', 0, 0.8)
   const bronze = mat('Bronze', '#a96b34', 0.64, 0.27)
   const oval = (id, m, parent, pos, size, r) =>
@@ -311,39 +389,25 @@ function crossing({ mesh, mat, ink, group, key }) {
     oval('Thumb' + i, skin, stroke, [x + 0.013, y + 0.017, z + 0.012], [0.02, 0.009, 0.01], [0, 0, -28])
   })
   // Solve each sleeve from shoulder to grip as the paddle swings.
-  for (let i = 0; i < 2; i++) {
-    const a = [0.054, 0.261, i ? 0.094 : -0.082],
-      b = hands[i]
+  const sleeves = hands.map((b, i) => {
+    const a = [0.034, 0.261, i ? 0.068 : -0.064]
     const sleeve = fabric(23, 18, (u, v) => {
       const r = 0.041 + 0.021 * sin(pi * v) - 0.015 * v + 0.003 * cos(42 * v)
       return [
         a[0] * (1 - v) + (b[0] + 0.248) * v,
-        a[1] * (1 - v) + (b[1] + 0.217) * v - 0.078 * sin(v * pi) + r * sin(tau * u),
+        a[1] * (1 - v) + (b[1] + 0.217) * v - 0.078 * sin(v * pi) - r * sin(tau * u),
         a[2] * (1 - v) + (b[2] + 0.256) * v + r * cos(tau * u),
       ]
     })
     const arm = mesh('Sleeve' + i, coat, sleeve, [0, 0, 0], person)
-    sleeve.shapes = [0, 1].map((t) => {
-      const delta = []
-      for (let j = 0; j <= 18; j++)
-        for (let k = 0; k <= 23; k++) {
-          const f = j / 18
-          delta.push(-b[1] * f * (1 - t) + b[0] * f * t, b[0] * f * (1 - t) + b[1] * f * t, 0)
-        }
-      return { name: t ? 'Flex' : 'Reach', delta }
-    })
-    // On recovery both grips rise to carry the blade clear of the lake.
-    sleeve.shapes.push({
-      name: 'Lift',
-      delta: sleeve.vertices.map(
-        (_, k) => ([0, 0.192 + 0.49 * b[2], -0.49 * b[1]][k % 3] * Math.floor(k / 72)) / 18,
-      ),
-    })
-    series(161, (j) => {
-      const a = motion(j / 10)
-      key(arm, j / 10, { w: [sin(a), cos(a) - 1, lift(j / 10)] })
-    })
-  }
+    // Three translation weights reproduce the full rotating grip, including
+    // the sideways movement as the blade lifts out of the water.
+    sleeve.shapes = ['Reach', 'Lift', 'Pull'].map((name, axis) => ({
+      name,
+      delta: sleeve.vertices.map((_, k) => (k % 3 === axis ? sleeve.uv[2 * Math.floor(k / 3) + 1] : 0)),
+    }))
+    return arm
+  })
   const lamp = group('Bowsprit', [0.793, 0.172, 0], boat)
   tube(
     'Crook',
@@ -386,11 +450,30 @@ function crossing({ mesh, mat, ink, group, key }) {
       light,
     )
   }
-  const glow = ink('Fire', '#ff8315', 1.17, { opacity: 0.026, additive: true })
-  for (let i = 0; i < 13; i++) {
-    const r = 0.074 + 0.0016 * i * i
-    oval('Glow' + i, glow, light, [0, -0.149, 0], [r, r + 0.02, r])
-  }
+  const glow = ink('Fire', '#ff9029', 0.64, { map: falloff(), additive: true, specularIntensity: 0 })
+  mesh('FlameHalo', glow, { type: 'plane', size: [0.9, 0.98] }, [0, -0.149, 0.072], light)
+  // Warm paper light travels with the pendulum. A broader pool of indirect
+  // light from the timber reaches the paddler under the brim.
+  doc.nodes.push(
+    {
+      id: 'Wick',
+      kind: 'light',
+      light: 'point',
+      parent: light,
+      p: [0, -0.149, 0],
+      color: '#ffac52',
+      power: 0.29,
+    },
+    {
+      id: 'HullBounce',
+      kind: 'light',
+      light: 'point',
+      parent: boat,
+      p: [0.39, 0.49, 0.385],
+      color: '#ff9d50',
+      power: 2.72,
+    },
+  )
   function lift(t) {
     return Math.max(0, sin((tau * (t - 1.16)) / 2.54))
   }
@@ -405,39 +488,99 @@ function crossing({ mesh, mat, ink, group, key }) {
       r: [1.89 * sin(2.47 * t), 7 + 1.76 * sin(0.64 * t), 0.68 * sin(t * 2.44)],
     })
     key(person, t, { r: [1, 0, -5 - 7 * a] })
-    key(stroke, t, { p: [0.248, 0.217 + 0.192 * lift(t), 0.256], r: [-29 * lift(t), 0, (a * 180) / pi] })
+    const pitch = -29 * lift(t),
+      rise = 0.192 * lift(t)
+    key(stroke, t, { p: [0.248, 0.217 + rise, 0.256], r: [pitch, 0, (a * 180) / pi] })
+    const rotation = new Euler((pitch * pi) / 180, 0, a)
+    for (const [j, arm] of sleeves.entries()) {
+      const grip = new Vector3(...hands[j])
+      const delta = grip.clone().applyEuler(rotation).sub(grip)
+      delta.y += rise
+      key(arm, t, { w: delta.toArray() })
+    }
     key(light, t, { r: [2 * sin(t * 3.65), 0, 5 * sin(3.4 * t) + 1.2 * sin(6 * t)] })
   })
-  const wake = mat('Silver', '#edbf8a', 0.58, 0.19, {
-    opacity: 0.27,
-    double: true,
-    emissive: '#e39a52',
-    glow: 0.17,
-  })
-  for (let k = 0; k < 6; k++) {
-    const t = 1.16 + 2.54 * k
-    for (let j = 0; j < 3; j++) {
-      const ripple = mesh(
-        'Eddy' + k + '_' + j,
-        wake,
-        fabric(82, 3, (u, v) => [
-          cos(u * tau) * (1 + 0.023 * v),
-          0.004 * sin(v * pi),
-          0.64 * sin(u * tau) * (1 + 0.035 * v),
-        ]),
-        [-2.09 + t * 0.177, 0.004, 1.56 - 0.032 * t],
-      )
-      for (let i = 0; i <= 10; i++) {
-        const f = i / 10,
-          s = 0.002 + f * (0.41 + j * 0.07),
-          time = t + j * 0.115 + 1.7 * f
-        if (time <= 16)
-          key(ripple, time, {
-            s: [s, 1, s],
-            p: [-2.09 + t * 0.177, 0.005 - 0.019 * f ** 5, 1.56 - 0.032 * t],
-          })
-      }
+}
+
+// Intersect the animated blade with the lake on the film's frame grid.
+// Each contact leaves a wave packet in world space after the boat moves on.
+function paddleWake({ doc, mesh, mat, key }) {
+  const clip = doc.clips[0]
+  const chain = []
+  for (let id = 'Blade'; id;) {
+    const part = doc.nodes.find((n) => n.id === id)
+    chain.push(part)
+    id = part.parent
+  }
+  const obj = new Object3D()
+  const bladeAt = (f) => {
+    const grip = new Vector3()
+    const tip = new Vector3(0, -1, 0)
+    for (const node of chain) {
+      transform(obj, sample(node, clip, f))
+      obj.updateMatrix()
+      tip.applyMatrix4(obj.matrix)
+      if (node.id !== 'Blade') grip.applyMatrix4(obj.matrix)
     }
+    return { tip, grip }
+  }
+  // Shallow, broken crests with translucent flanks. Only the parts of a
+  // wave that clear the reflective plane can catch light.
+  const water = mat('Wavelets', '#ffffff', 0, 0.18, {
+    transmission: 0.96,
+    ior: 1.335,
+    thickness: 0.042,
+    transparent: true,
+    opacity: 0.39,
+    specularIntensity: 0.09,
+  })
+  let hit = 0
+  let last = bladeAt(0).tip
+  let since = 0
+  for (let f = 1; f <= clip.end; f++) {
+    const { tip: now, grip } = bladeAt(f)
+    const submerged = now.y < 0
+    const crossing = (last.y < 0) !== submerged
+    // Along the submerged pull, leave smaller eddies where the shaft cuts the surface.
+    if (crossing || (submerged && since >= 7)) {
+      const contact = crossing
+        ? last.clone().lerp(now, last.y / (last.y - now.y))
+        : now.clone().lerp(grip, -now.y / (grip.y - now.y))
+      since = 0
+      const duration = crossing ? 36 : 17
+      const strength = crossing ? (submerged ? 1 : 0.68) : 0.58
+      const wave = fabric(crossing ? 96 : 48, crossing ? 18 : 12, (u, v) => {
+        const angle = u * tau,
+          a = cos(angle),
+          b = sin(angle)
+        const offsets = noise(a * 3 + hit, b * 3 + v)
+        const r = 0.32 + 0.68 * v + 0.068 * (offsets - 0.5) + 0.03 * sin(5 * angle + hit)
+        const phase = (crossing ? 2.55 : 1.59) * tau * v + 2.68 * offsets
+        const swell = sin(pi * v) ** 1.3
+        const peaks = clamp(0.08 + (noise(6 * a + v, 6 * b + hit) - 0.1) * 1.37)
+        const height = swell * (0.46 + 0.54 * sin(phase)) * peaks
+        const light = clamp(0.64 * cos(phase) + 0.38) ** 3 * peaks
+        return [
+          a * r,
+          height * 0.009,
+          b * r,
+          [0.56 + light * 0.44, 0.6 + light * 0.37, 0.8 + light * 0.15, clamp(2 * swell * peaks)],
+        ]
+      })
+      const id = mesh('PaddleWake' + hit, water, wave, [contact.x, -0.01, contact.z])
+      for (let j = -1; j <= duration && f + j <= clip.end; j++) {
+        const t = Math.max(0, j / duration)
+        const radius = 0.041 + (crossing ? 0.57 : 0.29) * t ** 0.8
+        const height = 0.93 * strength * (1 - t) ** 1.7
+        key(id, (f + j) / 24, {
+          s: [radius, 0.00001 + height, radius * (crossing ? 0.94 : 0.77)],
+          p: [contact.x - 0.055 * t, j < 0 ? -0.012 : -0.00042, contact.z + 0.019 * t],
+        })
+      }
+      hit++
+    }
+    since++
+    last = now
   }
 }
 
@@ -467,6 +610,7 @@ export function stillwater() {
   }
   valley(film, rand)
   crossing(film)
+  paddleWake(film)
   const flock = group('Passage', [-9, 3, -12])
   const feather = ink('Herons', '#291f30', 0.72)
   for (let j = 0; j < 8; j++) {

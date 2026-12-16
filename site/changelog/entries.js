@@ -1,6 +1,17 @@
 // Optional release notes and website updates, newest first. Signed releases appear automatically.
 export const entries = [
   {
+    slug: 'stillwater',
+    date: '2026-12-16',
+    title: 'Lantern light on Stillwater',
+    notes: [
+      'The lantern casts warm light across the paddler’s face and hands. Small ripples follow each stroke and fade into the lake.',
+      'The mountain ridges keep their detail as the camera cuts to the flock crossing the sun. The same changes are in the editable Director project and the showreel.',
+    ],
+    action: ['Watch Stillwater', '../media/stillwater.mp4?v=2.11.1-stillwater2'],
+    images: ['stillwater.jpg?v=2.11.1-stillwater2'],
+  },
+  {
     slug: 'film-collection',
     date: '2026-12-16',
     commit: '85fea7e215e9ccd4038cded0d1dc94365d9e53c6',
@@ -9,7 +20,7 @@ export const entries = [
       'Aurelia, Stillwater, Meridian 36 and Pelagic have new camera moves, lighting and animation. All four keep their original scores.',
       'Like Vanta 35, each film now opens in Director so you can change the shots or remix the audio.',
     ],
-    action: ['Watch the showreel', '../media/reel.mp4?v=2.11.1-films'],
+    action: ['Watch the showreel', '../media/reel.mp4?v=2.11.1-stillwater2'],
     images: ['aurelia.jpg', 'stillwater.jpg', 'dial.jpg', 'pelagic.jpg'],
   },
   {
