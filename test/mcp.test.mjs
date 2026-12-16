@@ -65,14 +65,18 @@ test(
     assert.equal(init.serverInfo.name, 'openweld')
     send({ method: 'notifications/initialized' })
     assert.deepEqual(await request('ping'), {})
+    const report=await call('flight',{seconds:3,controls:[{at:0,load:2,bank:60}]})
+    assert.ok(report.peakG>1.5&&report.trace.length>2)
     const list = (await request('tools/list')).tools.map((x) => x.name).sort()
     assert.deepEqual(
       list,
       [
         'apply',
+        'cad',
         'check',
         'create',
         'export',
+        'flight',
         'guide',
         'preview',
         'read',
@@ -87,14 +91,30 @@ test(
     assert.match(await call('guide'), /openweld_apply/)
     const start = await call('read')
     assert.equal(start.scene.nodes.length, 0)
+    assert.match(await call('guide', { topic: 'cad' }), /STEP/)
+    const plate = await call('cad', {
+      action: 'part', revision: start.revision, name: 'Disk',
+      profile: { shape: 'circle', diameter: 24, depth: 4, holes: [[0,0,8]] }
+    })
+    assert.equal(plate.units, 'mm')
+    assert.ok(plate.parts[0].volume > 1500)
+    const drawing = await call('export', { name: 'Disk.dxf', part: 'Disk' })
+    assert.match(readFileSync(drawing.path, 'utf8'), /DIMENSION/)
+    assert.match(await call('cad', {action:'part', revision:start.revision}, true), /Revision conflict/)
+    await call('undo', { revision: plate.revision })
     const legacy = await request('tools/call', { name: 'astra_read', arguments: {} })
     assert.deepEqual(JSON.parse(legacy.content[0].text), start)
     const oldServer = await request('tools/call', { name: 'voidweld_read', arguments: {} })
     assert.deepEqual(JSON.parse(oldServer.content[0].text), start)
     const quick = await call('guide')
     assert.ok(quick.length < 1800)
+    assert.match(await call('guide', { topic: 'game' }), /gamePack/)
+    assert.match(await call('guide', { topic: 'finishing' }), /captionMode/)
     assert.match(await call('guide', { topic: 'sprites' }), /orthographic/i)
     assert.match(await call('guide', { topic: 'full' }), /Scene contract/)
+    const fabrication=await call('guide',{topic:'fabrication'})
+    const layers=await call('apply',{dryRun:true,revision:start.revision,operations:JSON.parse(fabrication.split('\x60\x60\x60json')[1].split('\x60\x60\x60')[0])})
+    assert.equal(layers.saved,false)
     const draft = await call('apply', {
       dryRun: true,
       revision: start.revision,
@@ -164,6 +184,11 @@ test(
     })
     const camera = await call('studio', { view: 'director' })
     assert.equal(camera.shots[0].field, 4)
+    const film = await call('review', { action: 'film', look: 'dusk' })
+    assert.equal(film.saved, false)
+    assert.equal(film.ops[0].props.grade.cinema, true)
+    assert.equal(film.shots.length, 1)
+    assert.match(await call('guide', { topic: 'cinema' }), /coverage/)
     const evaluation = await call('review', { action: 'camera' })
     assert.equal(evaluation.revision, directed.revision)
     assert.equal(evaluation.saved, false)
@@ -192,11 +217,55 @@ test(
     const mixReview = await call('review', { action: 'mix' })
     assert.equal(mixReview.bandsDB.length, 3)
     assert.equal(mixReview.saved, false)
+    const heard=await call('sound',{action:'listen'})
+    assert.equal(heard.revision,music.revision)
+    assert.ok(heard.windows[0].onsets>0)
+    const aB=await request('tools/call',{name:'openweld_sound',
+      arguments:{action:'produce',producer:{rounds:1,controls:{bass:-.7}},includeAudio:true,seconds:.3}})
+    assert.equal(aB.content[1].type,'audio')
+    const comparison=JSON.parse(aB.content[0].text)
+    assert.equal(comparison.committed,false)
+    assert.equal(comparison.revision,music.revision)
+    assert.equal(comparison.preview.secondsPerSide,.3)
+    assert.ok(comparison.takeId)
     const shot = await call('studio', { view: 'inspect' })
     assert.equal(shot.inspection.tracks, 2)
     assert.equal(shot.inspection.clipped, 0)
     const wave = await call('export', { name: 'music.wav' })
     assert.equal(readFileSync(wave.path).toString('ascii', 0, 4), 'RIFF')
+    const edit = {
+      reels: [{ out: 1 }, { in: 1, dissolve: 0.25 }],
+      width: 640,
+      height: 360,
+      captions: [{ start: 0.25, end: 1.5, text: 'OpenWeld' }],
+    }
+    const subs = await call('export', { name: 'mix.srt', finish: edit })
+    assert.equal(subs.frames, 42)
+    assert.match(readFileSync(subs.path, 'utf8'), /00:00:00,250 --> 00:00:01,500/)
+    assert.match(
+      await call('export', { name: 'x.srt', finish: { reels: [{ scene: '../wrong.json' }] } }, true),
+      /relative/,
+    )
+    if (live) {
+      const pack = await call('export', {
+        name: 'model.zip',
+        gamePack: true,
+        optimize: true,
+        triangleBudget: 12000,
+        sprites: true,
+        width: 32,
+        height: 32,
+        directions: 2,
+        count: 3,
+      })
+      assert.ok(pack.game.clips.some((c) => c.name === 'Lookout'))
+      assert.equal(pack.game.sprites.frames, 3)
+      assert.equal(pack.game.audio.pcmBits, 16)
+      const master = await call('export', { name: 'film.mp4', finish: edit, sidecars: true })
+      assert.equal(master.sidecars.length, 4)
+      const movie = readFileSync(master.path)
+      for (const tag of ['tx3g', 'chpl', 'mp4a', 'avc1']) assert.ok(movie.includes(tag))
+    }
     const restored = await call('undo', { revision: music.revision })
     assert.equal(restored.revision, back.revision)
     const effect = await call('sound', {

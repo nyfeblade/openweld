@@ -1,3 +1,8 @@
+import trio from '../examples/Last-Booth.openweld.json' with {type:'json'}
+import afterimage from '../examples/Afterimage.openweld.json' with { type:'json' }
+import undertow from '../examples/Undertow.openweld.json' with { type:'json' }
+import breakwater from '../examples/Breakwater.openweld.json' with { type: 'json' }
+import vesper from '../examples/vesper.json' with { type:'json' }
 import { echoes } from './collection/echoes.js'
 import { stillwater } from './collection/stillwater.js'
 import { aurelia } from './collection/aurelia.js'
@@ -491,6 +496,11 @@ export function session() {
   return s
 }
 export const examples = {
+  vesper: () => structuredClone(vesper),
+  trio:()=>structuredClone(trio),
+  afterimage: () => structuredClone(afterimage),
+  undertow: () => structuredClone(undertow),
+  breakwater: () => structuredClone(breakwater),
   vanta,
   echoes,
   aurelia,

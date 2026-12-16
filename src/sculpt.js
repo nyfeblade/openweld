@@ -1,3 +1,4 @@
+import { regionField } from './realism/feline.js'
 import * as T from 'three'
 import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -93,6 +94,10 @@ export function addShapes(g, shapes) {
   g.morphTargetsRelative = true
   g.morphAttributes.position = shapes.map((s, j) => {
     let arr = new Float32Array(p.count * 3)
+    if (s.region) {
+      const sample = regionField(s.region)
+      for (let i = 0; i < p.count; i++) sample(p, i).toArray(arr, 3 * i)
+    }
     if (s.delta) {
       const v = s.delta.flat()
       if (v.length !== arr.length || !v.every(Number.isFinite))
@@ -117,6 +122,18 @@ export function addShapes(g, shapes) {
     attr.name = s.name || 'Shape_' + j
     return attr
   })
+
+  // Changes in pupil dilation and lid shadow also affect the pigment field.
+  if (shapes.some(s => s.colorDelta)) {
+    if (g.attributes.color?.itemSize !== 3) throw Error('Colour shapes require RGB vertices')
+    g.morphAttributes.color = shapes.map((s, j) => {
+      const raw = s.colorDelta?.flat() ?? new Float32Array(p.count * 3)
+      if (raw.length !== p.count * 3 || !raw.every(Number.isFinite)) throw Error('Invalid colour shape')
+      const attr = new T.Float32BufferAttribute(raw, 3)
+      attr.name = g.morphAttributes.position[j].name
+      return attr
+    })
+  }
 
   // Rebuild the deformed tangent plane for morphing cloth and facial tissue.
   // Difference against the recomputed rest normal preserves authored seams.

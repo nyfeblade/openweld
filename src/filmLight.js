@@ -1,4 +1,68 @@
 import * as T from 'three'
+import { diffusion, optics } from './cinema.js'
+
+// Static tabletop photography. Looking up from the base records the actual
+// footprint of the object. Blur high points more than near-contact detail.
+function studioFloor(renderer, scene, model) {
+  const bounds = new T.Box3().setFromObject(model.root, true)
+  if (bounds.isEmpty()) return
+  const center = bounds.getCenter(new T.Vector3())
+  const span = bounds.getSize(new T.Vector3())
+  const size = Math.max(span.x, span.y, span.z, 0.01)
+  const camera = new T.OrthographicCamera(-size, size, size, -size, 0, size)
+  camera.up.set(0, 0, 1)
+  camera.position.set(center.x, bounds.min.y - size * 0.002, center.z)
+  camera.lookAt(center.x, camera.position.y + size, center.z)
+  const map = new T.WebGLRenderTarget(512, 512, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
+  const depth = new T.MeshDepthMaterial({ side: T.DoubleSide })
+  const original = renderer.getRenderTarget()
+  const previous = scene.overrideMaterial
+  scene.overrideMaterial = depth
+  renderer.setRenderTarget(map)
+  renderer.render(scene, camera)
+  renderer.setRenderTarget(original)
+  scene.overrideMaterial = previous
+  depth.dispose()
+  const surface = new T.Mesh(
+    new T.PlaneGeometry(size * 6, size * 6),
+    new T.ShaderMaterial({
+      uniforms: { stamp: { value: map.texture } },
+      vertexShader: `varying vec2 p;
+      void main(){p=(uv-.5)*vec2(6.,-6.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 p;
+      uniform sampler2D stamp;
+      float shade(float level, vec2 offset,float falloff){
+        vec2 st=.5+.5*(p-offset);
+        float h=textureLod(stamp,st,level).r;
+        return pow(h,falloff);
+      }
+      void main(){
+        float contact=.32*shade(1.,vec2(0.),28.)+.37*shade(3.,vec2(.003,-.001),12.)+
+          .33*shade(4.5,vec2(.011,-.01),5.)+.48*shade(5.7,vec2(.05,-.027),2.);
+        vec2 q=p+vec2(.35,.05);
+        float streak=exp(-7.*pow(abs(q.y-.27*q.x),2.)-1.45*q.x*q.x);
+        vec3 c=vec3(.028,.028,.03)+vec3(.126,.104,.077)*streak;
+        c*=1.-min(.985,contact);
+        float fade=1.-smoothstep(.66,2.15,length(p));
+        gl_FragColor=vec4(c*fade,fade);
+      }`,
+    }),
+  )
+  surface.rotation.x = -Math.PI / 2
+  surface.position.copy(camera.position)
+  scene.add(surface)
+  return {
+    dispose() {
+      scene.remove(surface)
+      surface.geometry.dispose()
+      surface.material.dispose()
+      map.dispose()
+    },
+  }
+}
 
 // An HDR circular light stage. Broad silks make gradients on polished surfaces,
 // while narrower strip lights give machined edges a legible outline.
@@ -46,11 +110,18 @@ export function stageLight(renderer, scene, model, grade) {
   tex.dispose()
   const key = new T.DirectionalLight(0xffead3, grade?.key ?? 1.79),
     edge = new T.DirectionalLight(0x9dddfd, grade?.edge ?? 1.34)
+  const cinema = grade?.cinema
+  if (cinema) {
+    key.color.set(grade.keyTint ?? '#ffdaa3')
+    edge.color.set(grade.rimTint ?? '#8ae0ff')
+    key.shadow.radius = 3
+  }
   scene.add(key, edge, key.target, edge.target)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   key.castShadow = key.intensity > 0 && grade?.shadows !== false
   key.shadow.mapSize.set(2048, 2048)
+  const floor = grade?.tabletop ? studioFloor(renderer, scene, model) : null
   const special = model.doc.product?.profile === 'meridian'
   model.root.traverse((o) => {
     if (o.isMesh) {
@@ -80,13 +151,21 @@ export function stageLight(renderer, scene, model, grade) {
   }
   return {
     update(t, center, size) {
+      if (cinema) t = 0
       scene.environmentRotation.y = 0.9 + 2.56 * t
       scene.environmentRotation.x = 0.32 * Math.cos(t * 6.28)
       key.position
-        .set(-0.66 + 0.56 * Math.sin(t * 8), 0.88, 1.31)
+        .set(
+          cinema ? Math.sin(((grade.azimuth ?? -55) * Math.PI) / 180) : -0.66 + 0.56 * Math.sin(t * 8),
+          cinema ? 0.72 : 0.88,
+          cinema ? Math.cos(((grade.azimuth ?? -55) * Math.PI) / 180) : 1.31,
+        )
         .multiplyScalar(size * 2)
         .add(center)
-      edge.position.set(1.6, -0.15, -0.86).multiplyScalar(size).add(center)
+      edge.position
+        .set(cinema ? 0.86 : 1.6, cinema ? 0.97 : -0.15, cinema ? -1.36 : -0.86)
+        .multiplyScalar(size)
+        .add(center)
       for (const l of [key, edge]) l.target.position.copy(center)
       const r = size * 0.7,
         c = key.shadow.camera
@@ -96,6 +175,7 @@ export function stageLight(renderer, scene, model, grade) {
       key.shadow.normalBias = 0.00051 * size
     },
     dispose() {
+      floor?.dispose()
       hdr.dispose()
       key.shadow.dispose()
     },
@@ -107,12 +187,27 @@ export function lens(r, w, h, grade) {
   const target = new T.WebGLRenderTarget(w, h, {
     type: T.HalfFloatType,
     samples: 4,
+    generateMipmaps: !!grade?.cinema,
+    minFilter: grade?.cinema ? T.LinearMipmapLinearFilter : T.LinearFilter,
     depthTexture: new T.DepthTexture(w, h),
   })
+  const cinema = grade?.cinema
+  const halos = cinema ? diffusion(r, target) : null
   const flat = new T.Scene(),
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   const shader = new T.ShaderMaterial({
+    defines: { CINEMA: cinema ? 1 : 0, TAPS: cinema ? 36 : 18 },
     uniforms: {
+      ...halos?.uniforms,
+      projections: { value: new T.Vector2() },
+      occlusion: { value: grade?.contact ?? 0.94 },
+      contrast: { value: grade?.contrast ?? 1.1 },
+      saturation: { value: grade?.saturation ?? 1.06 },
+      temperature: { value: grade?.temperature ?? 0 },
+      grainLevel: { value: grade?.grain ?? 0.012 },
+      vignette: { value: grade?.vignette ?? 0.55 },
+      latitude: { value: grade?.split ?? 0.48 },
+      fringe: { value: grade?.streaks ?? 0.45 },
       image: { value: target.texture },
       depth: { value: target.depthTexture },
       pixel: { value: new T.Vector2(1 / w, 1 / h) },
@@ -142,6 +237,9 @@ export function lens(r, w, h, grade) {
      float q=texture2D(depth,p).r;
      return bounds.x*bounds.y/(bounds.y-q*(bounds.y-bounds.x));
    }
+   #if CINEMA
+   ${optics}
+   #endif
    vec3 sampleLight(vec2 uv){
      vec4 t=texture2D(image,uv);
      return min(t.rgb,vec3(14.));
@@ -152,25 +250,44 @@ export function lens(r, w, h, grade) {
      vec2 q=(uv-.5)*vec2(pixel.y/pixel.x,1.);
      float d=dist(uv),grain=hash(gl_FragCoord.xy+floor(phase*180.));
      float a=hash(gl_FragCoord.xy)*6.283;
+     #if CINEMA
+       a+=fract(phase*4381.61)*6.283;
+     #endif
      mat2 m=mat2(-.737369,.67549,-.67549,-.737369);
      vec2 dir=vec2(cos(a),sin(a));
      float alpha=clamp(texture2D(image,uv).a,0.,1.);
-     float rad=min(.011,amount*abs(1.-focus/d)) * mix(.28,1.,alpha);
+     float rad=min(CINEMA==1?.019:.011,amount*abs(1.-focus/d)) * mix(.28,1.,alpha);
      vec3 col=sampleLight(uv),bloom=vec3(0.);
      float n=1.;
-     for(int i=0;i<18;i++){
+     for(int i=0;i<TAPS;i++){
+       if(CINEMA==1 && rad<=pixel.y*.58)break;
        dir=m*dir;
-       float t=(float(i)+.5)/18.;
+       float t=(float(i)+.5)/float(TAPS);
        vec2 offset=dir*vec2(pixel.x/pixel.y,1.);
        if(rad>pixel.y*.58){
          vec2 p=uv+offset*sqrt(t)*rad;
          float weight=dist(p)<d*.982?.10:1.;
+         #if CINEMA
+           // Keep in-focus edges clean against defocused foregrounds and backgrounds.
+           float nd=dist(p);
+           float blurSample=amount*abs(1.-focus/nd);
+           weight=nd<d*.965?mix(.015,1.,smoothstep(rad*.16,rad*.74,blurSample)):1.;
+         #endif
+         #if CINEMA
+         // Prefilter each disc sample over its footprint. Leave the depth
+         // test at native resolution so fine in-focus edges survive the pull.
+         float lod=max(0.,log2(rad/(pixel.y*5.)));
+         vec4 sampleCol=textureLod(image,p,lod);
+         #else
          vec4 sampleCol=texture2D(image,p);
+         #endif
          col+=min(sampleCol.rgb,vec3(12.))*weight;
          alpha+=min(sampleCol.a,1.)*weight;
          n+=weight;
        }
+       #if !CINEMA
        bloom+=max(vec3(0.),sampleLight(uv+offset*(.001+t*t*.021))-1.8);
+       #endif
      }
      alpha/=n;
      float grad=exp(-2.5*pow(length((q-vec2(-.23,.23))*vec2(.85,1.06)),2.));
@@ -179,6 +296,10 @@ export function lens(r, w, h, grade) {
      bg+=vec3(.023,.014,.006)*exp(-5.*pow(length(q-vec2(.58,-.45)),2.));
      if(custom)bg=mix(horizon,q.y<0.?nadir:zenith,pow(abs(2.*q.y),.78));
      vec3 c=col/n+bg*(1.-alpha)+glow*bloom*.0033;
+     #if CINEMA
+       float soften=max(smoothstep(.0006,.006,rad),smoothstep(.15,1.5,max(c.r,max(c.g,c.b))));
+       if(soften<1.)c*=mix(contact(d,a),1.,soften);
+     #endif
      if(shafts>0. || caustics>0.){
        // Project the caustic field into world coordinates to prevent swimming during camera moves.
        float z=texture2D(depth,uv).r;
@@ -198,11 +319,19 @@ export function lens(r, w, h, grade) {
        float power=lobe*(.19+.47*ray+.34*tex)*exp(-2.2*base*base);
        c+=shafts*vec3(.019,.28,.36)*power*pow(uv.y,1.45)*(1.-exp(-d*.11));
      }
-     c*=light*(1.-.36*dot(q,q));
+     #if CINEMA
+       c=finishFilm(c,uv,q);
+     #else
+       c*=light*(1.-.36*dot(q,q));
+     #endif
      gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
+     #if CINEMA
+     gl_FragColor.rgb+=vec3((grain-.5)*grainLevel);
+     #else
      gl_FragColor.rgb+=vec3((grain-.5)*.013);
+     #endif
    }`,
   })
   const plane = new T.PlaneGeometry(2, 2)
@@ -216,12 +345,18 @@ export function lens(r, w, h, grade) {
       u.phase.value = phase
       u.light.value = light
       u.bounds.value.set(camera.near, camera.far)
+      u.projections.value.set(
+        1 / camera.projectionMatrix.elements[0],
+        1 / camera.projectionMatrix.elements[5],
+      )
       r.setRenderTarget(target)
       r.render(scene, camera)
+      halos?.draw()
       r.setRenderTarget(null)
       r.render(flat, cam)
     },
     dispose() {
+      halos?.dispose()
       target.dispose()
       shader.dispose()
       plane.dispose()

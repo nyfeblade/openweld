@@ -45,8 +45,60 @@ function audioEntry(config) {
     full('esds', 0, es),
   )
 }
-function mux(options, samples, keys, config, audio) {
+function chapterMetadata(chapters) {
+  if (!chapters?.length) return empty(0)
+  const items = chapters.map(({ time, title }) => {
+    const ticks = Math.round(time * 1e7),
+      label = text(title)
+    return concat(u32(Math.floor(ticks / 4294967296)), u32(ticks), Uint8Array.of(label.length), label)
+  })
+  return box('udta', full('chpl', 0x01000000, empty(4), Uint8Array.of(items.length), ...items))
+}
+
+// One timed text sample per active interval, with explicit empty samples for
+// silences. A separate clock preserves millisecond boundaries between frames.
+function textTrack(cues, seconds, language, height) {
+  const data = [],
+    durations = []
+  let at = 0
+  function append(t, value) {
+    const end = Math.round(t * 1000)
+    if (end <= at) return
+    const bytes = text(value)
+    data.push(concat(u16(bytes.length), bytes))
+    durations.push(end - at)
+    at = end
+  }
+  for (const c of cues) {
+    append(c.start, '')
+    append(c.end, c.text)
+  }
+  append(seconds, '')
+  const font = box('ftab', u16(1), u16(1), Uint8Array.of(5), text('Arial'))
+  const entry = box(
+    'tx3g',
+    empty(6),
+    u16(1),
+    empty(4),
+    Uint8Array.of(1, 255),
+    empty(4),
+    empty(8),
+    empty(4),
+    u16(1),
+    Uint8Array.of(0, Math.round(height * 0.046)),
+    u32(0xffffffff),
+    font,
+  )
+  const code = [...language].reduce((n, c) => (n << 5) | (c.charCodeAt(0) - 96), 0)
+  return { entry, clock: 1000, durations, language: code, data, offsets: [], counts: [] }
+}
+export function mux(options, samples, keys, config, audio) {
   const { width, height, frames, fps } = options
+  const subtitles =
+    options.captionMode === 'track' && options.captions?.length
+      ? textTrack(options.captions, frames / fps, options.language ?? 'eng', height)
+      : null
+  const chapters = chapterMetadata(options.chapters)
   const ftyp = box('ftyp', text('isom'), u32(512), text('isomiso2avc1mp41'))
   const mvhd = full(
     'mvhd',
@@ -59,7 +111,7 @@ function mux(options, samples, keys, config, audio) {
     empty(10),
     matrix,
     empty(24),
-    u32(audio ? 3 : 2),
+    u32((audio ? 3 : 2) + (subtitles ? 1 : 0)),
   )
   const dinf = box('dinf', full('dref', 0, u32(1), full('url ', 1)))
   const avc = box(
@@ -100,15 +152,27 @@ function mux(options, samples, keys, config, audio) {
       if (counts.at(-1)?.[1] !== end - first) counts.push([offsets.length, end - first, 1])
       for (let i = first; i < end; i++) {
         payload.push(data[i])
-        bytes += data[i].length
+        bytes += data[i].length ?? data[i].size
       }
     }
   }
+  if (subtitles) {
+    streams.push(subtitles)
+    subtitles.offsets.push(bytes)
+    subtitles.counts.push([1, subtitles.data.length, 1])
+    for (const d of subtitles.data) {
+      payload.push(d)
+      bytes += d.length
+    }
+  }
+  if (bytes > 1500 * 1024 * 1024) throw Error('Movie exceeds 1,500 MB. Reduce resolution or split the cut.')
   function metadata(offset) {
     return box(
       'moov',
       mvhd,
-      ...streams.map(({ clock, delta, entry, offsets, counts, data }, i) => {
+      chapters,
+      ...streams.map(({ clock, delta, entry, offsets, counts, data, durations, language }, i) => {
+        const sound = i > 0 && !durations
         const tkhd = full(
           'tkhd',
           7,
@@ -117,26 +181,37 @@ function mux(options, samples, keys, config, audio) {
           empty(4),
           u32(frames),
           empty(12),
-          u16(i ? 256 : 0),
+          u16(sound ? 256 : 0),
           empty(2),
           matrix,
           u32(i ? 0 : width * 65536),
           u32(i ? 0 : height * 65536),
         )
-        const duration = delta * data.length
-        const mdhd = full('mdhd', 0, empty(8), u32(clock), u32(duration), u16(0x55c4), empty(2))
-        const hdlr = full('hdlr', 0, empty(4), text(i ? 'soun' : 'vide'), empty(12), text('OpenWeld\0'))
-        const header = i ? full('smhd', 0, empty(4)) : full('vmhd', 1, empty(8))
+        const duration = durations ? Math.round((frames * clock) / fps) : delta * data.length
+        const mdhd = full('mdhd', 0, empty(8), u32(clock), u32(duration), u16(language ?? 0x55c4), empty(2))
+        const hdlr = full(
+          'hdlr',
+          0,
+          empty(4),
+          text(durations ? 'sbtl' : i ? 'soun' : 'vide'),
+          empty(12),
+          text('OpenWeld\0'),
+        )
+        const header = durations ? full('nmhd', 0) : i ? full('smhd', 0, empty(4)) : full('vmhd', 1, empty(8))
         const stsd = full('stsd', 0, u32(1), entry)
-        const stts = full('stts', 0, u32(1), u32(data.length), u32(delta))
+        const stts = durations
+          ? full('stts', 0, u32(data.length), ...durations.map((d) => concat(u32(1), u32(d))))
+          : full('stts', 0, u32(1), u32(data.length), u32(delta))
         const stsc = full('stsc', 0, u32(counts.length), ...counts.flat().map(u32))
-        const stsz = full('stsz', 0, empty(4), list(data.map((b) => b.length)))
+        const stsz = full('stsz', 0, empty(4), list(data.map((b) => b.length ?? b.size)))
         const stss = i ? empty(0) : full('stss', 0, list(keys))
         const stco = full('stco', 0, list(offsets.map((b) => b + offset)))
         const stbl = box('stbl', stsd, stts, stss, stsc, stsz, stco)
         const mdia = box('mdia', mdhd, hdlr, box('minf', header, dinf, stbl))
         const delay = Math.max(0, Math.min(2112, duration - Math.ceil((frames * clock) / fps)))
-        const edit = i ? box('edts', full('elst', 0, u32(1), u32(frames), u32(delay), u32(65536))) : empty(0)
+        const edit = sound
+          ? box('edts', full('elst', 0, u32(1), u32(frames), u32(delay), u32(65536)))
+          : empty(0)
         return box('trak', tkhd, edit, mdia)
       }),
     )
@@ -153,10 +228,10 @@ export async function canScore() {
   }
 }
 async function soundtrack(options, check) {
-  if (!options.sound || options.sound === 'off') return null
+  if (!options.pcm && (!options.sound || options.sound === 'off')) return null
   if (!(await canScore()))
     throw Error('AAC audio is unavailable here. Choose Silent or export in a browser with AAC encoding.')
-  const pcm = options.sound === 'studio' ? mix(options.plan).audio : renderScore(options),
+  const pcm = options.pcm ?? (options.sound === 'studio' ? mix(options.plan).audio : renderScore(options)),
     data = []
   let config, err
   const encoder = new AudioEncoder({
@@ -201,6 +276,11 @@ async function soundtrack(options, check) {
     if (encoder.state !== 'closed') encoder.close()
   }
 }
+export async function printMovie(options, picture, check) {
+  const audio = await soundtrack(options, check)
+  return mux(options, picture.samples, picture.keys, picture.config, audio)
+}
+
 export async function encodeFilm(film, { progress = () => {}, cancelled = () => false } = {}) {
   if (!globalThis.VideoEncoder)
     throw Error('MP4 export needs a WebCodecs browser with H.264 support. Try a current Chrome browser.')
@@ -212,7 +292,7 @@ export async function encodeFilm(film, { progress = () => {}, cancelled = () => 
     framerate: fps,
     bitrate: Math.min(
       64000000,
-      Math.floor((290e6 * 8 * fps) / frames),
+      Math.floor(((film.options.pcm ? 1250e6 : 290e6) * 8 * fps) / frames),
       Math.ceil(width * height * fps * 0.415),
     ),
     latencyMode: 'realtime',
@@ -245,7 +325,9 @@ export async function encodeFilm(film, { progress = () => {}, cancelled = () => 
   function check() {
     if (failure) throw failure
     if (cancelled()) throw new DOMException('Cancelled', 'AbortError')
-    if (bytes > 350 * 1024 * 1024) throw Error('Movie exceeds 350 MB. Reduce duration or resolution.')
+    const maxMB = film.options.pcm ? 1450 : 350
+    if (bytes > maxMB * 1024 * 1024)
+      throw Error('Movie exceeds ' + maxMB + ' MB. Reduce duration or resolution.')
   }
   try {
     const audio = await soundtrack(film.options, check)
@@ -257,9 +339,11 @@ export async function encodeFilm(film, { progress = () => {}, cancelled = () => 
         check()
       }
       // Match the audio clock at the start of each encoded frame. Retain endpoint poses for legacy turntables.
-      const canvas = film.draw(
-        film.options.mode === 'director' ? i / (fps * film.options.seconds) : i / (frames - 1),
-      )
+      const canvas = film.frameAt
+        ? await film.frameAt(i)
+        : (film.frame ?? film.draw)(
+            film.options.mode === 'director' ? i / (fps * film.options.seconds) : i / (frames - 1),
+          )
       const frame = new VideoFrame(canvas, { timestamp: Math.round((1e6 * i) / fps), alpha: 'discard' })
       try {
         encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 })

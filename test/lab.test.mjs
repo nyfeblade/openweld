@@ -202,3 +202,60 @@ test('game state transitions drive sounds and visibility', () => {
   assert.equal(state.visibility.get('door'), false)
   assert.equal(state.message, 'Go')
 })
+
+import { irradiance } from '../src/lab/irradiance.js'
+import { build, dispose, exportAsset } from '../src/engine.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { examples } from '../src/node.js'
+test('horizon transfer distinguishes exposed sky, blocked sun and warm secondary light', async () => {
+  const heights = new Float32Array(121)
+  for (let i = 0; i < 11; i++) heights[11 * i + 6] = 5
+  const albedo = Float32Array.from({ length: 363 }, (_, i) => [0.7, 0.12, 0][i % 3])
+  const args = { width: 11, depth: 11, heights, sun: [1, 0.35, 0], albedo }
+  const dark = irradiance({ ...args, bounces: 0 })
+  const lit = irradiance(args)
+  assert.equal(lit.direct[60], 0)
+  assert.equal(lit.direct[62], 1)
+  assert.ok(lit.sky[60] < lit.sky[61])
+  assert.equal(dark.bounce[180], 0)
+  assert.ok(lit.bounce[180] > lit.bounce[181] && lit.bounce[181] > lit.bounce[182])
+  assert.throws(() => irradiance({ ...args, sun: [1, 0, 1] }))
+  assert.throws(() => irradiance({ ...args, bounces: 8 }))
+  const scene = applyOps(stage(), [
+    {
+      op: 'add',
+      node: {
+        kind: 'mesh',
+        id: 'Baked',
+        mat: 'Porcelain',
+        geo: { type: 'terrain', segments: 32, lighting: { sun: [1, 0.25, 0] } },
+      },
+    },
+  ])
+  const model = build(scene)
+  try {
+    const { hero, Baked } = model.objects
+    assert.ok(Baked.material.vertexColors && !hero.material.vertexColors)
+    const colors = Baked.geometry.attributes.color
+    assert.equal(colors.count, 33 * 33)
+    assert.ok(colors.array.every((v) => v >= 0 && v <= 1) && colors.array.some((v) => v < 0.9))
+    const file = await exportAsset(model, 'glb')
+    const glb = await new GLTFLoader().parseAsync(file.buffer, '')
+    const loaded = glb.scene.getObjectByName('Baked')
+    assert.ok(loaded.material.vertexColors)
+    assert.deepEqual(loaded.geometry.attributes.color.array, colors.array)
+    assert.ok(!glb.scene.getObjectByName('hero').material.vertexColors)
+  } finally {
+    dispose(model)
+  }
+})
+
+test('the built-in soundscape opens as independent, editable Foley tracks', () => {
+  const session = examples.breakwater()
+  const plan = compile(session)
+  assert.equal(plan.tracks.length, 17)
+  assert.equal(plan.seconds, 28)
+  assert.ok(plan.tracks.some((t) => t.cues.some((q) => q.kind === 'foley' && q.path)))
+  session.production.tracks.length = 0
+  assert.equal(examples.breakwater().production.tracks.length, 17)
+})

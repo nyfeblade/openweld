@@ -1,3 +1,6 @@
+import { quartet } from './band/quartet.js'
+import { trio, playTrio } from './band/trio.js'
+import { acidBreaks, afterimage } from './breakcore.js'
 import { assert, clamp, round, track, cue } from './plan.js'
 import { random } from './synth.js'
 import { designs } from './patch.js'
@@ -21,6 +24,9 @@ const qualities = {
   m7b5: [0, 3, 6, 10],
 }
 export const styles = {
+  quartet,
+  trio,
+  breakcore: afterimage,
   tides: {
     name: 'Glass Tides',
     bpm: 94,
@@ -107,7 +113,7 @@ export const styles = {
   },
 }
 export const formNames = ['intro', 'verse', 'lift', 'hook', 'break', 'outro']
-const pitch = (n, transpose) => {
+export const pitch = (n, transpose) => {
   const m = typeof n === 'string' && /^([A-G])([#b]?)(.*)$/.exec(n)
   assert(m && Object.hasOwn(qualities, m[3]), 'Choose a chord such as C, Fmaj9, Am7, Bb or D7sus4')
   const pitchClass =
@@ -120,7 +126,7 @@ const pitch = (n, transpose) => {
 }
 const near = (n, k) => n + 12 * Math.round((k - n) / 12)
 // Select a close inversion that moves the inner voices as little as possible.
-function voicing({ root, intervals }, last) {
+export function voicing({ root, intervals }, last) {
   const tones = intervals.length > 4 ? intervals.slice(1) : intervals
   let best,
     cost = Infinity
@@ -246,14 +252,17 @@ const bridge = [
 ]
 export function compose(opts = {}) {
   const { style = 'tides', transpose = 0, seed = 767, energy = 1, humanize = 1 } = opts
-  assert(Object.hasOwn(styles, style), 'Choose tides, lantern or vector')
+  assert(Object.hasOwn(styles, style), 'Choose tides, lantern, vector, breakcore, quartet or trio')
   const def = styles[style],
     { bpm = def.bpm, swing = def.swing, form = def.form, chords = def.chords, motif } = opts
   const soft = style === 'lantern',
     drive = style === 'vector'
   assert(
-    Array.isArray(form) && form.length && form.length <= 8 && form.every((k) => formNames.includes(k)),
-    'Choose 1–8 four-bar sections',
+    Array.isArray(form) &&
+      form.length &&
+      form.length <= (['trio', 'quartet'].includes(style) ? 16 : 8) &&
+      form.every((k) => formNames.includes(k) || (['trio', 'quartet'].includes(style) && k === 'solo')),
+    'Choose 1–8 four-bar sections or up to 16 for trio or quartet',
   )
   assert(
     [bpm, energy, swing, transpose, seed, humanize].every(Number.isFinite) &&
@@ -296,6 +305,41 @@ export function compose(opts = {}) {
     seconds = round(bars * 4 * beat),
     rand = random(seed)
   assert(seconds <= 180, 'Choose fewer sections or a higher tempo for a 180 second edit')
+  if (['trio', 'quartet'].includes(style))
+    return playTrio(
+      {
+        style,
+        bpm,
+        form,
+        seed,
+        humanize,
+        energy,
+        swing,
+        transpose,
+        rand,
+        motif,
+        custom: opts.chords ? harmony : null,
+        grit: opts.grit,
+      },
+      (s) => pitch(s, transpose),
+      voicing,
+    )
+  if (style === 'breakcore')
+    return acidBreaks({
+      bpm,
+      seed,
+      beat,
+      bars,
+      seconds,
+      form,
+      harmony,
+      motif,
+      transpose,
+      energy,
+      swing,
+      humanize,
+      rand,
+    })
   const tracks = []
   function lane(id, name, gain, send, other = {}) {
     const t = track('score_' + id, name, [], { gain, send, ...other })

@@ -1,5 +1,7 @@
+import { performanceLayer } from './acting.js'
 import { reflection } from './water.js'
-import { cameraAt, defaultShot, defaultGrade } from './director.js'
+import { shutterTimes } from './cinema.js'
+import { cameraAt, defaultShot, defaultGrade, focusDistance } from './director.js'
 import { direction, compile } from './studio/plan.js'
 import { emitters } from './studio/particles.js'
 import { drawGraphics } from './studio/design.js'
@@ -53,6 +55,7 @@ export async function openFilm(doc, opts = {}) {
     opts = {
       mode: preset.mode,
       seconds: preset.seconds,
+      fps: preset.mode === 'director' && preset.grade?.cinema ? 24 : 30,
       ...(opts.mode && opts.mode !== preset.mode ? {} : { clip: preset.clip }),
       ...opts,
     }
@@ -175,9 +178,11 @@ export async function openFilm(doc, opts = {}) {
           }),
       )
     }
+    const voices = new Map()
+    let performance = performanceLayer(options.plan, model, voices)
     let cameraKeys = preset?.shots
     let current
-    function draw(t, live) {
+    function draw(t, live, pass) {
       t = T.MathUtils.clamp(t, 0, 1)
 
       let { shot, index, u, p } = direction(mode, t, parts.length)
@@ -216,14 +221,17 @@ export async function openFilm(doc, opts = {}) {
         }
         model.root.updateMatrixWorld(true)
       }
+      performance?.(t * options.seconds)
       live?.pose?.(model)
-      let focus = 1
+      let focus = 1,
+        lensKey
       if (directed) {
         const k =
           live?.camera ??
           cameraAt(cameraKeys, t * options.seconds, defaultShot(field, target.toArray()), (id) =>
             model.objects[id]?.getWorldPosition?.(vec()).toArray(),
           )
+        lensKey = k
         target.fromArray(k.aim)
         field = k.field
         yaw = (k.yaw * Math.PI) / 180
@@ -331,19 +339,35 @@ export async function openFilm(doc, opts = {}) {
       camera.setViewOffset(w, h, (0.5 - x) * w, (0.5 - y) * h, w, h)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld(true)
-      lights.update(t, target, Math.max(field * 1.32, start.size * 0.85))
+      lights.update(
+        t,
+        target,
+        grade?.cinema ? Math.max(field * 2.4, distance * 1.6) : Math.max(field * 1.32, start.size * 0.85),
+      )
       particles?.draw(t * options.seconds, camera)
       water?.update(t * options.seconds)
-      fx.render(scene, camera, distance * focus, blur, t, exposure)
+      const focal = lensKey
+        ? focusDistance(lensKey, distance, (id) => {
+            const o = model.objects[id]
+            return o?.isObject3D ? -o.getWorldPosition(vec()).applyMatrix4(camera.matrixWorldInverse).z : null
+          })
+        : distance * focus
+      fx.render(scene, camera, focal, blur, t, exposure)
       ctx.save()
+      if (pass) ctx.globalAlpha = 1 / (pass.index + 1)
       ctx.drawImage(r.domElement, 0, 0, 1920, 1080)
+      ctx.globalAlpha = 1
+      if (pass && !pass.last) {
+        ctx.restore()
+        return canvas
+      }
       const points = anchors.map((a, i) => {
         const p = model.objects[parts[i].id].localToWorld(a.clone()).project(camera)
         return { x: (p.x + 1) * 960, y: (1 - p.y) * 540 }
       })
       if (!directed && options.labels !== false)
         titles(ctx, { title, parts, points, slots, shot, index, u, p, t, mode, watch })
-      if (options.plan && !live) drawGraphics(ctx, options.plan, t * options.seconds)
+      if (options.plan && !live) drawGraphics(ctx, options.plan, pass?.time ?? t * options.seconds)
       ctx.fillStyle = 'rgba(1,5,7,' + (1 - alpha) + ')'
       ctx.fillRect(0, 0, 1920, 1080)
       ctx.restore()
@@ -351,12 +375,26 @@ export async function openFilm(doc, opts = {}) {
     }
     return {
       draw,
+      frame(t) {
+        if (!directed || !grade?.shutter || grade.samples === 1) return draw(t)
+        const seconds = options.seconds,
+          time = t * seconds
+        const sample = shutterTimes(cameraKeys, time, seconds, options.fps, grade.shutter, grade.samples ?? 3)
+        sample.forEach((v, index) =>
+          draw(v / seconds, null, { index, last: index === sample.length - 1, time }),
+        )
+        return canvas
+      },
       close,
       canvas,
       options,
       scene,
       camera,
       model,
+      setPerformance(plan, audioChanged = true) {
+        if (audioChanged) voices.clear()
+        performance = performanceLayer(plan, model, voices)
+      },
       setShots(keys) {
         cameraKeys = keys
       },

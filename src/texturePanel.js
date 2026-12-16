@@ -1,3 +1,21 @@
+import { surfaceMaps } from './realism/surface.js'
+import { pngURI } from './realism/transfer.js'
+import { bakedMaps } from './realism/weather.js'
+function generatedMaps(m, size, g) {
+  if (!m.surface) return bake(m.finish, m.amount)
+  const maps = bakedMaps(g) || surfaceMaps({ ...m.surface, ...(size ? { size } : {}) })
+  const image = (key) => {
+    if (!size || maps.size === size) return pngURI(maps[key], maps.size, m.flipY !== false)
+    const scale = maps.size / size, thumb = new Uint8ClampedArray(size * size * 4)
+    for (let i = 0; i < size * size; i++) {
+      const k = (Math.floor(i / size) * maps.size + i % size) * scale * 4
+      thumb.set(maps[key].subarray(k, k + 4), i * 4)
+    }
+    return pngURI(thumb, size, m.flipY !== false)
+  }
+  const orm = image('orm')
+  return { map: image('base'), normalMap: image('normal'), aoMap: orm, roughnessMap: orm, metalnessMap: orm }
+}
 import { bake, finishes } from './finish.js'
 import { geometry } from './engine.js'
 export const channels = {
@@ -32,9 +50,28 @@ function pair(name, field, v) {
     '</div>'
   )
 }
-export function texturePanel(m, n, shared) {
-  const tile = m.finish && m.finish !== 'Plain' ? bake(m.finish, m.amount) : {}
+export function texturePanel(m, n, shared, g) {
+  const tile = m.surface
+    ? generatedMaps(m, 128, g)
+    : m.finish && m.finish !== 'Plain'
+      ? bake(m.finish, m.amount)
+      : {}
   let html =
+    '<button class="border" data-do="surface">Layered surface…</button>' +
+    (n?.geo ? '<button class="border" data-do="atlas">UV atlas &amp; weathering…</button>' : '') +
+    (g?.userData.atlas
+      ? '<small>' + g.userData.atlas.charts + ' charts · ' + (100 * g.userData.atlas.coverage).toFixed(1) +
+        '% UV coverage</small><button class="border" data-do="removeAtlas">Remove atlas</button>'
+      : '') +
+    (n?.geo ? '<button class="border" data-do="detailBake">Bake mesh detail…</button>' : '') +
+    (m.detailBake
+      ? '<p>Projected ' +
+        Number(m.detailBake.hits) +
+        ' texels · ' +
+        Number(m.detailBake.misses) +
+        ' missed</p>'
+      : '') +
+    (m.surface ? '<button class="border" data-do="removeSurface">Remove surface</button>' : '') +
     '<button class="border" data-do="loadset">Apply texture set…</button><div class="line"><label>Finish</label>' +
     picker('finish', finishes, m.finish || 'Plain') +
     '</div>'
@@ -67,7 +104,7 @@ export function texturePanel(m, n, shared) {
     '</div><small>Drop maps above or click a slot. ƒ indicates a generated texture.</small>'
   if (n?.geo) {
     html +=
-      '<div class="line"><label>UVs</label>' +
+      '<div class="line"><label>' + (n.geo.atlas ? 'Source UVs' : 'UVs') + '</label>' +
       picker(
         'project',
         ['Original', 'xy', 'xz', 'yz', 'spherical', 'cylindrical'],
@@ -77,15 +114,16 @@ export function texturePanel(m, n, shared) {
   }
   return (
     html +
+    (n?.geo?.atlas?.weather ? '' :
     pair('Repeat', 'repeat', m.repeat || [1, 1]) +
     pair('Offset', 'offset', m.offset || [0, 0]) +
     '<div class="line"><label>Angle °</label>' +
     number('rotation', m.rotation || 0, 1) +
-    '</div><div class="line"><label>Normal gain</label>' +
-    number('normalGain', m.normalGain ?? 1, 0.05) +
     '</div><div class="line"><label>Flip V</label><input type="checkbox" data-tex-field="flipY"' +
     check(m.flipY !== false, 'checked') +
-    '></div>' +
+    '></div>') +
+    '<div class="line"><label>Normal gain</label>' +
+    number('normalGain', m.normalGain ?? 1, 0.05) + '</div>' +
     (n?.geo
       ? '<button data-do="uvguide" class="border">Export UV layout</button><button data-do="maps" class="border">Export texture maps</button>'
       : '')
@@ -150,18 +188,37 @@ export async function readHeight(url) {
 
 // Keep the original image bytes for uploads. Procedural slots are already
 // baked to PNG by the same code that drives the viewport.
-export function materialFiles(id, m) {
-  const generated = bake(m.finish, m.amount)
+export function materialFiles(id, m, g) {
+  const generated = generatedMaps(m, undefined, g)
   const files = {},
     recipe = { ...m }
   for (const key of slots) {
     const url = m[key] || generated[key]
     if (!url) continue
+    if (m.surface && !m[key]) continue
     const ext = url.split(';')[0].split('/')[1]
     if (!['png', 'jpeg', 'webp'].includes(ext)) throw Error('Expected an embedded texture')
     const name = id + '-' + key + '.' + ext
     files[name] = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))
     recipe[key] = name
+  }
+  if (m.surface) {
+    for (const [key, suffix] of [
+      ['map', 'base'],
+      ['normalMap', 'normal'],
+      ['aoMap', 'orm'],
+    ])
+      files[id + '-' + suffix + '.png'] = Uint8Array.from(atob(generated[key].split(',')[1]), (c) =>
+        c.charCodeAt(0),
+      )
+  }
+  if (bakedMaps(g)) {
+    recipe.atlas = bakedMaps(g).report
+    recipe.roughness ??= m.roughnessMap ? .42 : 1
+    recipe.metalness ??= m.metalnessMap ? .06 : 1
+    recipe.map ??= id + '-base.png'
+    recipe.normalMap ??= id + '-normal.png'
+    for (const slot of ['roughnessMap', 'metalnessMap', 'aoMap']) recipe[slot] ??= id + '-orm.png'
   }
   if (!Object.keys(files).length) throw Error('Choose a finish or add a map first')
   files[id + '-material.json'] = new TextEncoder().encode(JSON.stringify(recipe, null, 2))
@@ -184,6 +241,7 @@ export async function readSet(file) {
   const mat = { color: '#ffffff', finish: 'Plain' }
   for (let k of [
     'color',
+    'surface',
     'roughness',
     'metalness',
     'clearcoat',

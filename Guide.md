@@ -2,9 +2,62 @@
 
 OpenWeld is a local 3D authoring studio with a versioned JSON scene format. An agent can read a scene, change it in one transaction, evaluate poses, inspect rendered images and export the result. The editor and the agent use the same geometry and motion code. No login, API key, cloud renderer or bundled language model is involved.
 
+## CAD parts and drawings
+
+Choose **CAD parts** on the left of the 3D workspace. Start with a blank scene for a new assembly. The sketch uses millimetres in local XY and extrudes along positive Z. One millimetre equals one viewport unit. CAD coordinates [X, Y, Z] map to scene [X, Z, −Y].
+
+1. Choose a centred rectangle, a circle or a polygon. For polygons, **Draw points** starts a new outline. Click around its perimeter, then close the profile. Edit exact XY coordinates in the list. Omit the closing vertex.
+2. Click in the sketch to drill through the part. Each row gives X, Y and diameter. Use up to 64 holes, clear of each other and the edge. Origin and depth are in mm.
+3. **Build solid** creates a selectable part. Reopen **CAD parts** and select its name to change the dimensions. The saved project contains the profile, local volume in mm³, surface area in mm² and a display mesh. Save the project JSON to retain the editable profile.
+4. **Profile DXF** saves the flat local contour, round holes and optional dimensions. Disable **Include dimensions** for clean geometry. **Part STEP** exports a single part. The main export menu offers **STEP assembly** for a scene of dimensioned parts. STEP uses analytic solids with placement and finish colours. Rebuild after direct mesh edits. Change dimensions instead of applying non-uniform scale.
+
+Open a STEP, STP, IGES or IGS file through **Open / import**. OpenWeld tessellates the available surfaces for viewing, transforms, animation and mesh exports. The tree follows the component groups and colours supplied by the reader. Original feature history and constraints are unavailable. Save as OpenWeld JSON to keep scene changes. OpenWeld embeds the original exchange file in the project and returns it byte-for-byte for unchanged assemblies in their original format. For STEP files with one uniquely matched closed solid per imported body, you can also move, rotate or uniformly scale the components, combine them with new parts and export STEP again. This creates a flat list of solids. Ambiguous matches, directly edited meshes and mixed surface assemblies cannot be rebuilt this way. There is no IGES writer for changed geometry.
+
+```sh
+node agent.mjs init mount.json blank
+node agent.mjs cad mount.json '{"action":"part","name":"Plate","profile":{"shape":"rectangle","width":96,"height":56,"radius":6,"depth":6,"holes":[[0,0,24]]}}'
+node agent.mjs cad mount.json '{"action":"part","name":"Collar","position":[0,0,6],"profile":{"shape":"circle","diameter":36,"depth":12,"holes":[[0,0,24]]}}'
+node agent.mjs cad mount.json inspect
+node agent.mjs export mount.json Mount.step
+node agent.mjs export mount.json Plate.dxf '{"part":"Plate"}'
+node agent.mjs import reopened.json Mount.step
+```
+
+Use `openweld_cad` with `action` set to `inspect` or `part`. Supply the current `revision` on edits. Include `id` only to replace an existing profile. Supply polygon vertices as `points`, for example `[[0,0],[40,0],[30,20],[0,20]]`. For `openweld_export` use `name` with the desired extension, optional `part` and optional `dimensions` for DXF.
+
+
 ## Realism review
 
 Try the examples **Midnight · Anglerfish** or **OpenWeld · Prism** from the project menu. Press `/` for command search. Drag a panel edge to resize it or double-click to reset. Choose **Realism review** for the selected project. **Plan** suggests modeling steps, **Review views** inspects the current scene, and **Run repairs** stores the brief and applies compatible changes in one undo step. A selected mesh supplies a default close-up when the saved brief has no focus.
+
+### Feline reconstruction
+
+Open **Photo fit → Build feline head**, or choose **Feline reconstruction** in the project menu. You can start with an empty scene. Reconstructing creates a separate preview. **Open result** replaces the active scene in one undo step. The project contains all the photos, including check views. Keep a copy before sharing.
+
+1. Choose two to eight cropped photos. Keep two or more fit views with different angles. Mark at least six fixed points in each photo and five in common. Use the four eye corners, the bottom of the nose and the two nostrils first. Add the chin, centre of the upper lip and whisker pads where visible. Left and right follow the picture. Choose an outward direction under **Outline** and click where a straight line with that normal touches the skull. Skip the ears and whiskers.
+2. Estimate yaw and pitch. Positive yaw puts the camera on the right. Positive pitch looks down. The eye corners initialise roll and scale. **Track from previous** uses a local image pyramid with forward and reverse checks. Review amber suggestions and replace them by clicking. The tracker is intended for nearby frames. Large pose changes need manual marks.
+3. Mark upper and lower lids, pupils and ear positions for individual expressions. **Trace** accepts extra points along each eyelid from the inner corner toward the outer one. Exclude the corners. A traced lid overrides its single midpoint. **Check only** registers a camera on the shared head in the first pose. Check frames do not drive the common shape, expressions or colour solve.
+4. Choose **Reconstruct**. A feline anatomical prior supplies the initial surface. The solver triangulates shared points, jointly adjusts the cameras and shape, updates silhouette contacts and rejects uphill steps. It estimates exposure, blends visible colours into one coat, and uses local contrast to guide strand direction. The static groom includes a gravity bend. Pinna shape, lid openings, iris colour and pupil position can vary across exposures. **Refine colour** tests bounded colour corrections against fresh renders of the fit views. It keeps only improvements in combined tone and edge agreement.
+5. Compare the matched views and orbit the head. **Clay** removes colour and hair. **Edge differences** highlights local gradient discrepancies. The report includes landmark and outline errors in pixels, fit history, and the current matched image correlations. The measurements describe the annotated shape controls and the rendered pixels. They do not measure identity. Pose changes, focus and lighting affect scores. Unseen surface depth and colour are estimates.
+6. Adjust **Shape, eyes and fur** and reconstruct again. Signed shape controls act relative to the fit. The new scene contains the head, nose and mouth, whiskers, ears, eyelid rims, irises, corneas and cameras. The expression controls use relative vertex and pigment changes. The matched preview uses a soft lighting rig and models reflections on a spherical tear film. Other viewports may light the scene differently. Projects with many large references can exceed browser storage limits. Use **Save project** for a local file.
+
+### Photo fit
+
+Select an unskinned mesh in a still pose and choose **Photo fit** in the left sidebar. The fit works locally. Saving a project with references embeds the photos in its JSON, including when that project is shared. A GLB export omits the photos, measurements and procedural coat.
+
+1. Frame the subject and choose **Add photo**. Under **Landmarks and contours**, click a stable feature in the model to create a pin. Click the corresponding point in the photo. Each pin refers to a vertex, so keep the topology fixed after marking it.
+2. Adjust yaw, pitch and roll in degrees to approximate the next camera. Select an existing pin by name to mark the same point in another photo. Use six or more well-spaced, visible points per view. Skip occluded features. A contour mark constrains the outermost extent of the selected mesh in the indicated direction. Use it on the outside silhouette, avoiding concave edges and fur tips.
+3. Choose **Fit cameras & shape**. One view registers a camera and preserves the current shape. For a common shape, use at least two fit photos from different angles with four or more shared points and sufficient parallax. New projects use up to 24 named morph targets from the selected mesh. The shape weights apply to all meshes sharing these names. Meshes without targets support registration and sparse reconstruction. Work on an unkeyed pose because animation keys can override the fitted rest weights.
+4. Enable **Check only** for a view to exclude it from the shared shape, triangulation and subsequent colour sampling. Its own pins still register the camera and any configured expression controls. Those fitted parameters limit how much the check can tell you about anatomical accuracy.
+5. Compare the neutral and fitted projections with **Before fit**, **Errors** and **Overlay**. White rings and bars mark observations. The coloured dots show where the model lands. The table reports unweighted root mean square distances in source pixels for fixed points, moving points and contour tangents separately. Contours use signed distances along the specified normal. The solve discounts outliers and uses prior constraints, so individual errors can increase.
+6. For an indexed mesh with an embedded diffuse texture, **Sample colour & light** estimates a directional light and blends smoothed colour corrections into visible vertices. It replaces vertex colours on that mesh when saved. Re-sample after changing pins or excluding a photo, then save and reopen to view the correction. Shadows and highlights may affect estimates. **Save to project** records the change in undo history. Save a project copy to keep it on disk.
+
+**Agent use.** Run a read-only fit of a project with saved pins using `node agent.mjs realism scene.json '{"action":"photoFit","photoIndex":0}' comparison.png`. The same arguments work with `openweld_realism`. The index starts at zero. Set `proof` to `false` for a numerical run without a browser and `detail` to `true` for per-point deviations and sparse 3D positions. Applying a fit requires `commit` set to `true` and the current `revision`. Only geometry weights and fitted camera data change. Colour sampling is available in the editor.
+
+**Authoring.** The scene's `portrait` section holds a local frame, a list of positive and optional negative morph name pairs, mesh vertex indices and observations for up to twelve views. The solver uses perspective cameras, a shared bounded shape and per-view mobile features. Camera seeds contain yaw, pitch, roll, horizontal and vertical offsets, image width at the frame origin and camera distance. All lengths are in local frame units. A point observation uses top-left pixel coordinates and an optional confidence weight. A named subset such as `"focus":{"name":"Muzzle","points":["Nose","Mouth","Chin"]}` reports its error separately. That subset does not change the observation weights. Moving points use `mobile` and `articulation` entries in each view. The fitted 3D points are ray intersections in scene coordinates. Scale comes from the starting model.
+
+The feline controls in `src/realism/feline.js` expect a compatible head in a common local frame with the muzzle along positive Z and Y up. Nose, jaw, ear and lid controls have separate influence masks. Eye construction uses an inset iris with a refracting cornea. Optional `fur.fibre` values for `undercoat`, `clump` and `scattering` range from 0 to 1. The viewport and Photo modes approximate directional single scattering on individual strands. Other renderers may use a simpler material.
+
 
 ### For agents
 
@@ -132,7 +185,18 @@ Generate repeatable landscapes, trees and set dressing in **Generate**. Save a r
 ]
 ```
 
-`terrain` builds a Y-up height field. `arbor` builds tapered branching forms. `scatter` accepts field, street, shoal and ring patterns with `min` and `max` scales, a `region` and a source geometry. Try Patina, Oxidized iron, Fingerprint or Crackle glaze finishes. Director `grade` supports `shafts` and `caustics` from 0–4, `drift` from 0–1 and `shadows:false`. These lighting effects appear in the film render.
+`terrain` builds a Y-up height field. Try **Lit terrain** in the Production lab. For static landscapes set `geo.lighting` to `{"sun":[0.7,0.22,-1],"strength":0.8,"albedo":[0.42,0.32,0.17],"bounces":2}`. The terrain bakes horizon occlusion, sun visibility and diffuse color transfer into vertex colors for GLB. Use a positive sun Y, linear RGB reflectance and strength in 0–1, and zero to four bounces. The calculation considers only this height field in local coordinates. Other meshes and animated lights require runtime shading. `arbor` builds tapered branching forms. `scatter` accepts field, street, shoal and ring patterns with `min` and `max` scales, a `region` and a source geometry. Try Patina, Oxidized iron, Fingerprint or Crackle glaze finishes. Director `grade` supports `shafts` and `caustics` from 0–4, `drift` from 0–1 and `shadows:false`. These lighting effects appear in the film render.
+
+**Surveyed and eroded terrain** uses the same terrain geometry and lighting controls. Supply `elevation` as a flat list of (segments + 1) squared samples in scene units, row-major from negative Z to positive Z with X changing fastest. The grid replaces the noise height. Use `erosion` with either source. Heights, rainfall depth and horizontal distances must use the same units. The following recipe applies 16 passes of erosion and one bounce of static lighting.
+
+```json
+{"op":"add","node":{"kind":"mesh","id":"Valley","mat":"Porcelain","geo":{"type":"terrain","size":[220,200],"segments":128,"relief":38,"span":65,"seed":75,"erosion":{"iterations":16,"rain":0.034,"capacity":1.29,"abrasion":0.21,"talus":0.94,"creep":0.1},"lighting":{"sun":[0.62,0.55,-1],"bounces":1}}}}
+```
+
+The solver routes rainfall along the steepest of eight directions, transports sediment, deposits material as capacity drops and settles loose slopes. Use 0–128 iterations and at most 67,108,864 cell passes. Rain ranges from zero to the larger grid interval, capacity from 0–4, abrasion from 0–1 and creep from 0–0.2. Talus is the nonnegative rise over run at which slopes start to relax. Inspect the resulting silhouette at your delivery resolution. The solver is a visual model for art direction.
+
+For offline processing, `src/lab/erosion.js` exports `decodeTerrain(pixels, width, depth)` for Terrarium RGB or RGBA bytes and `erode(heights, width, depth, {dx, dz, ...options})` for rectangular grids up to 4,194,304 samples. Output includes a new height field in `elevation`, per-cell accumulated flow in `runoff` and packed linear `rgba` bytes. Red and green store the X and Z surface normal components remapped to 0–1. Blue stores flow on a log scale and alpha encodes multiscale convexity. The maximum terrain mesh resolution is 512 segments. Resample larger sources for the editable mesh, keeping a dense texture for shading. Keep source licenses and credits with the project.
+
 
 For a drop test in a blank project, use **Simulate → Bake simulation**. The equivalent batch follows.
 
@@ -156,6 +220,42 @@ Choose the `echoes` template and open **Play**. Move with the arrow keys, WASD, 
 ### Pair a browser
 
 Start the downloaded app with its launcher. From the local project menu, choose **Pair with GitHub Pages → Pair and open**. This grants the hosted OpenWeld editor read and write access to the current project. A new tab loads the same scene through a message channel between the two tabs. Keep the local tab open and point your agent at the same project file. Revision conflicts pause synchronization. Choose **Stop sharing** to disconnect. The local app still runs MCP, file access and updates. No cloud account or hosted relay is required. Only pair with a hosted editor you trust.
+
+## Cinema
+
+Direct a story in **Sound → Director**. Start by naming what someone wants, what stops them, the choice they make, and what that choice costs. Give an object or line from the opening a new meaning in the ending. Block the action in a regular animation clip before adding close-ups. A single project runs up to 180 seconds. For longer films, use one project per reel.
+
+1. **Cast** links an actor to animated node IDs and an optional voice track. Use a head or body pivot facing local +Z with Y up, a blink group centered on the eyes, a mouth centered on the lips, or a jaw with an X hinge. Only link controls the character actually has. Set height in scene units. Use separate tracks for separate speakers.
+2. **At playhead** adds an acting beat. Write what changes, select a gesture and optionally choose a gaze target. Time a listener's reaction before their reply. Use `still` to suppress the added motion, including blinks. Existing clip animation continues. Jaw rotation and mouth stretching follow measured voice energy. This works especially well for stylized characters. It does not identify phonemes.
+3. Choose a shot size on beats that deserve a cut. In **Production lab → Review**, run **Plan shots**. Inspect the proposal before applying it. Applying it replaces the camera keys. **Review edit** reads timing, repeated camera setups, overlapping lines and missing bindings without changing the scene.
+4. Choose a lighting preset, then refine the key, rim, contact shadows, bloom and grade. Use **Focus on** independently of **Follow**. For a rack focus, keep the camera still and set different focus nodes on two keys without a cut. Focus × trims each distance.
+5. In Sound, set **Mix role** on each channel. On the master enable **Match dialogue takes** for uneven sample recordings and try **Music ducking** at 4 dB. Listen for breathing room and an uninterrupted bed of room tone at cuts. Inspect and audition the mix before exporting with Studio sound.
+
+### Agent example
+
+For a quick first pass on a conversation, link each head to a track with role `dialogue`. Send `{"action":"film","fromDialogue":true,"coverage":true,"look":"portrait"}` or use **Draft from dialogue** in Production lab. The draft uses cue starts, pauses and speaker changes to plan listener reactions, close-ups and two-shots. It cannot infer a line's meaning. Review the proposal before applying it, since it replaces acting beats and camera keys. Select an acting marker on the timeline to jump to that gesture and refine it.
+
+For a staged scene with two heads named Keeper and Courier and a prop named Ticket, send this to `openweld_review`. The proposed camera moves follow the blocking and keep the first pair's screen axis. The cast and beat lists replace their respective lists only when supplied.
+
+```json
+{
+  "action":"film","coverage":true,"look":"dusk",
+  "actors":[{"id":"Ada","head":"Keeper","height":1.7},{"id":"Kit","head":"Courier","height":1.4}],
+  "beats":[
+    {"time":0,"actor":"Ada","frame":"pair","lookAt":"Courier","intent":"Wait for the fare"},
+    {"time":3,"actor":"Kit","frame":"insert","lookAt":"Ticket","emotion":"doubt","intent":"Offer an expired ticket"},
+    {"time":5.4,"actor":"Ada","frame":"close","lookAt":"Ticket","emotion":"concern","intent":"Recognize the handwriting"},
+    {"time":8,"actor":"Kit","frame":"medium","emotion":"relief","intent":"The gate opens"}
+  ]
+}
+```
+
+Check the proposal, then send the same request with `apply:true` and the latest `revision`. Supply just `{"action":"film"}` to inspect an existing edit. Use `openweld_studio` with `view:"director"` for the cast, beats, camera keys and channel roles. Use `openweld_review` camera for sight lines and `openweld_preview` with `filmTime` just before and after each cut. Inspect headroom, gaze direction and whether the action reads without dialogue. Rework the keys, gestures and audio before exporting. A clean report is no guarantee the story works.
+
+- `production.actors` takes up to 24 unique IDs with optional head, eyes, jaw, mouth, track, height and strength. `production.beats` takes up to 512 entries requiring actor and time in seconds. Optional fields are duration, intent, strength, lookAt (node ID), emotion (listen, concern, surprise, doubt, resolve, relief, still), and frame (wide, pair, medium, close, insert). Coverage needs a head, takes up to 256 framed beats, starts at zero and uses lookAt for inserts. Set the other actor's head as lookAt to choose a partner.
+- Set track `role` to dialogue, music, effects or normal. Set `production.levelVoice` to match active sample levels within roughly ±6 dB. `production.duckDb` takes 0–18 dB. Active dialogue drives a smoothing envelope on music. Effects keep their original balance. Export stems together to retain this interaction.
+- `look` accepts daylight, dusk, moonlight or portrait. Each writes editable `production.grade` values. `cinema:true` locks the lighting direction and enables diffusion, contact shadows and color controls. Set keyTint and rimTint to six-digit hex colors. Set azimuth in degrees, contrast 0.5–1.8, saturation 0–2, temperature −1–1, split 0–1, contact 0–3, vignette and streaks 0–2, grain 0–0.1. Set shutter in degrees 0–360 and integer samples 1–8. Try 168 degrees with 3 samples at 24 fps. Preview playback uses one time sample for responsiveness. Rendered stills via filmTime and MP4 exports accumulate subframes within each shot. More samples cost more render time.
+- Cast animation, focus, graphics and lighting are Director effects. Keep the native project for revisions. GLB exports the underlying clip. Use `openweld_export` with `{"name":"scene.mp4","mode":"director","sound":"studio","fps":24,"width":1920,"height":1080}` for picture and sound.
 
 ## Director
 
@@ -247,6 +347,62 @@ Read the current revision. Send an operation array with that revision to `openwe
 
 List 2–128 distinct visible objects. A parent and its descendant cannot both be listed. Offsets are relative to the parent at rest, scaled by `distance` in (0, 20]. The optional `anchor` is a point in the part's own local coordinates for its callout. The optional `motion` copies a regular clip's tracks onto the new timescale. Put animated details below the moving groups so their own tracks remain independent. Set `stagger` from 0 through 0.75. Use a new clip name or set `replace:true` to rebuild an existing assembly. Use `openweld_check` at the first, middle and last frames to confirm the poses before export.
 
+## Game assets
+
+Open **Export → Game assets · ZIP** or ask `openweld_export` for a ZIP. This exports the scene as an asset to import in a game engine. Use HTML export separately to play an OpenWeld game.
+
+```json
+{"name":"creature.zip","gamePack":true,"triangleBudget":55000,"optimize":true,"sprites":true,"directions":8,"count":12,"width":128,"height":128,"outline":true}
+```
+
+```sh
+node agent.mjs init fish.json anglerfish
+node agent.mjs export fish.json fish.zip '{"gamePack":true,"triangleBudget":55000,"optimize":true,"sprites":true}'
+```
+
+- Unzip and import `model.glb` as glTF 2.0 with embedded images, Y up, distances in metres. Cameras and scene lights are removed. Add your engine's lighting and collision. Test clip transitions, root motion and scale against a known object. Key performances that should play in the engine. Director staging, film grading, overlays and effects stay in OpenWeld.
+- Read `manifest.json` or the `game` field of the agent result. A fresh glTF reader checks the exported binary, including bounds, finite mesh data, skin influences and sampled poses. Check warnings, material extensions and poses in the target engine. Profile on the intended hardware.
+- The default triangle budget is 100,000. Set your own per asset. `optimize:true` reduces eligible indexed meshes on an export copy. It keeps borders and vertex attributes, including skin weights. Morph surfaces, simulation caches and other protected geometry can leave a model over budget. Review silhouettes, joints and shading at the intended viewing distance. Texture resolution stays unchanged.
+- `sprites:true` adds transparent `sprites.png` and `sprites.json`. Slice top-left pixel rectangles, pick one angle row, advance columns at `playbackFps` and use the normalized pivot. The atlas is rendered from the source scene. Select a sprite clip with `clip`. GLB carries all keyed clips.
+- A Sound production with tracks adds `mix.wav` (stereo PCM, 48 kHz, 16-bit) and authored captions are included as WebVTT when present. Set `audio:false` to omit that material. Audition loop seams. Use individual Sound exports for interactive effects.
+
+For an independent check in a source checkout, install Godot 4 and run `npm run check:godot -- fish.zip`. Set `GODOT` to its executable path if needed. The check imports into a temporary project and compares mesh, skin, bone, clip, audio and atlas data against the manifest. It reports textured surfaces and samples bone motion. Inspect the result visually and test performance in your own scene.
+
+## Final assembly and mastering
+
+Open **Export → Finish film** from the editor or Sound. Start with the current project, then add projects saved with Sound. Arrange chapters, set source in/out times, dissolve into a reel and adjust its gain and audio fades. **Play** auditions the assembled master with a reduced-resolution preview. **Save edit** builds a ZIP containing the edit and source projects. **Open edit** restores it. Render caches stay separate.
+
+An agent can call `openweld_export` with this example. The active scene needs a production. The output stays in the exports folder.
+
+```json
+{"name":"final.mp4","finish":{"reels":[{"scene":"@current","title":"Arrival"}],"captions":[{"start":0.25,"end":1.7,"text":"[Waves]"}],"captionMode":"track","language":"eng","master":{"target":-16,"ceiling":-1.5}},"sidecars":true}
+```
+
+For several projects, save an edit such as `Cut.finish.json`. Put project files under its folder for the CLI. With MCP use paths relative to the workspace, including for references inside the edit. Use `"finish":"Cut.finish.json"` or supply the object inline.
+
+```json
+{
+  "width": 1920, "height": 1080, "fps": 24,
+  "reels": [
+    {"scene":"dock.openweld.json","title":"At the dock","in":0.5,"out":6,"fadeIn":0.1,"captions":"dialogue"},
+    {"scene":"sea.openweld.json","title":"At sea","dissolve":0.5,"gain":-2,"fadeOut":1.2}
+  ],
+  "captionMode":"track", "language":"eng", "captionFile":"film.srt",
+  "master":{"target":-16,"ceiling":-1.5}
+}
+```
+
+```sh
+node agent.mjs finish Cut.finish.json delivery.mp4 --sidecars
+node agent.mjs finish Cut.finish.json levels.json
+```
+
+- Up to 64 reels and 15 minutes, 16:9 through 3840 × 2160, at 24, 25, 30, 48, 50 or 60 fps. Times are seconds. Trims and dissolves snap to frames. An incoming dissolve blends the picture and crossfades audio at equal power. Chapter boundaries fall at dissolve midpoints. The MP4 carries chapter metadata. Player support varies.
+- Import plain SRT or WebVTT, type cues, or set `caption` on dialogue cues and choose **From dialogue cue text**. No transcription is required to export a movie. A reel accepts a `captions` array, SRT/VTT text, or `"dialogue"`. The default reads `production.captions`. Source cues follow trims. Whole-film `captionFile` or inline `captions` stay on the final clock. Overlaps stack. Choose `track` for selectable text, `burn` for visible subtitles or `off` to omit the MP4 track. Use a three-letter language code. SRT and VTT files carry plain text.
+- Mastering uses 48 kHz stereo, K-weighted gated loudness and 4× peak estimation based on [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770). Choose −36 to −9 LUFS and −12 to 0 dBTP. Gain is capped at +18 dB. The linked limiter leaves 0.4 dB for AAC. Check report notes and remeasure encoded deliveries when a strict ceiling matters. Report readings describe PCM before encoding. Use `master.enabled:false` to measure without normalization or limiting.
+- MP4 requires browser H.264 and AAC support. The sidecar option writes a 24-bit WAV, master report, and SRT and VTT when cues exist. Target .wav, .json, .srt or .vtt individually for browser-free CLI export. Keep output filenames separate from sources.
+- For straight cuts of whole reels, optionally supply a `picture` path per reel pointing to an original matching OpenWeld MP4. This reuses AVC samples and remixes audio from projects. All caches must have matching settings, frame counts and codec configuration. Verify that the caches match the latest visual edits. Remove them for new renders, trims, dissolves or burned text.
+
 ## Sprite sheets
 
 Choose **Export → Sprite sheet** to sample one clip. Rows rotate the model around Y with the camera and lights fixed. Columns share the framing of the entire animation and omit the duplicated loop end. Choose orthographic or perspective projection, studio, flat or banded shading, edge thresholding, an outline and optional palette. Preview the sheet and save a transparent PNG or a ZIP with pixel coordinates, angles and frame numbers.
@@ -261,6 +417,108 @@ node agent.mjs render fish.json flat.png '{"projection":"orthographic","shading"
 
 ## Sound studio
 
+### Sampler, speech and MP3
+
+**New audio session → Create → Sampler** prints a playable instrument at the playhead. Type a short English phrase, set speed, MIDI root and vocoder mix, then choose **Add at playhead**. The offline voice uses the CMU Pronouncing Dictionary, a formant synthesizer and a 25-band vocoder. It spells unfamiliar words and reads digits individually. Keep phrases under eight seconds. A source track can replace the synthetic voice. Use its offset to select up to eight seconds of audio.
+
+**Break slicer** uses the built-in drummer or up to 16 seconds from a track. Set the original BPM. The sampler changes speed and pitch together to fit the session. Each number selects one sixteenth note, starting at 0. For reversal, −1 selects the first slice backwards and −2 the second. Enter up to 48 steps. A repeated slice reuses its key. **Turntable** uses the same sources for scratches. Instruments print their sample data into ordinary editable tracks, which stay playable after the original recording is removed.
+
+**Build Cut the Power** creates the 100-bar, 168 BPM arrangement from scratch. It replaces the audio tracks after confirmation. Undo restores the previous session. The arrangement includes the kit performance, slices, scratches, synthesizers, speech and automation. For long sessions, export stems one track at a time if a ZIP exceeds the 1080 track-second budget.
+
+```sh
+node agent.mjs init song.json blank
+node agent.mjs sound song.json '{"action":"resample","recipe":{"kind":"power"}}'
+node agent.mjs export song.json master.mp3
+node agent.mjs export song.json master.wav
+```
+
+Use `openweld_sound` with `action` set to `catalog` for all instrument names. For edits use `resample` with the current revision and a `recipe`, for example `{"kind":"vox","text":"Bring it back","wet":0.6}` or `{"kind":"break","source":"drums","offset":1,"order":[0,1,2,3,4,4,-5,-1]}`. Set `replace` to true outside the recipe to allow the complete song to overwrite existing music. Stereo MP3 uses bundled LAME at 48 kHz. The editor exports at 320 kbps. The CLI and `openweld_export` also accept `bitrate` of 128, 192 or 256.
+
+
+### Producer and model exchange
+
+Open **Sound → Producer** to compare two editable takes. This runs locally, including the composer, instruments and mix analysis. You can use the studio on its own or connect a model.
+
+1. Select **New score** or **Current mix**. For a new score choose a lead, tempo, seed and form. Each section lasts four bars. Try `intro verse hook break hook outro`. In a current mix, protect any tracks you want left alone.
+2. Pick a direction or adjust the six controls. The direction box looks for words such as *warm*, *bright*, *sparse*, *varied*, *forward*, *bigger hook*, *deep*, *dry* and *lush*. Individual sliders override the corresponding keywords. A model can interpret more detailed instructions through Model exchange.
+3. Click **Produce**. The editor renders A, plays requested changes into a new take and checks up to four automatic mix passes. A pass is kept if its measured distance to the mix targets falls without increasing clipped samples. Explicit creative changes are retained in B for your judgment. Manual skips the automatic passes.
+4. Use the green play button or Space. Switch with A and B while playing or click a section to seek. The two streams run in sync. The louder take is attenuated to match whole-song stereo RMS for this comparison. The exported music retains its mastered level. The timeline and its blue transport still play the saved arrangement.
+5. **Use take** copies the selected production to the timeline in one undoable edit. Save your project. The preview pair is temporary. **Prefer A** and **Prefer B** separately update a six-number preference profile in local browser storage. Reset the direction to use the profile. **Forget** clears the stored values.
+
+**What the meters mean**
+
+The report includes stereo peak, RMS and relative energy in three approximate frequency bands. Lead is the ratio in dB between the estimated lead and backing track powers before master processing. Hook lift is the mean hook RMS in dB minus the mean verse RMS in dB. A dash means there is no comparable part or marked section. The mix targets vary with genre. They describe technical goals, and the listener decides which version sounds right.
+
+**Use a model through files**
+
+Open **Model exchange** before producing to download a composition brief. After producing, the brief contains a comparison and editable note data near your playhead. If the model handles audio, include **A/B WAV**. The excerpt contains up to eight seconds of A, 350 ms of silence and the same passage of B. OpenWeld does not upload files. Paste the JSON answer into Model reply and preview it. A response such as the following uses B as the starting point for another comparison.
+
+```json
+{"choice":"B","reason":"Give the melody a little more room.","revise":{"controls":{"space":0.35,"presence":0.2},"rounds":2}}
+```
+
+**Use a tool-capable agent**
+
+Call `openweld_sound` with `action:"listen"` to inspect the current render and score. The following read-only request makes a fresh comparison.
+
+```json
+{"action":"produce","producer":{"source":"new","ensemble":"acoustic","lead":"solo","form":["verse","hook","outro"],"seed":77,"direction":"warm, varied, bigger hook","rounds":2},"includeAudio":true,"seconds":5}
+```
+
+Omit includeAudio for text clients. Optional start and seconds are in seconds. To save, repeat the same producer object with the returned revision and takeId at the top level and `choice:"A"` or `choice:"B"`. Pass `replace:true` to replace existing music with a new score. A mismatched take or stale project revision is rejected. An accepted edit saves the prior scene for undo. The client can pass the returned suggestedProfile on its next request.
+
+The CLI accepts the same JSON. With includeAudio, supply the WAV output path as the last argument.
+
+```sh
+node agent.mjs init song.json session
+node agent.mjs sound song.json '{"action":"produce","producer":{"source":"new","ensemble":"electronic","lead":"wire","form":["verse","hook"]},"includeAudio":true}' audition.wav
+```
+
+- **Ensembles** include acoustic, cinematic and electronic. Choose a lead from grand, solo, vocal, wire, prism, felt, tines and mallet. Set seed, bpm, swing, transpose, form, optional chord names per bar and an optional motif of [beat within 16, MIDI note, duration in beats] triples. The existing three-minute session limit includes the release tail.
+- **Controls and profile** take presence, lift, warmth, bass, movement and space from −1 to 1. Positive movement revoices passing notes. Negative movement softens and shortens them. The lift control targets Producer scores tagged with both verse and hook sections.
+- **Edits** are an array inside producer. Each specifies a track ID and op. The phrase operation uses the existing beat-based phrase editor. A replace operation takes start and end in absolute beats and a notes array of [absolute beat, key, gate, velocity, pan, expression] rows. Choose independent notes on one instrument. A mix operation accepts props for gain, pan, low, high, send, echo, delayBeats, comp and inserts. Explicitly edited tracks are excluded from automatic changes for that run. Pass locks as an array of protected track IDs. Solo, mute, dialogue and effects are respected.
+- **Instruments** include a fractional-delay plucked string called wire with pick position 0.05–0.95 and damping 0–1. The vocal instrument blends synthesized vowels or humming. Use syllable and target from ah, eh, ee, oh, oo and mm. Breath and vibrato take 0–1, bend takes cents and glide takes seconds. It cannot pronounce lyrics. These controls live in the sixth note field and the Source panel. Keep the project to retain expression and mixer settings. MIDI exports notes and timing.
+- **JavaScript** exports produce, excerpt, brief, readReply, learn and conduct from agent.mjs. The asynchronous conduct(doc, initial, critic, turns) passes the model adapter a summary, an interleaved stereo Float32Array, sampleRate, start, seconds and turn. Return {choice, revise} to continue, or {choice} to stop. The adapter can use wav(audio) to encode the excerpt. The function returns production and log without writing to disk. It runs at most six turns and needs no network unless your adapter uses one.
+
+To reproduce the demo from source, run `npm run build`, `node scripts/blue-hour.mjs Sound` and `node scripts/producer-example.mjs Sound`. Keep the [recording credits](Recording/Recordings.md) with the music, including Alexander Holm's Salamander Grand Piano v3 credit.
+
+### Record a quartet
+
+Open **Examples/Night-Ferry.html** or import **Examples/Night-Ferry.openweld.json** in OpenWeld 2.11. Press Play and allow time for the first local render. The pickup enters about ten seconds in. Listen to the saxophone leave space for the piano replies. The arranger writes the replies when it creates the score. Moving a saxophone note later leaves the other parts in place.
+
+For a new take choose **Sound → Create → Arrangement → Night Ferry · Tenor quartet**. Alternatively, send this request to `openweld_sound` in an empty scene, replacing CURRENT with the revision from `openweld_read`.
+
+```json
+{"action":"compose","style":"quartet","seed":767,"revision":"CURRENT"}
+```
+
+The example runs just over two minutes at a nominal 94 BPM. Its 48 bars share a flexible clock. The four instruments occupy seven channels, separating the piano hands and the kick, shells and cymbals. Try `"form":["intro","hook","outro"]` for a shorter arrangement. Each entry contributes four bars. Use `humanize` to vary timing and touch and `grit` to set tape drive and texture. Keep the seed fixed when comparing changes.
+
+1. **Shape the tenor.** Select a note on **Tenor / ribbon**. Set **Source → Tenor articulation** to `tongue` for a fresh attack, `slur` to connect from a nearby pitch, `accent` to emphasize a note, `ghost` for a quiet passing note or `fall` for a descending tail. Leave a gap longer than 300 ms for an inhalation. The `solo` instrument takes concert MIDI pitches. Its strongest register in this arrangement is 46–74. A new note interrupts the previous one.
+2. **Let the piano ring.** Select a grand track, extend the pedal on a note in **Source** and raise **Channel → String resonance**. This feeds the channel into modeled strings while the dampers are open. Use `resonance` from 0 to 1 on a piano part. Zero disables the extra ringing.
+3. **Place the microphones.** Set each channel’s microphone position and depth, then adjust **Master → Mic spill**. The session setting `spill` ranges from 0 to 1. Other active microphones pick up delayed, filtered copies of the source. Closely spaced microphones count as one station. Muting the source silences its spill. Each source stem carries its own contributions to the other microphones.
+4. **Print the session.** Save an OpenWeld project to retain every control. Choose **Export → Stereo WAV** for the master or **All stems · ZIP** for separate tracks. Import all seven stereo files at time zero and unity gain with no additional master processing. MIDI preserves played note timing at one nominal tempo. Keep the project or WAVs for articulation, tone, mic placement and pitch curves.
+
+The tenor uses 105 recorded takes. Slurs, inhalations, finger noises, string resonance and mic spill are simulated. Held notes can repeat a portion of the recording. The ensemble was arranged from individual notes. For distribution, keep the Alexander Holm piano attribution and license in **Third-party notices.txt**.
+
+From the source directory run `node scripts/night-ferry.mjs Sound Stems dry.wav` to rebuild the score, MIDI, mix report, 24-bit stereo master, seven float stems and an optional dry reference. Omit the final path to skip the reference. Omitting the stem directory as well prints only the project, MIDI, report and master.
+
+### Record a trio
+
+Open **Examples/Last-Booth.html** and press Play. Allow time for the first offline render. To start another arrangement, choose **Sound → Create**, select **The Last Booth · Studio trio** and set the feel before generating. Alternatively call `openweld_sound` with the current scene revision and this request in an empty project.
+
+```json
+{"action":"compose","style":"trio","grit":0.79,"seed":767}
+```
+
+The default score lasts 144.84 seconds at a nominal 88 BPM. A single clock changes pace with the phrases. The drummer, bassist and piano hands add independent timing and dynamics. For a shorter take, supply `"form":["intro","verse","hook","solo","outro"]`. Each entry adds four bars. Use `humanize` to scale the timing variation, `swing` for offbeats and `grit` from 0 to 1 for the tape drive and performance noise. Compose again with the same seed to reproduce a take. Save edits before using `replace:true`.
+
+- **Source** edits a single event. Hold a piano note past release with `pedal` in seconds. Upright articulations include `pluck`, `mute`, `ghost`, `noise` and `release`. Open and closed hats share a choke group.
+- **Channel** controls the mic send, lateral position, depth, tape and texture. **Master** places the ensemble in one room. Tape and the room are simulations. Changing a channel can change the shared compressor response.
+- To write notes directly use `{"action":"compose","bpm":100,"parts":[{"instrument":"grand","notes":[[0,60,0.5,0.65,0,{"pedal":0.6}]]}]}`. The tuple is beat, MIDI key, gate in beats, velocity, pan and optional expression. The other recorded instrument names are `upright` and `studioKit`.
+- The project stores the full performance. MIDI carries performed note starts and durations against a fixed tempo. Use the project or audio for continuous pitch, pedal mechanics, room and tape. The kit has a finite set of hits and the upright source has one recorded dynamic. The sample engine cannot substitute for every technique.
+- From the source checkout, `node scripts/last-booth.mjs Sound Stems` rebuilds the score, 24-bit WAV, MIDI, mix report and six stereo float stems. Sum all six at unity from time zero. Include the credit for Alexander Holm's Salamander Grand Piano v3, CC BY 3.0. See **Third-party notices.txt** and the accompanying recording notes.
+
 Click **Sound** in a scene, or choose **New audio session** from the project menu to work without a model. The first time you open Sound in a 3D scene, OpenWeld creates a starter arrangement. Save the project to keep it. Changes return to the main editor when you leave the desk. Use **Save** for a local JSON copy. Use **Export** for rendered files.
 
 - **Sound** edits a cue's source, timing, strength, pitch and spatial controls. Click inside a track to seek, drag a block to move it and use the magnet to snap to sixteenths. Use **+ Cue** to add a source to the selected track. Click the track name to adjust its channel. Use **Master** to set duration, tempo, peak ceiling, room and loop smoothing.
@@ -272,9 +530,67 @@ Click **Sound** in a scene, or choose **New audio session** from the project men
 - **Inspector** reports geometry counts, timing issues, missing bindings, audio levels, clipped samples and potentially cropped graphics. Check the render visually as well.
 - **Export** saves the mix, selected track, cue, stem ZIP, variations, MIDI, inspection report, library, SVG or video. Variation packs use deterministic seeds. A deterministic source with no random components can sound identical across takes. The loop button repeats playback. The separate master loop option smooths the sample seam.
 
+### Acid breaks and custom arrangements
+
+Open **Examples/Afterimage.html** or **Examples/Undertow.html** directly in a desktop browser. Each contains the DAW and an editable project. Wait for **Ready** and press Space. The main project menu has both songs too. **Create → Arrangement → Afterimage · Acid breaks** generates a fresh score, with adjustable tempo, form, swing, key and intensity. Replacing an existing arrangement asks for confirmation.
+
+- **Afterimage** runs 32 bars at 174 BPM. Select track 06, then **Source → Step editor**. Choose Cutoff in the step lane and change a step. Try a shorter repeating list under **Source → Step automation**. Use **Channel** to change its sidechain. Track 04 has the sliced drum fills under **Inserts**.
+- **Undertow** is a two-minute arrangement at 160 BPM. It uses overlapping patterns on ten tracks. The first full melody enters around 0:24, the drums recede at 0:48, and the final return starts at 1:24. Edit each clip separately. The stereo scope and log-frequency spectrum follow the master at the playhead.
+- In the source checkout, run `node scripts/afterimage.mjs Sound Stems` and `node scripts/undertow.mjs Sound` to rebuild the projects, MIDI, reports and 48 kHz stereo WAVs. The optional second directory for Afterimage receives aligned float stems and a mix reconstruction check. MIDI carries timing, velocity and gates. Use the project to preserve synthesis, modulations, processing and routing.
+
+For an agent, read the current revision first. Use `openweld_sound` on an empty project with the following payload, or request `catalog` for parameters.
+
+```json
+{"action":"compose","revision":"CURRENT","style":"breakcore","bpm":174,"seed":767,"form":["intro","verse","lift","hook","break","lift","hook","outro"],"truePeak":true}
+```
+
+To write music directly, send parts with individual notes, a single step sequence, or several patterns on one channel. The following example makes two bars. Each lane repeats independently. Start positions and beats per step use quarter notes. Use zero for a rest. A single pattern can hold 128 steps and play for up to 60 seconds.
+
+```json
+{
+  "action":"compose","revision":"CURRENT","bpm":174,
+  "saturation":0.38,"truePeak":true,"ceiling":-2,
+  "parts":[
+    {"id":"pulse","instrument":"breakkit","send":0,
+     "steps":[36,0,42,0,38,0,42,40,0,0,36,0,38,42,0,46],"cycles":2,
+     "locks":{"velocity":[1,0.4,0.8,0.32]}},
+    {"id":"bass","instrument":"acid",
+     "keyInput":{"track":"pulse","depth":0.4,"attack":2,"release":110},
+     "patterns":[
+       {"start":0,"steps":[41,0,53,48],"cycles":4,"locks":{"slide":[0,0,0.45,0],"cutoff":[0.2,0.48,0.75]}},
+       {"start":4,"steps":[41,0,48,0,53,51,48,0],"cycles":2,"locks":{"gate":[1.7,0.6],"resonance":0.75}}
+     ]}
+  ]
+}
+```
+
+`velocity` is a 0–2 multiplier. `gate` runs from 0.02–4 steps and `timing` from −0.45 to +0.45 step. `cutoff`, `resonance`, `slide` and `accent` use 0–1. Slide needs a previous sounding note in the same clip. The acid voice responds to all four. Supersaw responds to cutoff and slide. The break kit accepts accents. Its main keys are 35/36 kick, 37 rim, 38/40 snares, 39 clap, 41/43/45/47/48/50 toms, 42/44/46 hats, 49 crash, 51 ride, 52 reverse cymbal, 53 bell, 54 tambourine, 56 cowbell, 70 shaker and 75 clave. A missing drum gate lets the hit ring out.
+
+For sidechain ducking use a separate kick part to isolate the kick. `keyInput.track` taps the source after inserts and fader rides, before any ducking. Solo preserves a silent key feed. Mute disables it. Depth is 0–1 and attack/release are in milliseconds. Master saturation controls a soft clipper. The optional stereo-linked peak limiter uses four-times interpolation and look-ahead. Different decoders and meters can give slightly different true peaks. Leave headroom for lossy delivery. Export stems together to include the same bus gain as the full mix. The simultaneous stem pack and Live modes have a 600 track-second limit. Use the full master or individual channel exports on longer sessions such as Undertow.
+
+### Live performance and drum sequencing
+
+Choose **Sound → Live → Load Slipstream** to open the Sundive soundtrack. This replaces audio tracks after confirmation. Jam loops the original channels. Select a scene or press **1–8** to switch levels on the next beat. Drag faders during playback, then save the current balance as a scene. Live sessions allow up to 600 track-seconds in total.
+
+**Record take** starts a fresh pass. Change scenes and faders during the performance, then click **Keep take** or let the playhead reach the end. The last setting holds for the rest of the song. Use **Play** to hear the saved take with master processing. Live auditions use pre-rendered stems, so final master compression and peak reduction can differ. **Draw gain** edits the yellow curves by dragging directly on a track. Shift-click a lane to clear its curve. Use Undo to recover a previous take.
+
+**Beat** provides seven drum lanes. Click a step to toggle it or Shift-click to cycle accents. **Listen** loops the pattern as you edit. Choose bars, swing and fills, then **Print track** to add editable notes at the playhead. Print time is in seconds. Each row represents one bar of sixteenths, with a dot for silence and digits 1–9 for velocity. Use 1–16 bars and up to 512 hits per printed track.
+
+Agents can use these bodies with `openweld_sound` and the current revision. The first example creates the full seven-channel, 16-bar arrangement with five mix scenes. The second adds a drum track to an existing project.
+
+```json
+{"action":"compose","style":"sundive","bpm":144,"replace":true}
+```
+
+```json
+{"action":"design","beat":{"preset":"breaks","bars":4,"start":0,"swing":0.18,"fill":true}}
+```
+
+The catalog includes groove presets, lane order, voices and insert ranges. Use `prism` for a detuned lead, `bloom` for harmony, `reese` for low end or `mallet` for short, bright notes. Supply up to eight `mixScenes` as objects with a name and a levels map from track IDs to decibels (−60 for silence, 0 for full level). A track's `ride` is an ascending list of up to 4096 pairs of seconds and linear gain, from 0 to 1, applied after its effects. Set production `glue` from 0 to 1 to link compression on the stereo bus. Exporting a stem ZIP with scenes includes Live.json with the playback timing, levels and filenames. Recorded rides are baked into the printed stems. For a reusable interactive mix, export before recording a pass.
+
 ### Processing and phrase editing
 
-**Sound → Inserts** adds up to eight effects per track. Use the arrows to change processing order and On to bypass. Processing precedes channel EQ, compression, automation and sends. Available inserts are highpass, lowpass, bell, drive, chorus, width and tremolo. Ask `openweld_sound` for `catalog` to see ranges and defaults. The new voices are `felt`, `reed` and `analog`. Use `shutter` for a mechanical shutter and `shore` for water ambience.
+**Sound → Inserts** adds up to eight effects per track. Use the arrows to change processing order and On to bypass. Processing precedes channel EQ, compression, automation and sends. Available inserts are highpass, lowpass, bell, drive, chorus, width, tremolo, chamber, compressor, pingpong, phaser, transient, glitch and crusher. Ask `openweld_sound` for `catalog` to see ranges and defaults. The new voices are `felt`, `reed` and `analog`. Use `shutter` for a mechanical shutter and `shore` for water ambience.
 
 The following example edits the piano track in Stillwater. The phrase range includes start and excludes end, in beats. A grid of 0.25 is a sixteenth note. Set `copy:true` to duplicate the selection. Transpose is semitones, shift is beats, and length and velocity are multipliers. Sample clips, steps and object triggers stay in place. A failed operation rejects the batch.
 
@@ -284,6 +600,108 @@ The following example edits the piano track in Stillwater. The phrase range incl
   {"op":"phrase","track":"piano","start":0,"end":4,"copy":true,"shift":8,"transpose":12,"grid":0.25,"velocity":0.44,"length":0.8}
 ]
 ```
+
+### Glitch · beat repeat
+
+Use **Sound → Inserts → Glitch · beat repeat** to capture the first slice of each group and retrigger it on the project grid. The rack processes the stereo track before channel automation. Supply this insert in a track’s `inserts` array to repeat just the fourth bar in 4/4.
+
+```json
+{"type":"glitch","startBeat":12,"durationBeats":4,"beats":0.125,"repeats":8,"reverse":2,"pitch":0,"step":1,"ramp":-2,"decay":0.08,"fade":3,"mix":0.85}
+```
+
+- Count from zero in quarter notes. A slice of 0.125 beats is a 32nd note. Set `durationBeats` to 0 to continue to the end. Audio outside the selected region stays untouched by this insert.
+- `repeats` counts the first pass. Use 1–32. Set `reverse` to 0 for forward, 1 for backward or 2 for alternating direction.
+- `pitch` is the initial transposition in semitones. `step` adds semitones per repeat and `ramp` sweeps within each slice. Playback speed stays between one quarter and four times the original. Faster playback wraps within the captured audio. Slower playback uses only part of the slice.
+- `decay` removes that fraction of the previous gain on each repeat. A value of 0.5 halves the level each time. `fade` in milliseconds smooths splices and region edges. `mix` blends the result with the dry signal. The processor rounds each slice from its absolute beat position so fractional frame intervals cannot accumulate timing drift.
+
+### Foley, recorded materials and moving sound
+
+Open **Examples/Breakwater.openweld.json** and choose **Sound** for a 28-second, 17-track example. Solo the boots, shutter or turbine. Change the listening space to Dry, compare with Hall, then restore the original to hear how much the reflections contribute.
+
+Open **Breakwater · Foley scene** from the project menu or use `node agent.mjs init scene.json breakwater`. For a new cue, use **Create → Foley at playhead**. Choose a source, then shape it under **Sound → Source**. A larger object lowers the resonances, hardness changes the contact transient, and damping shortens the ring. Drag the activity graph to vary motion or intensity. Enter more space-separated values to increase resolution. The movement menu creates a starting path. Drag the points on the top view or edit exact XYZ positions. Select a scene object to enable **Follow object**. Each edit renders in the audio worker and can be undone. **Loop in game bank** affects exported mono emitters only.
+
+Agent example for `openweld_sound` with the current revision
+
+```json
+{"action":"design","seconds":9,"effects":[
+  {"id":"boots","foley":"walk","material":"stone","space":"hall","duration":2.7,"path":[[-4,-1,2],[0,-1,1]],"roughness":0.8,"density":0.6},
+  {"id":"catch","foley":"drop","material":"brass","time":2.55,"loss":0.61,"hardness":0.82,"sizeFactor":0.7},
+  {"id":"pass","foley":"turbine","space":"yard","time":3.2,"duration":4.6,"activity":[0.42,0.92,1,0.71],"path":[[-110,6,8],[110,6,8]],"gain":5}
+]}
+```
+
+Use `catalog` for defaults. A Foley effect expands to a regular `kind:"foley"` cue on an editable track. It accepts the same time, trigger, node, pitch, velocity, pan, attack, fade and repeat fields as other non-musical sounds.
+
+- **Contact** uses `strike`, `drop`, `walk`, `scrape` or `rustle`. Try different `material` choices or let `auto` use the scene material of a linked object. Set `sizeFactor` from 0.2 to 5. Hardness, roughness, loss and density range from 0 to 1. Density sets walking cadence or event rate. A larger loss shortens ringing. Extreme pitch shifts are bounded.
+- **Environment** uses `wind`, `rain`, `fire`, `surf` or `splash`. Continuous beds use two independent noise fields. Set `width` from 0 for a single point to 1 for wide stereo.
+- **Machinery and game sounds** use `turbine`, `impeller`, `exhaust`, `rolling`, `chatter`, `vent`, `actuator`, `touchdown` and `plasma`. Layer independently pitched intake and exhaust tracks around a turbine. Use rolling for loaded wheel contact, chatter for rattling fittings and vent for ducts. The turbine follows an activity curve through multiple rotating tones and turbulent noise. Activity is an array of 1 to 32 evenly spaced values from 0 to 1. Short contacts such as a single strike use their own timing.
+- **Space** can be `dry`, `cabin`, `studio`, `hall`, `hangar` or `yard`. Set `reflections` and `occlusion` from 0 to 1. Manual `path` accepts up to 32 equally timed [x,y,z] positions relative to the listener in metres, X right and Y up. Use `node` with `follow:true` and optional `listener:[x,y,z]` to sample scene transforms instead. Keep coordinates within ±400 metres and speed below 235 m/s. A path supersedes distance. On recorded sample cues, selecting a space combines the channels into a mono emitter. Choose **Original recording** to restore the original stereo routing.
+- **Material capture** uses an isolated tap on an object. Import or record it in Sound and trim to include the transient and ringing. Select a contact or rain cue, choose **Learn from a recorded tap**, then mute the original track. For an agent design, add `"capture":{"track":"mic","cue":"tap"}` to the effect. The analyzer examines up to three seconds and stores up to 16 resonances with estimated decay. An agent can supply `modes:[[440,0.18,1],[845,0.09,0.3]]` directly, up to 24 triples of frequency in Hz, amplitude decay time in seconds and coupling. No recording is needed to play the inferred profile. Noisy or overlapping sources can bias estimates.
+- **Game delivery** under **Export → Game Foley** or `openweld_export` with `{"name":"sounds.zip","foleyBank":true}` writes a 48 kHz mono PCM16 WAV for each resolved, unmuted Foley cue and a Bank.json manifest. Each raw source is peak normalized to −2 dBFS before spatialization and track or master processing. Velocity is stored separately. For continuous sounds set `gameLoop:true` and keep initial and final activity close. The bank blends a generated overlap across the seam. Use `variant` to change the seed, and keep the whole bank within 256 emitters and 180 seconds. A regular stereo WAV or stem pack includes the complete acoustic mix.
+
+Motion uses finite travel time, variable resampling, interaural timing, head shadow, air absorption, first-order image reflections and an eight-line diffuse tail. Leave extra time for distant sounds and room decay.
+
+#### Moving listener and obstacles
+
+Use **Sound → Master → Add moving listener**. Edit the Soundstage JSON to walk around the source or behind a wall. An agent can send the same data to `openweld_sound`. This fan becomes clearer as the listener passes the right edge of a steel partition.
+
+```json
+{
+  "action":"design", "seconds":8,
+  "soundstage":{
+    "listener":[[0,-4,1.6,0,0],[5,4,1.6,0,-25],[7,4,1.6,-2,-50]],
+    "boxes":[
+      {"min":[-10,-1,-10],"max":[10,0,10],"material":"concrete"},
+      {"min":[-8,0,-2],"max":[0.2,4,-1.85],"material":"metal"}
+    ]
+  },
+  "effects":[{"id":"fan","foley":"impeller","activity":[0.46,0.84,0.7],"duration":7,"path":[[0,1,-4]],"space":"dry","reflections":0.9}]
+}
+```
+
+- The session listener applies to Foley and spatial recordings with a path or scene-following node. Positions become world coordinates. A single path point anchors a stationary emitter. A cue using only distance stays listener-relative. Use **Remove stage** for the original relative paths.
+- Use 1–256 ascending listener keys of [session seconds, x, y, z, yaw degrees]. The listener faces −Z at zero yaw. Positive yaw turns left. Limits are 0–180 seconds, ±400 m, ±3600°, 150 m/s and 720°/s.
+- Supply up to 48 solid axis-aligned boxes within ±500 m. Materials are concrete, glass, metal, foam, textile, water or wood. Walls reduce level and filter high frequencies. Gaps between boxes make doorways. A floor can occupy y from −1 to 0.
+- The renderer solves the moving listener position at arrival and follows up to four strong reflecting faces per cue. The boxes replace preset early reflections. Use `reflections:0` to disable bounces, or `space:"dry"` to keep just box reflections without a diffuse room tail. Mesh acoustics, diffraction and personalized ear responses remain outside this approximation.
+- Run `node scripts/soundstage.mjs Sound` in the source folder for Threshold, a 22-second editable walk through a workshop. Run `node scripts/foley-bank.mjs Sound/Game` to regenerate the dry 18-voice Riftcoast bank.
+
+#### Hybrid Foley and directional sources
+
+Import a recording into **Sound**, trim it, then select a Foley cue. Use **Layer a field recording** to embed 0.25–12 seconds starting at the selected take’s trim point. Mute the original recording if you only want the processed layer. Set **Recorded mix** to zero for a direct comparison. The **Recording credit** is retained in Bank.json.
+
+With a sample cue named `take` on track `dock`, an agent can add a moving motor using `openweld_sound`.
+
+```json
+{
+  "action":"design",
+  "effects":[{
+    "foley":"exhaust", "duration":6, "activity":[0.42,0.95,0.65],
+    "path":[[-70,4,-8],[0,3,-7],[80,5,-12]], "directivity":-0.8,
+    "texture":{"track":"dock","cue":"take","blend":0.72,"grain":0.33,
+      "speed":1.1,"scatter":0.85,"tracking":0.25,"source":"Dock recording"}
+  }]
+}
+```
+
+The renderer sums three overlapping raised-cosine grains, limits high frequencies before large upward rate shifts, matches the level and follows the procedural source envelope. Grain length ranges from 0.06 to 1.8 seconds. Use large grains for recognizable details and shorter grains for steady textures. Position scatter ranges from sequential (0) to random (1). Playback rate accepts 0.35–2. Tracking from 0 to 1 adds pitch changes driven by activity. The random seed and variant determine the selection. The embedded mono data counts toward the session sample limit.
+
+Directivity ranges from −1 toward the rear of the moving source through 0 for equal radiation to +1 forward. Set `emissionAxis:[1,0,0]` for a fixed speaker pointing toward +X. Reflection rays use the outgoing angle at the source. Both Foley and spatial recordings support this setting. Game banks print the source before direction and distance processing.
+
+Run `node scripts/breakers.mjs Sound` for an editable seaside listening scene with two directional passes. It reads the excerpts embedded in the Riftcoast example.
+
+#### Riftcoast recording credits
+
+The recording pages on Freesound list these sounds under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The project embeds short mono excerpts of the public HQ MP3 previews, converted to 48 kHz PCM16. The bank mixes those excerpts with procedural layers. The passenger cabin and windshield clips stand in for cockpit airflow and rain. The result is a designed sound for a fictional aircraft.
+
+| Track | Recording and author | Start | Duration | High-pass | HQ preview |
+| --- | --- | ---: | ---: | ---: | --- |
+| idle | [Planes Idle · clif_creates](https://freesound.org/people/clif_creates/sounds/251967/) | 2 s | 4 s | 41 Hz | [251967.mp3](https://cdn.freesound.org/previews/251/251967_3530854-hq.mp3) |
+| roar | [Jet Plane 1 · clif_creates](https://freesound.org/people/clif_creates/sounds/251959/) | 9.47 s | 1.48 s | 30 Hz | [251959.mp3](https://cdn.freesound.org/previews/251/251959_3530854-hq.mp3) |
+| vent | [intinflight.aiff · klangfabrik](https://freesound.org/people/klangfabrik/sounds/156645/) | 2 s | 4 s | 30 Hz | [156645.mp3](https://cdn.freesound.org/previews/156/156645_181941-hq.mp3) |
+| surf | [sea-waves.wav · keithpeter](https://freesound.org/people/keithpeter/sounds/124405/) | 14 s | 5 s | 58 Hz | [124405.mp3](https://cdn.freesound.org/previews/124/124405_1848966-hq.mp3) |
+| rain | [Soft Rain on Car Windshield.wav · eRobb4](https://freesound.org/people/eRobb4/sounds/344463/) | 4 s | 4 s | 84 Hz | [344463.mp3](https://cdn.freesound.org/previews/344/344463_2435274-hq.mp3) |
+
+The embedded clips allow a fully offline rebuild. To re-extract them with FFmpeg, save the five previews in a folder under the numeric names shown and run `node scripts/foley-bank.mjs Sound/Game /path/to/previews` from the OpenWeld source directory. Decoders may differ by a few sample values.
 
 ### Compose and design
 
@@ -299,7 +717,7 @@ node agent.mjs sound effects.json Examples/foley.json
 node agent.mjs export effects.json effects.wav
 ```
 
-With `openweld_sound` include the exact revision for edits. Request `catalog` for recipes. For `compose` set `style` to `tides`, `lantern` or `vector`. Choose a tempo, transpose in semitones, set `swing` from 0 to 0.6 and supply `chords` or a `motif` of [beat, MIDI note, gate in beats] triples. Each entry in `form` is a four-bar section. Choices are intro, verse, lift, hook, break and outro. To write entirely new music, omit style and send `parts` with instrument and notes.
+With `openweld_sound` include the exact revision for edits. Request `catalog` for recipes. For a section-based `compose` set `style` to `tides`, `lantern`, `vector`, `breakcore`, `trio` or `quartet`. Choose a tempo, transpose in semitones, set `swing` from 0 to 0.6 and supply `chords` or a `motif` of [beat, MIDI note, gate in beats] triples. Each entry in `form` is a four-bar section. Choices are intro, verse, lift, hook, break and outro. Trio and quartet also accept solo. To write entirely new music, omit style and send `parts` with instrument and notes.
 
 ```json
 {"action":"design","parts":[{"instrument":"tines","notes":[[0,60,1,0.8],[0,67,1,0.6],[1,64,1,0.7]]}],"effects":[{"time":1,"duration":2,"layers":[{"source":"sine","hz":[440,880,740],"db":-14,"decay":2},{"source":"noise","cutoff":[230,3100,400],"filter":"band","amp":[0,1,0],"db":-15}]}]}
@@ -349,7 +767,7 @@ Attach a cue or emitter to a part with `node`. For `trigger` choose `time` (seco
 
 The example above fits the `meridian` template. Use `openweld_export` with `{"name":"launch.mp4","sound":"studio"}` to include the mix. WAV, MID, ZIP, SVG, JSON and library exports use the same tool. Select a single sound with `{"name":"latch.wav","stem":"contact","cue":"snap"}` or a seeded pack with `{"name":"latches.zip","stem":"contact","cue":"snap","variants":12}`.
 
-Sessions support 2–180 seconds and 24 tracks, with a maximum of 512 events per track and 2048 total. Embedded sample data is limited to 32 MB of base64 text. Stem packs support 600 track-seconds. Up to 100 variations can be rendered in one ZIP, limited to 300 seconds of output. MIDI import supports type 0 and 1 with a single tempo. Live monitoring, plug-in hosting and tempo maps are outside this version.
+Sessions support 2–180 seconds and 24 tracks, with up to 6,144 events in total. Tracks using only `grand`, `upright`, `studioKit` or `solo` support up to 2,048 events each. Other tracks support 512 events each. Embedded sample data is limited to 32 MB of base64 text. Stem packs support 1,080 track-seconds. The built-in recorded instruments are bundled separately from imported audio. Up to 100 variations can be rendered in one ZIP, limited to 300 seconds of output. MIDI import supports type 0 and 1 with a single tempo. Live monitoring, plug-in hosting and tempo maps are outside this version.
 
 ## Botanical example
 
@@ -390,7 +808,7 @@ The server works without a browser window. Start the editor separately if you wa
 | openweld_studio | Read the editable arrangement, resolved cues, instrument catalog or measured levels. |
 | openweld_realism | Plan, build, refine or review the scene using the realism workflow. |
 | openweld_check | Pass clip, frames, ids and optional detail. Inspect world bounds per frame and requested transforms at the final sample. Detail checks for welded edge counts and coincident triangle vertices. |
-| openweld_review | Inspect cameras, motion, mix or match a Director camera to an image. Use the lab guide for examples. |
+| openweld_review | Plan a film, inspect cameras, motion, mix or match a Director camera to an image. Use the lab guide for examples. |
 | openweld_preview | Return a PNG directly to the client. Supports camera, position, lookAt, zoom, views, frames, samples, width, height and transparent. |
 | openweld_export | Supply name such as prototype.glb, sheet.png or spot.mp4. Writes to exports beside the project. Reusing a name replaces that export. |
 | openweld_undo | Supply revision to exchange the current document with the previous disk revision. |
@@ -493,6 +911,10 @@ Each geo is self-contained. Standard shapes include box, round, plane, sphere, i
 - **extrude** takes a planar polygon points, optional holes, bevel and height along Z. **merge** takes parts, an array of geometry objects. **boolean** takes two closed geometries a and b with mode subtract, union or intersect. Avoid coplanar faces and check the output topology.
 - **sculpt** evaluates a signed-distance field inside a cube from negative extent to positive extent. Default extent is 1 and resolution is 56. Give it ordered strokes. Use p for the center, radius for a ball, radii for an ellipsoid, box with radii and round for a rounded box, or end and tip for a tapered capsule. Set symmetric true to reflect on X. Each stroke accepts blend and op of union, subtract or intersect. Leave several cells of space around the surface. Increase resolution to capture detail. A single sculpt supports 12–164 cells per side within a work limit.
 - **Modifiers** include smooth, subdivide from 1 to 5, twist and bend in degrees, taper, noise and frequency, scale, rotate, offset, flat and project. UV projections are xy, xz, yz, cylindrical or spherical. Boolean and merged meshes need UV projection for textures. The upper vertex limit per mesh is five million. Practical limits depend on memory.
+- **Flexible assemblies** use two signed shape weights shared by separate panels, trim, lights or other parts. Set a mesh property with `{"op":"set","id":"Plate","props":{"flex":{"axis":"x","bend":"y","center":0,"root":1.05,"tip":6.42}}}` and animate it with `{"op":"key","id":"Plate","keys":[{"f":0,"w":[0,0]},{"f":30,"w":[-0.1,0.35]}]}`. The weights displace the negative and positive tips along the bend axis in parent units. Use matching local axes, distances and curves on siblings. Position, rotation and nonuniform scale in the rest pose are taken into account. Both axes must differ. Distance from center up to root stays rigid. A cubic cantilever curve reaches full deflection at tip, with the offset held beyond it. Subdivide long panels before binding. The rig generates relative position and normal targets named FlexNegative and FlexPositive. Both transfer to GLB and reduced game exports. Use on rigid meshes without skinning, simulation or other shape keys. This describes elastic motion and does not simulate material failure.
+- **Elastic assemblies** can also bow and twist. For a swept panel use `{"axis":"x","bend":"y","root":1.05,"tip":6.42,"elastic":[[0.05,-0.46],[0.085,2.81]],"segments":9}` as the `flex` property. Each elastic axis point is [bend coordinate, remaining coordinate] in the parent’s space. Supply the point at the root followed by the point at the tip. Here the remaining axis is Z. The line between the points is the center of twist.
+- This recipe uses six signed weights. The first two are tip travel. The next two, BowNegative and BowPositive, add a displacement that peaks halfway along the flexible length and vanishes at both ends. TwistNegative and TwistPositive are tip angles in radians. They ramp smoothly along the span. Positive twist raises the −Z edge when bending along Y. For example, `"w":[0.36,0.32,0.045,0.036,-0.061,-0.056]` gives unequal upward bends and a small nose-down twist. When upgrading an existing pair, append four zeros to every rest and animation weight array first, in the same edit batch. A linearized twist works best at small angles.
+- Optional `segments` from 2 to 32 subdivides long edges in the flexible span before binding. Use this on sparse surfaces without a packed atlas. The process preserves attribute seams and can add many triangles. Start at 6–10 and check the result in a reduced export. The simplifier weighs the six displacements and transfers signed position and normal targets to the retained vertices.
 - **Shape keys** are geo.shapes, each with name and either delta triples per generated vertex or brushes. Brushes use center, radius and move local triples with smooth radial falloff. The mesh w and animation w are arrays of one weight per shape. Editing topology changes the correspondence of explicit deltas and skin weights.
 
 ```json
@@ -578,6 +1000,24 @@ For concentrated detail, click the intended area in the viewport, then choose **
 The refinement pass identifies matching edges across UV seams by position and splits adjacent faces to fit. It preserves separate UVs and interpolates explicit skin weights and shape deltas. With a height image, displacement fades through the outer 26 percent of the radius. Refinement bakes procedural shapes. Save a copy before a large edit. Coincident vertices on overlapping layers may share a seam.
 
 ### High resolution stills
+
+Choose **Daylight** for window reflections and directional shadows. Select a scene camera from the viewport menu to inspect its framing. A project can set `studio.camera` to a camera ID for the opening view. Set that camera node’s `aim` to a world point for the orbit distance and automatic focus. The camera transform controls its orientation.
+
+In **Render**, try **Photo · 12 samples** to preview the shot, then **Photo · 48 samples** for the final image. Photo combines raster passes in linear light, sampling the pixel, lens and main light to soften edges, defocus and shadows. It requires floating-point WebGL render targets and supports up to 4096 pixels per side. Use path tracing to sample indirect light.
+
+```sh
+node agent.mjs render scene.json detail.png '{"photo":48,"width":1600,"height":1200,"fStop":8,"focusDistance":0.6,"softness":0.28}'
+```
+
+Choose either `photo` (1–256 passes) or `samples` (path tracing). On perspective cameras, a lower `fStop` gives a shallower depth of field. Use 0 for all sharp or 0.5–128 for a physical aperture. Set `focusDistance` in metres or use 0 for the target. In Photo, `softness` controls the spread of the main light from 0 to 1.
+
+For a short coat, select a mesh and open **Surface fur** in the geometry inspector. Strands inherit colour from the surface and follow rigid transforms and shape keys. Use a static or shape-key mesh without skin, flex or simulation. A patch can set the same parameters.
+
+```json
+{"op":"set","id":"Coat","props":{"fur":{"count":80000,"length":0.009,"radius":0.0001,"direction":[0,-1,0],"lift":0.42,"scatter":0.23,"seed":71}}}
+```
+
+Length and radius use local mesh units. To groom a mesh, add one local growth vector per vertex in `geo.comb`. Its magnitude scales the length and a zero vector masks growth. The viewport and Studio raster use a subset of the roots, targeting at most 150,000 per scene. Photo and path tracing target up to 950,000 across the scene, with up to 600,000 per mesh. Multiple shape keys can lower the preview density. GLB carries the recipe in `extras.openweldFur` and the optional comb field in `_OWCOMB`. Other viewers will generally display only the base surface unless you supply baked strands separately.
 
 Studio raster renders overlapping tiles for large images. The default tile size is 1536 pixels. The CLI accepts tileSize from 64 through 4096. The final canvas still uses system memory. A single 8192 × 8192 RGBA surface alone takes 256 MiB. Use 7680 × 4320 for a landscape 8K still. Path tracing is limited to 4096 pixels per axis. Contact sheets share a total budget of 8192 × 8192 pixels and 16384 pixels per axis.
 
@@ -736,3 +1176,134 @@ An agent can run these operations in one transaction on a copy of NOVA-Solace.op
 - The skin bake expects Nova’s Brow_and_lids, Midface and Lower_lip_and_jaw meshes in the original local coordinates and a clip of at most 3,600 intervals. Run it after editing the animation. The muscles operation refreshes an existing skin chart automatically. Use dermis separately for settings changes. Rate accepts 35 to 160 beats per minute. Recovery accepts 0.1 to 4 seconds. Other controls accept 0 to 2.
 - The renderer uses a 32 × 44 chart per native frame. Triangle area change drives a pressure response. Pressure, expression effort and recovery determine local coloration. The pulse affects the final shading. Oil, texture and scatter set the surface highlights, pore relief and light spread. The full screen-space scattering pass is in the film renderer. The models are artistic approximations.
 - Select **Skin response** in the motion player to inspect projected landmarks. The signed index is a sampled chart value before lighting, pulse and artist color mixing. Positive values indicate relative warming, negative values indicate blanching. It has no medical interpretation. The CSV includes both sides.
+
+## Flight
+
+Use **Export → Bake flight path** to animate a root object facing local −Z in the current clip. Set metres to scene units, aircraft mass, area, thrust, speed, bank, load, motor power and wind. The graph is a level-entry reference. The bake keeps your root's starting position and attitude. Rescale the path with unitsPerMeter. Cancel preserves all keys. Confirming adds editable transform keys suitable for GLB export.
+
+An agent can call `openweld_flight` for a read-only telemetry trace before baking. It accepts seconds (0.1–120), speed in m/s, altitude in metres for atmospheric density, wind [x,y,z] in m/s, a profile and up to 120 controls ordered by start time. Trace positions are metres. Each segment replaces the prior command. Use bank in degrees, load in g, power 0–1.4 (omit for initial trim), and optional flaps, gear and brake booleans. The local game model uses Y up, positive right bank and seconds. It estimates motion for fictional craft in open air, without terrain or runway contacts. It is unsuitable for real-world flight planning or training.
+
+Send the following operation to openweld_apply with a current revision. Change the target and clip names to match the project. Baking covers the clip (maximum 120 seconds, 7200 frames). Existing rotation or position keys require explicit overwrite. Scale and shape keys survive.
+
+```json
+{"op":"flight","id":"airframe","clip":"Pass","speed":72,"unitsPerMeter":0.01,"profile":{"mass":2250,"area":27,"thrust":20200},"controls":[{"at":0,"bank":40,"load":1.31,"power":0.23},{"at":3,"bank":0,"load":1,"power":0.24}]}
+```
+
+### Wings and moving surfaces
+
+Open **Wing dynamics** in the flight dialog to vary span, twist, inertia, tip gust and rudder. The right graph overlays port and starboard lift in kN. Increasing inertia slows the initial roll response. A gust can unload one wing before the other. The solver estimates forces on eight tapered wing sections, integrates angular momentum with finite actuator rates and carries local flow separation between steps. The coefficients describe fictional vehicles. OpenWeld and Riftcoast share the airframe equations. The game supplies local gusts and the ground model.
+
+- Select **Manual stick and rudder** to drive control surfaces directly. For agents use `{"manual":true,"roll":0.2,"pitch":0.1,"rudder":0.03,"power":0.4}` in a control segment. Each axis ranges from −1 to 1. Positive means right roll, pull up or nose right. Omit `bank` and `load` in manual mode. Optional `trim` is a signed absolute pitch trim from −1 to 1. It persists until changed and begins at a steady-flight estimate. There is no automatic leveling in manual mode.
+- Air data includes `mach`, `indicatedSpeed` in m/s, `dynamicPressurePa`, `temperatureK` and `sideslipDegrees`. Try `temperatureOffset` in °C (−45 to 45), `criticalMach` (0.45–0.91), `staticMargin` as a pitch stability multiplier (0.45–1.8) or `rudderPower` (0.35–1.7) in the profile.
+- Profile settings include `span` in metres (4–30), `washout` in degrees from root to tip (0–8) and `inertiaScale` (0.45–3). Defaults are 12.84, 2 and 1.
+- The solver projects eight section loads onto three damped modes per wing. Vertical velocity, twist angle and twist rate change the next step’s lift and drag. Set `wingCompliance` in metres per g (0–0.18, default 0.062), `bendHz` (1–8, default 3.3) and `bendDamping` as a damping ratio (0.05–0.9, default 0.17). Zero compliance locks all three modes. The dialog shows compliance in centimetres per g.
+- For independent midspan bending set `bowRatio` (0–0.45, default 0.12 of tip compliance) and `bowHz` (2–18, default 9.1). Twist depends on local lift, separation and control deflection. Set `twistDegrees` per equivalent g (0–1.4, default 0.33), `twistHz` (1–15, default 5.8) and `twistDamping` (0.06–0.9, default 0.22). These are elastic changes around the rest twist set by `washout`.
+- Read signed tip heights from `leftFlexM` and `rightFlexM`. The other signed columns are `leftBowM`, `rightBowM`, `leftTwistDegrees` and `rightTwistDegrees`. Summary fields `peakFlexM`, `peakBowM` and `peakTwistDegrees` give peak magnitudes during integration. To resolve rapid ringing, use a clip frame rate above twice the highest mode frequency.
+- The `flight` operation animates direct child meshes carrying a `flex` descriptor. Use X as the span axis and Y for bending on a standard −Z aircraft. The first two shape weights are the signed left and right tip heights times `unitsPerMeter`. On meshes with `flex.elastic`, the next two weights are scaled midspan travel and the fifth and sixth are twist angles in radians. With `flex.yield`, weights seven and eight are the scaled permanent bends. Read `leftSetM`, `rightSetM`, `leftDamage` and `rightDamage` in telemetry. All three mesh formats can share a clip. Uncheck **Animate wing flex on direct child meshes** or set `flex:false` on the operation to skip these shape tracks. Use `overwrite:true` to replace existing weights. Each mesh can also have a hinge link. The bake permits up to 144,000 panel frames across all flex meshes.
+- Control segments can set `roll` (−1 to 1 for a rate command) in place of `bank`. Positive rolls right. Set `rudder` from −1 to 1. `tipGust` is opposite updraft at the two tips, −12 to 12 m/s. Positive lifts the right wing. Wind remains a uniform world vector.
+- In `openweld_flight`, match each row to `columns`. Left and right lift are in newtons, separation is a fraction from 0 to 1, and control angles are degrees. Peak roll rate and the largest absolute difference between wing loads cover the full simulation. The short trace samples selected frames, with zero loads at the initial frame before integration.
+- For **Vesper**, open a new clip, choose **Bake both elevons into this clip** and set the scale to 1 if working in metres. Existing clips stay unchanged. Reusing a clip with overlapping keys requires **Replace overlapping motion on selected nodes**.
+- In the `flight` operation, `links` can drive up to 24 distinct descendants of the root, with at most 72,000 linked frames in total. Put each origin at its hinge. The selected local Euler component (`x`, `y`, `z`, default `x`) starts at the node’s rest rotation. Add the surface angles times `aileron`, `elevator` and `rudder` gains (−10 to 10). Add travel times `flaps`, `gear` or `brake` in degrees at full deployment (−360 to 360). Link gains `flexLeft`, `flexRight`, `bowLeft` and `bowRight` add degrees per metre of travel (−360 to 360). Use `twistLeft` or `twistRight` as angle multipliers (−10 to 10). Optional `limit` bounds the absolute change in degrees, default 180. Linked child position, scale and unrelated shape animation survive.
+
+This batch creates a new four-second Vesper clip with independent hinge tracks. The second segment levels the bank after a gust. Use an unused clip name.
+
+```json
+[
+  {"op":"clip","name":"CoastalTurn","props":{"end":120,"fps":30}},
+  {"op":"flight","id":"Vesper","clip":"CoastalTurn","speed":83,
+   "profile":{"span":12.84,"washout":2,"inertiaScale":1},
+   "controls":[{"at":0,"bank":42,"load":1.35,"power":0.4,"tipGust":1.2},{"at":2,"bank":0,"load":1,"power":0.25}],
+   "links":[{"id":"ElevonL","aileron":-1,"elevator":-1,"flaps":7.45,"limit":23},{"id":"ElevonR","aileron":1,"elevator":-1,"flaps":7.45,"limit":23}]}
+]
+```
+
+## Surface modeling
+
+Use **Add → Section loft** for a fuselage, fairing, shoe or vessel. Open **Geometry → Edit geometry** to adjust the section table. Use **Formed panel** for lids, vents and curved covers. Under **Textures → Layered surface**, inspect the three channels, adjust wear and thickness, and drag on any map to add a UV stroke. Hold Shift for a straight axis. Use Row to stamp fasteners. You can edit the layer stack in JSON. A texture set ZIP carries the recipe and PNGs. The base color tints the result. Roughness and metalness multiply their maps and default to 1 when a surface is present. Use white for untinted paint. Explicit maps take precedence by channel. Remove a layered surface to restore the previous finish.
+
+An agent can send this array to openweld_apply with the latest revision.
+
+```json
+[
+ {"op":"material","id":"Titanium","props":{"color":"#b8c9d6","clearcoat":0.32,"surface":{"style":"Alloy","size":1024,"seed":7,"grain":0.3,"wear":0.48,"relief":1.2,"layers":[{"from":[0.16,0.8],"to":[0.84,0.8],"width":0.018,"height":-1.4,"count":12,"metalness":0.96,"color":"#757674"}]}}},
+ {"op":"add","node":{"kind":"mesh","id":"Shell","mat":"Titanium","geo":{"type":"shell","stations":[[-2,0.04,0,0.08],[-1,0.64,0.13,0.48],[0.7,0.7,0.08,0.52],[2,0.35,0,0.29]],"exponent":0.76,"tiles":[2,3],"steps":5,"segments":64}}},
+ {"op":"add","node":{"kind":"mesh","id":"Vent","mat":"Titanium","p":[0,0.642,0],"r":[-90,0,0],"geo":{"type":"panel","size":[0.8,1,0.05],"radius":0.07,"bevel":0.007,"bend":34,"steps":28,"slots":[[0,0.24,0.54,0.1],[0,0,0.54,0.1],[0,-0.24,0.54,0.1]]}}}
+]
+```
+
+- Shell stations use increasing [z, half width, center Y, half height, optional center X]. Shape-preserving cubic interpolation avoids overshoot. The exponent controls the cross section from rounded rectangle toward ellipse at 1. Use caps false for open ends. Set tiles to repeat along circumference and length.
+- Panel size is width, height and thickness. Bend wraps the width around Y in degrees. Slots use local [x, y, width, height, optional radius]. Leave bevel clearance. The front and rear share a planar UV layout. Use boxUV on an unwrapped or raw mesh for tiled materials at a fixed scale in scene units. Box projection splits seams and is unsuitable for unique detail baking or meshes with existing weights and morphs.
+- Surface styles include Alloy, Enamel, Carbon, Brushed, Rubber and Ceramic. Size is a power of two from 128 to 2048. Use wear and grain in 0–1, relief in 0–4. Layers run in order. Each defines from, optional to in normalized bottom-left UV coordinates, width in UV units, optional color, roughness, metalness and opacity in 0–1, height in −12 to 12 reference pixels at 1024 resolution, and count. One stamp with two endpoints draws a line. A larger count distributes dots. Normals are tangent space +Y. Packed RGB carries occlusion, roughness and metalness.
+- **Textures → UV atlas & weathering** unwraps a mesh automatically. Try `{"op":"atlas","id":"Shell","angle":51,"gutter":4}` after the example above. Projection charts follow connected faces. The packer splits folds and tests crosscuts on long islands. Angle controls the projection cone in degrees (10–72). Lower values trade more seams for less stretch. Gutter reserves 1–16 pixels per island side at a reference size of 512. Preview the coverage or export a UV layout. The panel keeps the original geometry recipe. `{"op":"atlas","id":"Shell","remove":true}` restores its UVs.
+- To preserve an existing layered paint pattern and add unique weathering, use `{"op":"atlas","id":"Shell","angle":51,"gutter":4,"weather":{"edges":0.54,"grime":0.35,"seed":88,"samples":12,"stride":3,"reach":0.08,"occluders":["Vent"]}}`. The operation copies shared materials, optionally to a new ID set by `to`. Surfaces without a layer stack get Enamel. Edit strokes in the source UV layout. The compiler maps them to the packed tile, rotates normal detail into the new tangent frames and adds chipped edges, spatial grime and cavity shading. Inspect channels in the atlas panel after applying. Export texture maps for the baked PNGs or export GLB for the complete asset. Reapply a baked map set only to matching packed UVs. The editable scene stores generator settings on `geo.atlas`.
+- Edges and grime range from 0 to 1. The seed controls the local noise field. Ambient occlusion uses 0–32 rays per site, spacing of 1–4 pixels, up to 4,194,304 rays per map. Reach is 0.001–1 times the local diagonal. The mesh casts on itself. Up to 32 additional rigid occluders can contribute in the rest pose. Choose neighbors that move together. These shadows stay painted during motion. The checked game ZIP records source atlas coverage and bake counts under the material in `surfaces`. The reducer retries folded UVs with nearby vertices locked, keeping the original mesh if needed. `atlases` reports the delivered triangle count, signed UV area and fold count measured after reimport. Subpixel faces have no pixel center of their own. Increase map resolution or split an asset if small features disappear.
+- Use clean final topology up to 120,000 triangles. Rigid and skinned meshes are supported. Supply one weight row per original vertex. Seams inherit those weights and rigChain uses the original positions. Remove the atlas before refining topology or baking a simulation. Morph targets and motion caches need their original vertex order. Remove previously imported maps before packing. Keep the default texture transform for weather. For UVs alone, bake detail or add imported maps **after** packing. A UV-only unwrap remaps any existing procedural pattern to the new layout. Changing the generator can repack the charts.
+- For a unique bake, align dense and light static meshes in the rest pose. Give the light mesh non-overlapping UVs in a single 0–1 tile. Choose it, then **Textures → Bake mesh detail**. Or apply `{"op":"bakeDetail","id":"Cover","source":"Sculpt","to":"Baked","size":256,"cage":0.056,"samples":12,"padding":4}`. Cage is the maximum projection distance on either side in target-local units. Optional reach sets ambient occlusion radius. Zero samples skips AO. The method projects the first intersection along each shading normal. Close or nested shells can capture the wrong surface. Bake separated parts individually. For the side-by-side inspection example use Local origins or set space to local so the two meshes line up. Use 64–1024 square powers of two, at most 32 ambient rays and 4,194,304 total AO samples. A new material gets PNG maps and detailBake statistics. Review misses. The source remains. Remove it from a delivery copy before exporting.
+- Run `node scripts/inspection-cover.mjs` in the source tree for a side-by-side dense and baked example. Export a game ZIP, then inspect surfaces, rgba8MipBytes, triangle counts and clips in manifest.json. The texture estimate assumes uncompressed RGBA8 with mipmaps. It excludes driver overhead, geometry and framebuffers. Review close shots at glancing angles, test the moving joints in the destination engine, and examine a lower-budget export at its actual viewing distance.
+
+### Prepare scanned assets
+
+From an OpenWeld source checkout with dependencies installed, choose an uncompressed static scan. Keep any external buffer and texture images together under its folder. Preserve the author, source link and redistribution license alongside the result.
+
+```sh
+node scripts/prepare-scan.mjs cliff.glb cliff.json 11000,2450,460 scene
+node scripts/prepare-scan.mjs cliff.gltf cliff.deflate 11000,2450,460 stream
+node --test test/scan.test.mjs
+```
+
+- **scene** produces an editable OpenWeld project. Load the JSON and inspect Scan_LOD0. Switch visibility to compare the other levels. Keep a single level for a regular GLB export. The importer copies the base color, normal, occlusion, roughness and metalness maps with the glTF texture orientation. PNG, JPEG and WebP images may be embedded or local.
+- **stream** writes geometry only for custom renderers. Riftcoast pairs each stream with a shared set of WebP material maps. Inflate the zlib stream, read its first little-endian uint32 as the UTF-8 JSON header length, and advance past those four bytes and the header to the next four-byte boundary. Each entry in `levels` gives byte offsets from that boundary for float32 positions, normals, UVs and unsigned indices of the reported bit width. The schema is `openweld-scan-1`.
+- Provide one to six descending triangle targets from 32 to 4,000,000. Review the printed bounds, achieved triangle counts and simplifier error estimates. Seams and boundaries can prevent further reduction. Use the optional final argument `--smooth` on natural surfaces split by hard shading. It merges only corners with exactly matching positions and UVs and rebuilds the normals.
+- The CLI reads the first indexed triangle primitive in mesh-local space. Apply transforms before exporting the source. It expects one buffer, float positions, normals and UV0, integer indices, and dense accessors. Mesh selection for scripts is available through `readScan(doc, bytes, {mesh, primitive})` in `src/realism/scan.js`. Use `scanContainer(bytes)` to open a GLB, then `scanLevels(geometry, targets)` and `scanStream(levels)`. It skips scene hierarchy and advanced material extensions. Animated, compressed, sparse and transformed-UV sources need preparation first.
+
+### Bake directional impostors
+
+When thousands of distant plants or props share a silhouette, use the CPU baker in `src/realism/impostor.js`. It accepts static Three.js BufferGeometry parts in a shared local coordinate frame. It works without a GPU or browser. To bake a scan from the preceding section, supply its geometry and decoded RGBA pixels.
+
+```js
+import { impostor } from './src/realism/impostor.js'
+const { rgba, detail, layout } = impostor(
+  [{ geometry, map: { width, height, data: pixels }, cutoff: 0.27 }],
+  { views: 4, elevations: [0, 36, 74], size: 384, samples: 3 }
+)
+```
+
+Each azimuth occupies a column starting at +Z and moving toward +X. Each elevation uses one row, in degrees above the horizon. Frames share a bounding sphere. Draw a square of side `layout.diameter` centered at `layout.center`. Supply dense float position and normal attributes. Textured parts also need UVs. Set `map.flipY` for bottom-origin UVs. Optional `tint` multiplies RGB. The default alpha cutoff is 0.45.
+
+Both arrays store top-first RGBA bytes with dimensions in `layout`. The color atlas preserves the input color encoding. Its alpha records supersampled coverage. In the second atlas, RGB is the normalized view-space normal mapped from −1…1 to 0…255. Alpha encodes signed depth divided by the framing diameter and offset by 0.5, with closer surfaces brighter. Treat this atlas as data, preserving the fourth channel. Use the color coverage to discard empty pixels. Start with 256-pixel cells, four views and two samples per axis. Keep the assembled atlas under 16,777,216 pixels and each supersampled cell at most 4096 pixels across. Keep near geometry when close silhouettes or parallax matter.
+
+## Building a playable aircraft
+
+Choose **Vesper · Flight rig** in the project menu. In Model, select Monocoque or GillsL in the scene tree. Edit the station list in Geometry or use Textures → Layered surface to add detail. Try a short stroke on one preview, then Apply surface. Use Make unique first to limit a material edit to one part. Play Preflight, then inspect Undercarriage and the left and right elevon clips. Export → Game assets creates a checked GLB, a channel audit and a budget report. The file uses Y up, forward −Z and metres.
+
+For the agent workflow, call `openweld_create` with template `vesper` and the current revision on a new scene. Read `openweld_guide` topics `fabrication`, `flight` and `game` on demand. After opening a scene, inspect it with `openweld_preview` before exporting.
+
+```sh
+node agent.mjs init aircraft.json vesper
+node agent.mjs export aircraft.json aircraft.zip '{"gamePack":true,"triangleBudget":62000,"optimize":true}'
+```
+
+The example combines section lofts, curved vent panels, baked inspection covers, custom indexed meshes, glass and separate pivot groups. Select Monocoque and open UV atlas & weathering to see the unique hull tile and contact shading from seven neighboring parts. OpenWeld generates texture maps when it loads the editable project. The GLB contains baked textures and keyed motions. Flight controls, weather and landing logic are game systems. See the [modeling guide](Guide.md#surface-modeling) for the operation schema.
+
+## Light volumes
+
+Import the deterministic CPU baker from the packaged agent or the source module. Each cell stores whether it is occupied and its linear diffuse reflectance. Different heights may be open in the same column. Here the plane at y = 4 represents a thin roof.
+
+```js
+import { lightVolume } from './agent.mjs'
+const size = [32, 12, 32]
+const cells = 32 * 12 * 32
+const albedo = new Uint8Array(cells * 3).fill(90)
+const solid = new Uint8Array(cells)
+for (let z = 5; z < 27; z++)
+  for (let x = 5; x < 27; x++) solid[x + 32 * (4 + 12 * z)] = 1
+const rgba = lightVolume({ size, spacing: [2, 1, 2], sun: [1, 2, 0], solid, albedo })
+```
+
+Upload the returned bytes to a linear RGBA8 texture with trilinear spatial interpolation. X is the fastest index, Y is up and Z is the outer slice. Divide the world point relative to the minimum corner by size times spacing for texture coordinates. RGB estimates local diffuse fill from open sky and the first surface in each sampled direction. Alpha measures visibility of a fixed sun. Vary the direct contribution for cloud cover and keep the diffuse component in shadow. Small offsets along the geometric normal reduce surface leaks.
+
+Use 8–96 directions and 1–128 cell crossings per diffuse ray. Defaults are 32 and 28. The solver caps the grid at 2,097,152 cells and 700 million potential diffuse steps. Moving geometry needs separate shadows. Changing the sun direction, scene geometry or surface colours requires a new bake. This is a runtime sidecar for a game engine. A standard GLB viewer will use the model's own materials and lights.
+
+## Real-time environment exports
+
+The JavaScript exports in runtime.mjs include `decodeTerrain` and `erode` for Terrarium RGB height fields, `cloudCells` for a periodic 3D noise texture, and `oceanTile`, `waveTrain` and `elevation` for water. Use `elevation(x,z,time,scale)` to sample the shared long-wave field. The smaller waves are visual. Both volume generators return packed RGBA8 bytes, size and texture depth through size or frames. The weather volume is independent of scene geometry. Rebuild the game from source to bake its selected tiles.

@@ -1,3 +1,6 @@
+import { withPortraitPose } from './realism/portrait.js'
+import { coatLayer } from './realism/fur.js'
+import { checkPhoto, lens, photograph, prepareTraceColors, shadowKey, textureEdge } from './realism/photo.js'
 import { rasterTiles } from './tiles.js'
 import * as T from 'three'
 import { pace } from './pacing.js'
@@ -7,14 +10,19 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { WebGLPathTracer } from 'three-gpu-pathtracer'
 import { stylize } from './sprites.js'
 import { V, stats, pose, staticMeshes, dispose, build, readTransform } from './engine.js'
+// Freeze only the render copy in the expression of a particular exposure.
+export function snapshot(root,weights) {
+  return withPortraitPose(root,weights,()=>staticMeshes(root))
+}
 export const presets = {
   Studio: ['#3c485b', '#141922', '#ffeed9', '#c7ddff'],
+  Daylight: ['#526367', '#19252a', '#fff1df', '#d9e9ff'],
   Dusk: ['#393341', '#191723', '#ffba95', '#946dff'],
   Arctic: ['#304153', '#0f1722', '#deefff', '#6bdfff'],
   Paper: ['#ffffff', '#bfc3cb', '#fff4ed', '#d3e0ff'],
   Carbon: ['#151619', '#070708', '#fff1dd', '#bad0ff'],
 }
-function environment(a, b) {
+function environment(a, b, daylight = false) {
   const w = 512,
     h = 256,
     data = new Float32Array(w * h * 4),
@@ -30,6 +38,15 @@ function environment(a, b) {
         panel(0.31, 0.7, 0.076, 0.099) * 6 +
         panel(0.57, 0.74, 0.064, 0.042) * 4 +
         panel(0.81, 0.78, 0.047, 0.102) * 3.5
+      if (daylight) {
+        // Bright panes at eye level reflect on glossy surfaces as the view moves.
+        bright +=
+          84 * panel(0.691, 0.46, 0.01, 0.011) +
+          34 * panel(0.717, 0.46, 0.006, 0.009) +
+          57 * panel(0.566, 0.46, 0.012, 0.014) +
+          20 * panel(0.568, 0.608, 0.009, 0.019) +
+          10 * panel(0.883, 0.554, 0.018, 0.06)
+      }
       let rim =
         panel(0.114, 0.55, 0.037, 0.27) * 5 +
         panel(0.905, 0.56, 0.013, 0.164) * 3 +
@@ -261,20 +278,34 @@ export class View {
     this.themeName = name
     this.el.style.background = 'radial-gradient(ellipse at 49% 40%, ' + p[0] + ' 0%, ' + p[1] + ' 82%)'
     this.scene.environment?.dispose()
-    this.scene.environment = environment(p[2], p[3])
-    this.scene.environmentIntensity = 0.68
+    this.scene.environment = environment(p[2], p[3], name === 'Daylight')
+    const natural = name === 'Daylight'
+    this.scene.environmentIntensity = natural ? .54 : .68
+    this.lights[0].intensity = natural ? .38 : .45
+    this.lights[1].intensity = natural ? 2.42 : 2.1
+    this.lights[2].intensity = natural ? 1.95 : 2.95
+    this.lights[3].intensity = natural ? .35 : .62
+    this.lights[1].position.set(4,8,5)
+    this.lights[1].target.position.set(0,0,0)
+    this.lights[1].target.updateMatrixWorld()
     this.lights[1].color.set(p[2])
     this.lights[2].color.set(p[3])
     this.dirty = true
   }
   load(doc, fit = false) {
     let n = this.compile(doc)
+    let coat
+    try { coat = coatLayer(n.root, doc.nodes, true) }
+    catch (e) { dispose(n); throw e }
     if (this.model) {
+      this.coat.dispose()
       this.gizmo.detach()
       this.scene.remove(this.model.root)
       dispose(this.model)
     }
     this.model = n
+    this.coat = coat
+    this.scene.add(coat.layer)
     this.scene.add(n.root)
     this.displayPass = this.hooks?.prepare?.(n, this.camera)
     this.measure = stats(n)
@@ -293,8 +324,13 @@ export class View {
       this.grid.position.copy(this.center)
       this.grid.position.y = this.floor
       this.grid.material.uniforms.origin.value.copy(this.center)
+      this.camera.fov = 33
       this.fit()
+      if (doc.studio?.camera && this.model.objects[doc.studio.camera]?.isCamera)
+        this.through(doc.studio.camera)
     }
+    shadowKey(this.renderer, this.lights[1], this.center, this.size,
+      this.themeName === 'Daylight' && this.lights[1].visible)
     this.shade(this.mode || 'material')
     this.dirty = true
   }
@@ -323,14 +359,33 @@ export class View {
   }
   shade(mode) {
     this.mode = mode
+    this.coat.layer.visible = mode === 'material'
     for (let n of this.model.doc.nodes)
       if (n.kind === 'mesh') {
         let o = this.model.objects[n.id]
-        o.material = mode === 'solid' ? this.clay : mode === 'wire' ? this.wire : this.model.mats[n.mat]
+        o.material = mode === 'solid' ? this.clay : mode === 'wire' ? this.wire : (this.model.colored?.get(n.id) ?? this.model.mats[n.mat])
       }
     this.dirty = true
   }
-  fit(id, dir = [0.59, 0.213, 1]) {
+  through(id) {
+    const camera = this.model.objects[id]
+    if (!camera?.isCamera) throw Error('Select a camera')
+    const n = this.model.doc.nodes.find(n=>n.id===id)
+    const eye = camera.getWorldPosition(new T.Vector3())
+    const gaze = camera.getWorldDirection(new T.Vector3())
+    const distance = n.aim ? V(n.aim).distanceTo(eye) : Math.max(this.size*.02,eye.distanceTo(this.center))
+    this.controls.target.copy(eye).addScaledVector(gaze,distance)
+    this.camera.position.copy(eye)
+    this.camera.fov = camera.fov
+    this.camera.updateProjectionMatrix()
+    this.controls.update()
+    this.dirty = true
+  }
+  fit(id, dir) {
+    // Look down at the XY sketch so holes and plate thickness are both visible.
+    const doc = this.model.doc
+    dir ??= doc.cadSource || doc.nodes.some(n => n.cad && (!id || n.id === id))
+      ? [0.64, 0.92, 1] : [0.59, 0.213, 1]
     const b = new T.Box3().setFromObject(this.model.objects[id] || this.model.root),
       c = b.getCenter(new T.Vector3()),
       v = b.getSize(new T.Vector3())
@@ -372,6 +427,7 @@ export class View {
       if (this.outline.object?.isSkinnedMesh) this.outline.object.computeBoundingBox()
       this.outline.update()
     }
+    this.coat.sync()
     this.shadow.draw(this.renderer, this.model.root, this.center, this.size, this.floor)
     this.renderer.render(this.scene, this.camera)
     this.dirty = false
@@ -380,8 +436,15 @@ export class View {
     width = 1440,
     height = 1080,
     samples = 0,
+    photo = 0,
+    softness = .26,
+    fStop = 0,
+    focusDistance = 0,
     transparent = false,
     camera,
+    registered,
+    lightMatch,
+    weights,
     dir,
     progress,
     stop,
@@ -395,19 +458,27 @@ export class View {
     balanced = true,
     tileSize = 1536,
   } = {}) {
+    checkPhoto({ photo, samples, fStop, focusDistance, softness })
+    if (photo && Math.max(width,height) > 4096) throw Error('Use Photo up to 4096 pixels per side')
+    if (photo && shading !== 'studio') throw Error('Photo requires studio shading')
     await Promise.all(this.pending)
     let r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
     let scene = new T.Scene(),
-      cam = (this.model.objects[camera] || this.camera).clone(),
-      pt,
-      group = staticMeshes(this.model.root)
+      cam = (registered || this.model.objects[camera] || this.camera).clone(),
+      pt, coat, floorMesh,
+      group = snapshot(this.model.root, weights)
     const materials = new Map()
     try {
       if (!['orthographic', 'perspective'].includes(projection))
         throw Error('Choose perspective or orthographic')
       if (samples && shading !== 'studio') throw Error('Choose raster for flat or banded shading')
       stylize(group, shading, bands, materials)
-      const tiled = !samples && Math.max(width, height) > tileSize
+      if (shading === 'studio') {
+        coat = coatLayer(group,this.model.doc.nodes,!(photo || samples))
+        coat.sync()
+        scene.add(coat.layer)
+      }
+      const tiled = !samples && !photo && Math.max(width, height) > tileSize
       r.setSize(tiled ? 1 : width, tiled ? 1 : height)
       r.toneMapping = this.renderer.toneMapping
       r.toneMappingExposure = this.renderer.toneMappingExposure
@@ -423,7 +494,7 @@ export class View {
                 .addScaledVector(V(dir).normalize(), this.size * 2.38 * Math.max(1, height / width)),
         )
         cam.lookAt(target)
-      } else if (width / height < this.camera.aspect)
+      } else if (!registered && width / height < this.camera.aspect)
         cam.position
           .sub(this.controls.target)
           .multiplyScalar(Math.max(1, height / width))
@@ -441,14 +512,27 @@ export class View {
       cam.zoom = zoom
       cam.updateProjectionMatrix()
       cam.updateMatrixWorld()
+      const shot = camera && this.model.doc.nodes.find(n=>n.id === camera)
+      const target = lookAt || shot?.aim
+      if (photo || samples) cam = lens(cam, target ? V(target) :
+        (camera || dir || position ? this.center : this.controls.target), fStop, focusDistance)
       this.displayPass?.(this.frame || 0, cam)
       scene.environment = this.scene.environment
-      scene.environmentIntensity = 0.72
+      scene.environmentIntensity = this.themeName === 'Daylight' ? .54 : .72
       if (!transparent) scene.background = new T.Color(presets[this.themeName][1])
       scene.add(group)
-      this.lights.forEach((l) => {
-        if (l.visible) scene.add(l.clone())
-      })
+      const key = this.lights[1].clone()
+      for (const l of this.lights) if (l.visible) scene.add(l === this.lights[1] ? key : l.clone())
+      shadowKey(r, key, this.center, this.size,
+        !samples && key.visible && (photo > 0 || this.themeName === 'Daylight'),
+        photo && width >= 1920 ? 4096 : 2048)
+      if (lightMatch?.contrast > .02) {
+        const blended=V(lightMatch.direction).normalize()
+        const a=key.position.clone().sub(this.center)
+        key.position.copy(a.clone().normalize().lerp(blended,Math.min(.64,lightMatch.contrast)).normalize().multiplyScalar(a.length()).add(this.center))
+        r.toneMappingExposure*=Math.max(.72,Math.min(1.23,lightMatch.gain**.55))
+      }
+      if (key.visible) scene.add(key.target)
       this.model.root.traverseVisible((o) => {
         if (o.isLight) {
           let l = o.clone()
@@ -457,7 +541,7 @@ export class View {
         }
       })
       if (!transparent) {
-        if (samples) {
+        if (samples || photo) {
           // Sweep a seamless floor toward the back of the shot, leaving the lighting rig open.
           const vertices = [],
             faces = [],
@@ -492,13 +576,24 @@ export class View {
           ground.position.y = this.floor - 0.0001
           ground.rotation.y = Math.atan2(cam.position.x - this.center.x, cam.position.z - this.center.z)
           ground.scale.setScalar(this.size)
-          scene.add(ground)
+          floorMesh = ground
+          ground.receiveShadow = true
+          if (cam.position.y >= this.floor) {
+            scene.add(ground)
+            if (photo) {
+              const sh = contact()
+              sh.draw(r, this.model.root, this.center, this.size, this.floor)
+              scene.add(sh.shadow)
+            }
+          }
         } else {
           const sh = contact()
           sh.draw(r, this.model.root, this.center, this.size, this.floor)
           scene.add(sh.shadow)
         }
       }
+      if (photo) return await photograph(r,scene,cam,key,
+        {width,height,photo,softness,progress,balanced,stop})
       if (samples) {
         if (!r.extensions.has('EXT_color_buffer_float'))
           throw Error('Path tracing needs floating-point WebGL targets')
@@ -511,13 +606,14 @@ export class View {
             m.ior += 0.16 * m.clearcoat
             m.clearcoat = 0
           }
+        prepareTraceColors(scene)
         pt = new WebGLPathTracer(r)
         pt.renderDelay = 0
         pt.fadeDuration = 0
         pt.minSamples = 1
         pt.bounces = 5
         pt.filterGlossyFactor = 0.45
-        pt.textureSize.set(512, 512)
+        pt.textureSize.setScalar(textureEdge(scene, r.capabilities.maxTextureSize))
         pt.setScene(scene, cam)
         pt.tiles.set(Math.ceil(width / 1000), Math.ceil(height / 1000))
         let start = performance.now()
@@ -569,6 +665,10 @@ export class View {
       this.displayPass?.(this.frame || 0, this.camera)
       for (const mat of materials.values()) mat.dispose()
       pt?.dispose()
+      coat?.dispose()
+      floorMesh?.geometry.dispose()
+      floorMesh?.material.dispose()
+      for (const l of scene.children) if (l.isLight) l.dispose()
       group.children.forEach((o) => o.geometry.dispose())
       r.dispose()
       r.forceContextLoss()

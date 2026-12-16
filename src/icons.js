@@ -1,5 +1,6 @@
 export {
   AudioWaveform,
+  Headphones,
   SlidersVertical,
   PenTool,
   Library,
@@ -20,6 +21,7 @@ export {
   ChevronDown,
   Eye,
   EyeOff,
+  Gamepad2,
   Boxes,
   Layers,
   Box,

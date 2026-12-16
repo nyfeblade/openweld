@@ -1,7 +1,19 @@
+import { strings } from './band/resonance.js'
+import { renderSolo } from './band/solo/player.js'
+import { renderPlayers } from './band/player.js'
+import { printTape } from './band/recording.js'
+import { liveRoom } from './liveRoom.js'
+import { stepAt } from './sequence.js'
+import { fromPCM } from './pcm.js'
+export { fromPCM, toPCM } from './pcm.js'
+import { foleySource, diffuseModels } from './foley.js'
+import { propagate, roomTail } from './space.js'
+import { takeGain } from './dialogue.js'
 import { runRack } from './inserts.js'
 import { playPatch } from './patch.js'
 import { perform } from './perform.js'
-import { clamp, assert, melodic, performers } from './plan.js'
+import { clamp, assert, melodic, performers, sampleVoices } from './plan.js'
+import { playModel } from './producer/voices.js'
 export const rate = 48000
 const tau = Math.PI * 2,
   sin = Math.sin,
@@ -16,7 +28,7 @@ export function random(seed) {
     return x / 4294967296 - 0.5
   }
 }
-function hash(id, seed) {
+export function hash(id, seed) {
   for (const c of id) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619)
   return seed >>> 0
 }
@@ -33,25 +45,10 @@ const modes = {
   cloth: [127, 0.018, 1, 1.52, 1.89, 2.1, 2.42],
   water: [371, 0.08, 1, 1.5, 2.02, 2.9, 4.3],
 }
-export function fromPCM(text) {
-  const raw = atob(text),
-    pcm = new Float32Array(Math.floor(raw.length / 2))
-  for (let i = 0; i < pcm.length; i++)
-    pcm[i] = ((raw.charCodeAt(2 * i) + raw.charCodeAt(2 * i + 1) * 256) << 16) / 2147483648
-  return pcm
-}
-export function toPCM(samples) {
-  const a = new Uint8Array(samples.length * 2),
-    v = new DataView(a.buffer)
-  for (let i = 0; i < samples.length; i++)
-    v.setInt16(i * 2, Math.round(clamp(samples[i], -1, 1) * 32767), true)
-  let text = ''
-  for (let i = 0; i < a.length; i += 16384) text += String.fromCharCode(...a.subarray(i, i + 16384))
-  return btoa(text)
-}
 export function renderTrack(plan, track, variant = 0) {
   const len = Math.round(rate * plan.seconds),
     sum = new Float32Array(len * 2)
+  const players = []
   const bank = track.zones?.map((z) => ({
     ...z,
     left: fromPCM(z.pcm),
@@ -64,6 +61,7 @@ export function renderTrack(plan, track, variant = 0) {
     const rand = random(hash(track.id + '/' + cue.id, (plan.seed ?? 1) + variant * 983))
     const tune = 2 ** (pitch / 12),
       vol = (velocity / (1 + 0.31 * distance)) * (1 - 0.68 * occlusion)
+    let stepGain = 1
     const def = modes[material] ?? modes.steel
     const pcm = kind === 'sample' ? fromPCM(cue.pcm) : null
     const rightPCM = kind === 'sample' && cue.pcmRight ? fromPCM(cue.pcmRight) : null
@@ -85,8 +83,8 @@ export function renderTrack(plan, track, variant = 0) {
       assert(budget >= 0, 'Too many overlapping voices on ' + track.id + '. Shorten repeating cues.')
       const side = clamp(pan + offset, -1, 1),
         p = ((1 + side) * Math.PI) / 4
-      const l = channel === 1 ? 0 : Math.cos(p) * level * vol,
-        r = channel === 0 ? 0 : Math.sin(p) * level * vol
+      const l = channel === 1 ? 0 : Math.cos(p) * level * vol * stepGain,
+        r = channel === 0 ? 0 : Math.sin(p) * level * vol * stepGain
       const delay = channel !== -1 ? 0 : Math.round(side * rate * 0.00057),
         dl = Math.max(0, delay),
         dr = Math.max(0, -delay)
@@ -165,7 +163,51 @@ export function renderTrack(plan, track, variant = 0) {
         0.013,
       )
     }
+    function spatial(at, dur) {
+      const n = Math.round(dur * rate),
+        begin = Math.round(at * rate)
+      // Ambient beds represent two independent sound fields. A moving point
+      // source and a recorded mono emitter remain coherent.
+      const spread = !pcm && diffuseModels.includes(cue.foley) ? (cue.width ?? 0.75) : 0
+      const voices = spread > 0 ? 2 : 1
+      budget -= Math.ceil((dur + roomTail(cue)) * rate) * voices
+      assert(budget >= 0, 'Too many overlapping spatial sounds on ' + track.id)
+      for (let j = 0; j < voices; j++) {
+        const signal = pcm ? new Float32Array(n) : foleySource(cue, dur, rand)
+        if (pcm) {
+          const trim = Math.round((cue.trim || 0) * rate)
+          const match =
+            plan.levelVoice && track.role === 'dialogue'
+              ? takeGain(pcm, rightPCM, trim, trim + Math.round(dur * rate * tune), rate)
+              : 1
+          const mono = (i) => (rightPCM ? ((pcm[i] || 0) + (rightPCM[i] || 0)) * 0.5 : pcm[i] || 0)
+          for (let i = 0; i < n; i++) {
+            const x = i * tune + trim,
+              k = Math.floor(x)
+            signal[i] = match * ((1 - x + k) * mono(k) + (x - k) * mono(k + 1))
+          }
+        }
+        const attack = Math.max(1, (cue.attack ?? 0.00023) * rate),
+          release = Math.max(1, (cue.fade ?? 0.018) * rate)
+        for (let i = 0; i < n; i++) signal[i] *= velocity * Math.min(1, i / attack, (n - i - 1) / release)
+        const field = propagate(
+          signal,
+          spread ? { ...cue, pan: clamp(pan + (j ? 1 : -1) * spread, -1, 1) } : cue,
+          plan.soundstage,
+          cue.stageTime ?? at,
+        )
+        const level = 1 / Math.sqrt(voices)
+        for (let j = 0; j < field.length / 2; j++) {
+          const frame = begin + j,
+            k = plan.loop ? ((frame % len) + len) % len : frame
+          if (k < 0 || k >= len) continue
+          sum[k * 2] += field[j * 2] * level
+          sum[k * 2 + 1] += field[j * 2 + 1] * level
+        }
+      }
+    }
     function play(at, dur, j) {
+      if (kind === 'foley' || (kind === 'sample' && (cue.space || cue.path))) return spatial(at, dur)
       const jitter = 1 + rand() * 0.11
       switch (kind) {
         case 'patch':
@@ -275,11 +317,15 @@ export function renderTrack(plan, track, variant = 0) {
           break
         case 'sample': {
           const trim = Math.round((cue.trim || 0) * rate)
+          const match =
+            plan.levelVoice && track.role === 'dialogue'
+              ? takeGain(pcm, rightPCM, trim, trim + Math.round(dur * rate * tune), rate)
+              : 1
           const playChannel = (samples, ch) =>
             voice(
               at,
               dur,
-              ch === -1 ? 1 : Math.SQRT2,
+              match * (ch === -1 ? 1 : Math.SQRT2),
               0,
               (t, u, i) => {
                 const x = i * tune + trim,
@@ -302,15 +348,22 @@ export function renderTrack(plan, track, variant = 0) {
       const notes =
         cue.notes ?? (kind === 'pad' || kind === 'bass' ? [38, 34, 41, 36] : [62, 69, 65, 69, 60, 65, 64, 57])
       const end = Math.min(cue.time + cue.duration, plan.seconds)
-      for (let j = 0; cue.time + j * step < end && (cue.repeat || j < notes.length); j++) {
+      let previous
+      for (let j = 0; cue.time + j * step < end - 0.000051 && (cue.repeat || j < notes.length); j++) {
         const key = notes[j % notes.length]
         if (!key) continue
-        const at = cue.time + j * step,
-          w = tau * 440 * tune * 2 ** ((key - 69) / 12),
+        const art = stepAt(cue.locks, j, step, previous)
+        stepGain = art.velocity
+        const at = Math.max(0, cue.time + (j + art.timing) * step)
+        if (!stepGain || at >= end) continue
+        previous = key
+        const w = tau * 440 * tune * 2 ** ((key - 69) / 12),
           accent = j % 4 ? 0.81 : 1
-        const dur = Math.min(end - at, step * 1.4)
+        const dur = Math.min(end - at, step * (art.gate ?? 1.4))
+        const held = Math.min(end - at, step * (art.gate ?? 1))
         if (bank?.length) {
-          const distance = (z) => Math.abs(z.root - key) * 2 + Math.abs((z.strength ?? 0.8) - velocity)
+          const distance = (z) =>
+            Math.abs(z.root - key) * 2 + Math.abs((z.strength ?? 0.8) - velocity * stepGain)
           const zone = bank.reduce((a, b) => (distance(a) <= distance(b) ? a : b))
           const ratio = tune * 2 ** ((key - zone.root) / 12),
             offset = (zone.trim || 0) * rate
@@ -318,7 +371,7 @@ export function renderTrack(plan, track, variant = 0) {
             const data = ch ? zone.right : zone.left
             voice(
               at,
-              Math.min(step, end - at, (data.length - offset) / (rate * ratio)),
+              Math.min(held, (data.length - offset) / (rate * ratio)),
               zone.right ? Math.SQRT2 : 1,
               0,
               (_t, _u, i) => {
@@ -332,8 +385,42 @@ export function renderTrack(plan, track, variant = 0) {
               zone.right ? ch : -1,
             )
           }
+        } else if (kind === 'wire' || kind === 'vocal') {
+          playModel(kind,key,at,held,w,velocity*stepGain,cue,rand,voice,rate)
+        } else if (sampleVoices.includes(kind)) {
+          assert(players.length < 16000, 'Reduce the number of sampled notes')
+          const strike = velocity * stepGain
+          players.push({
+            kind,
+            key,
+            at,
+            velocity: strike,
+            duration: held,
+            pan,
+            pitch,
+            gain: (1 - 0.68 * occlusion) / (1 + 0.31 * distance),
+            pedal: cue.pedal,
+            pedalDown: cue.pedalDown && j === 0,
+            pedalUp: cue.pedalUp && j === 0,
+            art: cue.art,
+            cents: cue.cents,
+            bend: cue.bend,
+            glide: cue.glide,
+            gated: art.gate !== undefined,
+          })
         } else if (performers.includes(kind)) {
-          perform(kind, key, at, Math.min(step, end - at), w, tune, velocity, voice, rand)
+          const length =
+            kind === 'breakkit' && art.gate === undefined
+              ? Math.min(
+                  key === 42 || key === 44 || key === 70 || key === 37
+                    ? 0.24
+                    : key === 49 || key === 51 || key === 52
+                      ? 1.12
+                      : 0.53,
+                  plan.loop ? 1.12 : plan.seconds - at,
+                )
+              : held
+          perform(kind, key, at, length, w, tune, velocity * stepGain, voice, rand, art)
         } else if (kind === 'pad') {
           const intervals =
             cue.chord === 'minor' ? [0, 7, 15, 22] : cue.chord === 'major' ? [0, 7, 16, 23] : [0, 7, 14, 19]
@@ -407,8 +494,22 @@ export function renderTrack(plan, track, variant = 0) {
       }
     }
   }
+  const solo = players.filter((e) => e.kind === 'solo')
+  if (solo.length)
+    renderSolo(sum, solo, rate, hash(track.id, (plan.seed ?? 1) + variant * 983), track.texture, plan.loop)
+  renderPlayers(
+    sum,
+    solo.length ? players.filter((e) => e.kind !== 'solo') : players,
+    rate,
+    hash(track.id, (plan.seed ?? 1) + variant * 983),
+    plan.loop,
+    track.texture,
+  )
+  strings(sum, players, rate, track.resonance)
   runRack(sum, track.inserts, rate, plan.bpm)
   processTrack(sum, track, plan)
+  if (track.mic?.send) liveRoom(sum, rate, { ...plan.liveRoom, ...track.mic })
+  if (track.tape) printTape(sum, rate, track.tape, plan.seed)
   return sum
 }
 // Two shelving filters, linked stereo compression, equal power balance,

@@ -1,3 +1,4 @@
+import { atlasSource } from './atlas.js'
 import * as T from 'three'
 const { sin, cos, PI, exp, min, max } = Math
 export const V = (...p) => new T.Vector3(...p),
@@ -188,7 +189,7 @@ export function rigChain(
       obj = model.objects[name]
     if (!obj?.isMesh || n.skin || n.parent || n.simulation || s.clips.some((c) => c.keys[name]))
       throw Error('Use unbound root meshes without motion tracks for rigChain')
-    const p = obj.geometry.attributes.position
+    const p = atlasSource(obj.geometry)?.sourcePosition ?? obj.geometry.attributes.position
     n.skin = {
       bones,
       weights: Array.from({ length: p.count }, (_, k) => {
@@ -219,7 +220,7 @@ export function rigChain(
 export function gridResolution(o, geo, unitsPerPixel) {
   const rows = geo.rows ?? (geo.type === 'anatomy' ? 84 : 36),
     sides = geo.segments ?? (geo.type === 'anatomy' ? 64 : 40)
-  const p = o.geometry.attributes.position
+  const p = atlasSource(o.geometry)?.sourcePosition ?? o.geometry.attributes.position
   if (p.count < (rows + 1) * (sides + 1)) return null
   const spans = [0, 0],
     v = V(),

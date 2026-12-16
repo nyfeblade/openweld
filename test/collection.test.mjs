@@ -49,7 +49,8 @@ test('camera motion, cut boundaries and object offsets share a clock', () => {
   assert.equal(src.production, undefined)
 })
 test('rack processors are finite and bypass is transparent', () => {
-  const raw = Float32Array.from({ length: 4800 }, (_, i) => Math.sin(i * 0.17) * 0.37)
+  // Include a second 32nd note so a beat repeat can retrigger.
+  const raw = Float32Array.from({ length: 12000 }, (_, i) => Math.sin(i * 0.17) * 0.37)
   for (const type of Object.keys(inserts)) {
     const a = raw.slice()
     runRack(a, [{ type, bypass: true }], 48000, 120)
@@ -140,9 +141,14 @@ test('hosted film scores cover the full cut and keep effects independently edita
     if (name === 'vanta') {
       assert.equal(plan.seconds, 20)
       assert.equal(doc.production.shots.filter((shot) => shot.cut).length, 9)
-      const lens = doc.clips[0].keys.Prime
-      assert.deepEqual(lens[0].p, lens.at(-1).p)
-      assert.ok(lens.some((key) => key.p[2] > lens[0].p[2]))
+      const { Prime, Focus_ring, Aperture_ring, Dial1, Trigger } = doc.clips[0].keys
+      assert.equal(Prime, undefined)
+      for (const ring of [Focus_ring, Aperture_ring]) {
+        assert.ok(ring.every(({ p, r }) => !p && r[0] === 0 && r[1] === 0))
+        assert.ok(new Set(ring.map(({ r }) => r[2])).size > 1)
+      }
+      assert.ok(Dial1.every(({ p, r }) => !p && r[0] === 0 && r[2] === 0))
+      assert.ok(Trigger.some(({ p }) => p[1] < Trigger[0].p[1]))
     }
   }
 })

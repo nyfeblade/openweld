@@ -17,3 +17,20 @@ OpenWeld Sound was used to write and render the [seven tracks in the listening r
 - **Upright** uses [Sneakybass](https://github.com/sfzinstruments/karoryfer.sneakybass) by Drogomir Smolken for Karoryfer, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). OpenWeld trims, tunes, levels, resamples and encodes individual articulations.
 - **Studio kit** uses [Virtuosity Drums](https://versilian-studios.com/virtuosity-drums/) by Versilian Studios, played by Austin McMahon, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). OpenWeld selects hits, balances microphones, trims and encodes the takes.
 - **Tenor** uses the [tenor saxophone recordings](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Reed%20Aerophones/Tenor%20Saxophone) in the [Versilian Community Sample Library](https://versilian-studios.com/vcsl/) by Versilian Studios LLC, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). OpenWeld aligns the microphone pair, converts it to mono, adjusts levels and prepares loops and releases for 105 takes.
+
+## Render Night Ferry
+
+From a source checkout run `node scripts/night-ferry.mjs Sound Ferry-Stems Ferry-dry.wav`. The Sound directory receives the editable project, MIDI, mix report and stereo WAV. The seven 32-bit float stems include each source’s spill and share master dynamics. Sum them at unity from the same starting sample. The script checks that they reconstruct the mix before 24-bit conversion.
+
+The optional dry WAV uses the same score and turns off added performance texture, channel tape, room sends, piano string resonance and mic spill. Preserve the project to reproduce these controls. MIDI captures the timing and pitches but omits the studio effects.
+
+## Regenerate the comparison player
+
+Run the following from the source directory with Node and FFmpeg available. The first command renders the full master, stems and a second take with the same performance and the shared room, channel tape and texture turned down to zero. The second command compares integrated loudness with the EBU R128 meter, lowers the louder take to the quieter level and embeds synchronized 320 kbps listening copies into a local HTML file.
+
+```sh
+node scripts/last-booth.mjs Sound Stems dry.wav
+node scripts/listening-room.mjs dry.wav Sound/Last-Booth.wav Sound/Last-Booth-Compare.html "The Last Booth"
+```
+
+Use the A and B keys during playback. Both sources start together and switching changes their gains. For other projects supply two aligned WAV files of the same duration. Update the instrument credits and descriptions in the HTML template for the new sources.

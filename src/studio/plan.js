@@ -1,10 +1,24 @@
+import { syllables } from './producer/voices.js'
+import { liveRoomControls } from './liveRoom.js'
+import { validateLocks } from './sequence.js'
 // Shared clock for the camera, particle systems and the offline audio renderer.
+import { parseCaptions } from '../finish/captions.js'
 import { validateRack } from './inserts.js'
-import { validateDirection } from '../director.js'
+import { validateDirection, roles, emotions, framing, bindings } from '../director.js'
+import { validateStage } from './acousticField.js'
+import { validateSpace, validatePath, roomTail } from './space.js'
+import { validateFoley, foleyModels } from './foley.js'
 import { validatePatch } from './patch.js'
 import { Vector3, Matrix4, Euler, Quaternion } from 'three'
 export const modes = ['assembly', 'product', 'explainer', 'orbit', 'director']
+export const sampleVoices = ['grand', 'upright', 'studioKit', 'solo']
 export const performers = [
+  ...sampleVoices,
+  'wire',
+  'vocal',
+  'acid',
+  'supersaw',
+  'breakkit',
   'tines',
   'bow',
   'sub',
@@ -17,9 +31,14 @@ export const performers = [
   'string',
   'morph',
   'grains',
+  'prism',
+  'reese',
+  'bloom',
+  'mallet',
 ]
 export const melodic = ['keys', 'bass', 'pluck', 'drums', 'pad', ...performers]
 export const voices = [
+  'foley',
   'patch',
   ...performers,
   'impact',
@@ -227,18 +246,82 @@ function limits(item, ranges) {
       assert(Number.isFinite(x) && x >= lo && x <= hi, k + ' must be between ' + lo + ' and ' + hi)
   }
 }
+function validateRoom(obj, local) {
+  assert(
+    obj && typeof obj === 'object' && !Array.isArray(obj),
+    'Supply a studio room or microphone placement',
+  )
+  for (const key of Object.keys(obj))
+    assert(
+      Object.hasOwn(liveRoomControls, key) && ['send', 'position', 'depth'].includes(key) === local,
+      'Unknown room parameter ' + key,
+    )
+  limits(obj, liveRoomControls)
+}
 export function validateProduction(p) {
   assert(p && modes.includes(p.mode), 'Choose a film mode')
   assert(Number.isFinite(p.seconds) && Number.isFinite(p.bpm), 'Set duration and tempo')
   limits(p, {
     seconds: [2, 180],
+    spill: [0, 1],
     bpm: [30, 240],
     room: [0, 1],
     master: [-60, 18],
     ceiling: [-24, 0],
     seed: [0, 4294967295],
   })
+  if (p.truePeak !== undefined) assert(typeof p.truePeak === 'boolean', 'Use a boolean for truePeak')
+  limits(p, { glue: [0, 1], saturation: [0, 1] })
+  if (p.mixScenes != null) {
+    assert(Array.isArray(p.mixScenes) && p.mixScenes.length <= 8, 'Choose up to eight live scenes')
+    for (const s of p.mixScenes) {
+      assert(
+        typeof s?.name === 'string' &&
+          s.name.trim().length &&
+          s.name.length <= 32 &&
+          s.levels &&
+          typeof s.levels === 'object' &&
+          !Array.isArray(s.levels),
+        'Each scene needs a short name and levels by track ID',
+      )
+      assert(
+        Object.entries(s.levels).length <= 24 &&
+          Object.entries(s.levels).every(
+            ([id, v]) => validID(id) && Number.isFinite(v) && v >= -60 && v <= 0,
+          ),
+        'Set scene levels between -60 and 0 dB',
+      )
+    }
+  }
+  if (p.soundstage != null) validateStage(p.soundstage)
   validateDirection(p)
+  if (p.captions !== undefined) parseCaptions(p.captions)
+  limits(p, { duckDb: [0, 18] })
+  if (p.levelVoice !== undefined) assert(typeof p.levelVoice === 'boolean', 'Use a boolean for take matching')
+  const { actors = [], beats = [] } = p
+  group(actors, 24, 'actor')
+  assert(Array.isArray(beats) && beats.length <= 512, 'Use up to 512 acting beats')
+  for (const a of actors) {
+    limits(a, { strength: [0, 1.5], height: [0.001, 10000] })
+    for (const k of [...bindings, 'track'])
+      if (a[k] !== undefined && a[k] !== '') assert(validID(a[k]), 'Check actor ' + k)
+  }
+  for (const b of beats) {
+    assert(
+      Number.isFinite(b?.time) && actors.some((a) => a.id === b.actor),
+      'Each beat needs a time and a cast member',
+    )
+    limits(b, { time: [0, 180], duration: [0.08, 180], strength: [0, 1.5] })
+    if (b.emotion !== undefined) assert(emotions.includes(b.emotion), 'Unknown emotion')
+    if (b.frame !== undefined && b.frame !== '') assert(framing.includes(b.frame), 'Unknown shot size')
+    if (b.lookAt) assert(validID(b.lookAt), 'Choose a gaze target')
+    if (b.intent !== undefined)
+      assert(
+        typeof b.intent === 'string' && b.intent.length <= 240,
+        'Keep the beat description under 241 characters',
+      )
+  }
+  if (p.liveRoom !== undefined) validateRoom(p.liveRoom, false)
   group(p.tracks, 24, 'track')
   group(p.effects, 24, 'effect')
   group(p.graphics, 64, 'graphic')
@@ -246,7 +329,36 @@ export function validateProduction(p) {
   let total = 0,
     bytes = 0
   for (const t of p.tracks) {
+    if (t.role !== undefined) assert(roles.includes(t.role), 'Unknown mix role')
     validateRack(t.inserts)
+    if (t.mic !== undefined) validateRoom(t.mic, true)
+    limits(t, { texture: [0, 2], tape: [0, 1], resonance: [0, 1] })
+    if (t.keyInput !== undefined) {
+      const key = t.keyInput
+      assert(
+        key && key.track !== t.id && p.tracks.some((s) => s.id === key.track),
+        'Choose a different existing track as sidechain key',
+      )
+      limits(key, { depth: [0, 1], attack: [0.1, 200], release: [5, 2000] })
+    }
+    if (t.ride != null) {
+      let last = -1
+      assert(Array.isArray(t.ride) && t.ride.length <= 4096, 'Use up to 4096 live automation points')
+      for (const a of t.ride) {
+        assert(
+          Array.isArray(a) &&
+            a.length === 2 &&
+            a.every(Number.isFinite) &&
+            a[0] > last &&
+            a[0] >= 0 &&
+            a[0] <= 180 &&
+            a[1] >= 0 &&
+            a[1] <= 1,
+          'Live automation uses ascending [seconds, linear level] pairs',
+        )
+        last = a[0]
+      }
+    }
     if (t.zones != null) {
       assert(Array.isArray(t.zones) && t.zones.length <= 48, 'Use up to 48 sample zones')
       for (const z of t.zones) {
@@ -267,7 +379,7 @@ export function validateProduction(p) {
         }
       }
     }
-    group(t.cues, 512, 'cue')
+    group(t.cues, t.cues?.every?.((q) => sampleVoices.includes(q?.kind)) ? 2048 : 512, 'cue')
     limits(t, { gain: [-90, 24], pan: [-1, 1], send: [0, 1], comp: [0, 1], low: [-24, 24], high: [-24, 24] })
     limits(t, { echo: [0, 0.8], delayBeats: [0.0625, 4], duck: [0, 1] })
     if (t.automation) {
@@ -290,6 +402,11 @@ export function validateProduction(p) {
     }
     for (const q of t.cues) {
       total++
+      if (q.caption !== undefined)
+        assert(
+          typeof q.caption === 'string' && q.caption.length <= 1500 && !q.caption.includes('\0'),
+          'Use plain caption text under 1501 characters',
+        )
       assert(voices.includes(q.kind), 'Unknown instrument ' + q.kind)
       assert(!q.material || surfaces.includes(q.material), 'Unknown surface')
       limits(q, {
@@ -305,6 +422,26 @@ export function validateProduction(p) {
         attack: [0, 60],
         fade: [0, 60],
       })
+      if (q.kind === 'vocal') {
+        for (const key of ['syllable','target']) if (q[key] !== undefined)
+          assert(syllables.includes(q[key]),'Choose a vowel or hum for the vocal')
+        limits(q, {breath:[0,1],vibrato:[0,1]})
+      }
+      if(q.kind==='wire')limits(q,{pick:[.05,.95],damping:[0,1]})
+      if (q.art !== undefined)
+        assert(
+          q.kind === 'solo'
+            ? ['accent', 'tongue', 'slur', 'ghost', 'fall'].includes(q.art)
+            : q.kind === 'upright' && ['pluck', 'mute', 'ghost', 'noise', 'release'].includes(q.art),
+          'Choose an articulation for this instrument',
+        )
+      limits(q, { bend: [-2400, 2400], glide: [0, 1], pedal: [0, 12], cents: [-150, 150] })
+      for (const f of ['pedalDown', 'pedalUp'])
+        if (q[f] !== undefined) assert(typeof q[f] === 'boolean', 'Use a boolean for pedal changes')
+      if (q.locks !== undefined) {
+        assert(melodic.includes(q.kind), 'Use step locks on a note instrument')
+        validateLocks(q.locks)
+      }
       if (q.notes)
         assert(
           Array.isArray(q.notes) &&
@@ -314,6 +451,11 @@ export function validateProduction(p) {
           'Enter MIDI notes 0–120. Zero is a rest.',
         )
       if (q.kind === 'patch') validatePatch(q.layers)
+      if (q.kind === 'foley') {
+        validateFoley(q)
+        bytes += q.texture?.pcm.length ?? 0
+      }
+      if (q.kind === 'foley' || q.kind === 'sample') validateSpace(q)
       if (q.kind === 'sample') {
         assert(
           typeof q.pcm === 'string' && q.pcm.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(q.pcm),
@@ -333,7 +475,7 @@ export function validateProduction(p) {
       }
     }
   }
-  assert(total <= 2048 && bytes <= 32000000, 'Reduce sample data or the number of cues')
+  assert(total <= 6144 && bytes <= 32000000, 'Reduce sample data or the number of cues')
   for (const a of [...p.tracks.flatMap((t) => t.cues), ...p.effects, ...p.graphics]) {
     assert(Number.isFinite(a.time) && Number.isFinite(a.duration), 'Set a time and duration')
     limits(a, {
@@ -411,6 +553,7 @@ export function editProduction(s, op) {
   const i = list.findIndex((q) => q.id === op.id)
   if (op.remove) {
     assert(i !== -1, 'Unknown item')
+    if (op.op === 'track') for (const t of p.tracks) if (t.keyInput?.track === op.id) delete t.keyInput
     list.splice(i, 1)
     return
   }
@@ -478,10 +621,20 @@ export function compile(s, opts = {}) {
     times = new Map()
   if (mode === 'director')
     for (const k of p.shots || []) {
+      if (k.focusOn && !map.has(k.focusOn)) issues.push('Missing focus target ' + k.focusOn)
       if (k.follow && !map.has(k.follow)) issues.push('Camera references missing node ' + k.follow)
       if (k.time > seconds + 0.001) issues.push('Camera key outside the edit at ' + k.time + 's')
     }
-  function resolve(e) {
+  for (const a of p.actors ?? []) {
+    if (a.track && !p.tracks.some((t) => t.id === a.track)) issues.push(a.id + ' has no track ' + a.track)
+    for (const key of bindings)
+      if (a[key] && !map.has(a[key])) issues.push(a.id + ' has no ' + key + ' node ' + a[key])
+  }
+  for (const b of p.beats ?? []) {
+    if (b.lookAt && !map.has(b.lookAt)) issues.push('Missing gaze target ' + b.lookAt)
+    if (b.time >= seconds) issues.push('Beat outside the edit at ' + b.time + 's')
+  }
+  function resolve(e, trackID) {
     const node = e.node ? map.get(e.node) : null
     let time = e.time,
       trigger = e.trigger ?? 'time',
@@ -531,16 +684,43 @@ export function compile(s, opts = {}) {
       f = (u ?? direction(mode, t, parts.length).p) * clip.end
     const v = node ? world(map, clip, node, f) : new Vector3()
     const roomX = Math.tanh(v.x * 0.4 + v.z * 0.26)
-    return {
+    const duration = e.fit ? seconds - time : e.duration
+    const spatial = e.kind === 'foley' || (e.kind === 'sample' && (e.space || e.follow || e.path))
+    const model = e.kind === 'foley' ? foleyModels[e.foley ?? 'strike'] : null
+    const useDefault = model && !node && (!e.material || e.material === 'auto')
+    const out = {
       ...e,
       time: round(time),
-      duration: e.fit ? seconds - time : e.duration,
-      material: surface(s, node, e.material),
-      pan: clamp((e.pan || 0) + roomX * 0.42, -1, 1),
+      duration,
+      material: surface(s, node, useDefault ? model.material : e.material),
+      pan: clamp((e.pan || 0) + (spatial && (e.follow || e.path) ? 0 : roomX * 0.42), -1, 1),
       distance: e.distance ?? v.length() * 0.17,
     }
+    if (spatial) {
+      out.space ??= model?.space ?? 'dry'
+      if (e.follow) {
+        const listener = new Vector3(...(p.soundstage ? [0, 0, 0] : (e.listener ?? [0, 0, 0])))
+        const count = Math.min(160, Math.max(2, Math.ceil(duration * 24)))
+        out.path = Array.from({ length: count + 1 }, (_, i) => {
+          const t = clamp((time + (i / count) * duration) / seconds)
+          return world(map, clip, node, direction(mode, t, parts.length).p * clip.end)
+            .sub(listener)
+            .toArray()
+        })
+      }
+      if (out.path) validatePath(out.path, duration, 161)
+      delete out.stageReach
+      if (out.path && p.soundstage)
+        out.stageReach = Math.max(...p.soundstage.listener.map((k) => Math.hypot(k[1], k[2], k[3])))
+      if (!p.loop && time + duration + roomTail(out) > seconds + 0.025)
+        issues.push(trackID + '/' + e.id + ' may lose its acoustic tail. Extend the session.')
+    }
+    return out
   }
-  const tracks = p.tracks.map(({ cues, ...t }) => ({ ...t, cues: cues.map(resolve).filter(Boolean) }))
+  const tracks = p.tracks.map(({ cues, ...t }) => ({
+    ...t,
+    cues: cues.map((q) => resolve(q, t.id)).filter(Boolean),
+  }))
   const effects = p.effects.map(resolve).filter(Boolean),
     graphics = p.graphics.map(resolve).filter(Boolean)
   return {
@@ -550,9 +730,20 @@ export function compile(s, opts = {}) {
     bpm: p.bpm,
     seed: p.seed,
     room: p.room,
+    liveRoom: p.liveRoom,
+    spill: p.spill,
+    soundstage: p.soundstage,
     master: p.master,
+    glue: p.glue ?? 0,
+    truePeak: p.truePeak ?? false,
+    saturation: p.saturation ?? 0,
+    mixScenes: p.mixScenes ?? [],
     ceiling: p.ceiling,
     loop: p.loop,
+    actors: p.actors ?? [],
+    beats: p.beats ?? [],
+    duckDb: p.duckDb ?? 0,
+    levelVoice: p.levelVoice ?? false,
     tracks,
     effects,
     graphics,

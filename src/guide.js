@@ -1,14 +1,20 @@
 // Section titles are part of the help API. Keep the default small, including
 // concrete JSON that can be copied without guessing an operation schema.
 const topics = {
+  cad: 'CAD parts and drawings',
   scene: 'Scene contract',
   geometry: 'Geometry',
+  fabrication:'Surface modeling',
+  flight:'Flight',
   realism: 'Realism review',
   rig: 'Rigging, lighting and output',
   textures: 'Texturing a mesh',
   sprites: 'Sprite sheets',
+  game: 'Game assets',
+  finishing: 'Final assembly and mastering',
   sound: 'Sound studio',
   director: 'Director',
+  cinema: 'Cinema',
   lab: 'Production lab',
   film: 'Exploded views and product films',
   cloth: 'Cloth and motion caches in 1.2',
@@ -21,10 +27,13 @@ Example operations for a blank scene
 [{"op":"add","node":{"id":"Ball","kind":"mesh","mat":"Porcelain","geo":{"type":"sphere","radius":0.6}}},{"op":"key","id":"Ball","keys":[{"f":0,"p":[0,0,0]},{"f":24,"p":[0,1,0]}]}]
 Inspect with openweld_preview, fix issues, then openweld_export with {"name":"model.glb"}.
 • Realistic models use openweld_realism plan → build or refine → review.
+• Use {"name":"game.zip","gamePack":true} for checked assets. See game for budgets and finishing for cuts, captions and masters.
+• Use openweld_cad for dimensioned parts. See cad for STEP, IGES and DXF.
+• See fabrication for shell lofts, formed panels, surface maps and detail baking. See flight for trajectories.
 • Sprites use openweld_export {"name":"swim.zip","sprites":true}. One clip, eight directions, transparent PNG and JSON.
 • Direct shots with {"op":"shot","time":0,"props":{"aim":[0,0,0],"field":3}}. Preview with {"filmTime":0}. Edit notes with phrase. See director and sound.
-• Use openweld_review for camera, motion, mix or reference match. See lab for simulation, procedural worlds and games.
-• Music uses openweld_sound {"action":"compose","style":"tides"} plus revision. Effects use {"action":"design","effects":[{"preset":"transit"}]} plus revision. Inspect, preview and export WAV.
+• Use openweld_review film for beats, coverage and looks (see cinema), or camera, motion, mix and match. See lab for simulation, procedural worlds and games.
+• openweld_sound {"action":"produce","producer":{"source":"new"}} previews A/B. See sound for feedback, compose, design and WAV export.
 Use openweld_guide with one topic from ${Object.keys(topics).join(', ')}. Request full only for the full manual.`
 export function guide(topic = 'quick', load) {
   if (topic === 'quick') return quickGuide
@@ -57,12 +66,14 @@ export function compactScene(doc, offset = 0) {
 const fields = {
   read: 'ids offset',
   guide: 'topic',
+  cad: 'action revision id name profile position color',
   apply: 'operations revision dryRun',
   preview: 'view frame filmTime sprites shading projection width height',
-  export: 'name sprites directions count shading projection width height',
-  sound: 'action revision style effects parts seconds bpm',
-  review: 'action revision ids apply',
-  realism: 'action subject operations revision',
+  export:
+    'name part dimensions bitrate gamePack triangleBudget optimize audio finish sidecars sprites directions count shading projection width height mode fps sound',
+  sound: 'action revision recipe producer includeAudio start takeId choice replace style effects parts seconds bpm form chords motif saturation truePeak grit spill liveRoom humanize swing seed energy transpose',
+  review: 'action revision ids apply actors beats coverage look fromDialogue',
+  realism: 'action subject operations revision photoIndex commit proof detail',
   undo: 'revision',
 }
 export function compactTools(tools) {

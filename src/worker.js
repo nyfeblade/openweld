@@ -1,3 +1,6 @@
+import { matchedCamera } from './realism/portrait.js'
+import { gamePack } from './gamePack.js'
+import { finishMovie } from './finish/movie.js'
 import { spriteBytes, spriteSheet } from './sprites.js'
 import { match } from './lab/match.js'
 import { stage } from './realism/stage.js'
@@ -12,6 +15,21 @@ const send = async (data, type) =>
   fetch('/result' + location.search, { method: 'POST', body: data, headers: { 'Content-Type': type } })
 async function run() {
   const { doc, opts } = await (await fetch('/job' + location.search)).json()
+  if (opts.finish) {
+    const media = async (path) => {
+      const response = await fetch(path + location.search)
+      if (!response.ok) throw Error('Finishing source unavailable')
+      return response
+    }
+    const pcm = new Float32Array(await (await media('/pcm')).arrayBuffer())
+    const video = await finishMovie(
+      opts.finish,
+      pcm,
+      async (i) => (await media('/scene/' + i)).json(),
+      async (i) => (await media('/picture/' + i)).blob(),
+    )
+    return send(video, 'video/mp4')
+  }
   if (opts.study) return send(JSON.stringify(await match(doc, opts.study)), 'application/json')
   if (opts.filmTime != null && !opts.movie && !opts.export && !opts.import) {
     const film = await openFilm(doc, {
@@ -23,7 +41,7 @@ async function run() {
     try {
       if (!Number.isFinite(opts.filmTime) || opts.filmTime < 0 || opts.filmTime > film.options.seconds)
         throw Error('Choose a time in the film')
-      const canvas = film.draw(opts.filmTime / film.options.seconds)
+      const canvas = film.frame(opts.filmTime / film.options.seconds)
       return await send(await new Promise((ok) => canvas.toBlob(ok, 'image/png')), 'image/png')
     } finally {
       film.close()
@@ -58,6 +76,20 @@ async function run() {
   }
   v.load(doc, true)
   await Promise.all(v.pending)
+  if (opts.photoIndex != null) {
+    const i = opts.photoIndex, spec = doc.portrait
+    const ref = spec?.views?.[i], fit = spec?.result?.views?.[i]
+    if (!ref || !fit) throw Error('No camera fit for this reference')
+    const scale = Math.min(1, 1536 / Math.max(ref.width, ref.height))
+    const png = await v.render({
+      registered: matchedCamera(spec, ref, fit.camera),
+      weights: { ...spec.result.values, ...fit.pose }, lightMatch: spec.lights?.[i],
+      width: Math.max(1, Math.round(ref.width * scale)), height: Math.max(1, Math.round(ref.height * scale)),
+      photo: 6, balanced: false,
+    })
+    return send(await (await fetch(png)).blob(), 'image/png')
+  }
+  if (opts.gamePack) return send((await gamePack(v, opts)).bytes, 'application/zip')
   if (opts.sprites) {
     const sheet = await spriteSheet(v, opts)
     return send(await spriteBytes(sheet, opts.pack === true), opts.pack ? 'application/zip' : 'image/png')

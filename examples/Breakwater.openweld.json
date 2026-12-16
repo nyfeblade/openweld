@@ -1,0 +1,768 @@
+{
+  "version": 1,
+  "name": "Breakwater",
+  "nodes": [],
+  "materials": {
+    "Porcelain": {
+      "color": "#e3e6ee",
+      "roughness": 0.32
+    }
+  },
+  "clips": [
+    {
+      "name": "Take 01",
+      "fps": 24,
+      "end": 96,
+      "keys": {}
+    }
+  ],
+  "production": {
+    "seconds": 28,
+    "bpm": 90,
+    "seed": 6565,
+    "room": 0.42,
+    "master": 2,
+    "ceiling": -1.8,
+    "loop": false,
+    "mode": "orbit",
+    "clip": "Take 01",
+    "tracks": [
+      {
+        "id": "rain",
+        "name": "Rain on corrugated steel",
+        "gain": -8,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 0,
+            "duration": 26.1,
+            "velocity": 1,
+            "foley": "rain",
+            "material": "steel",
+            "space": "hall",
+            "activity": [
+              0.6,
+              0.58,
+              0.62,
+              0.45,
+              0.51,
+              0.66,
+              0.63,
+              0.68,
+              0.56,
+              0.48,
+              0.44,
+              0.61,
+              0.71,
+              0.62,
+              0.41,
+              0.42
+            ],
+            "loss": 0.75,
+            "hardness": 0.5,
+            "density": 0.66,
+            "sizeFactor": 1.8,
+            "width": 0.87,
+            "attack": 0.38,
+            "fade": 1.76
+          }
+        ],
+        "automation": [
+          [
+            0,
+            -1
+          ],
+          [
+            7.4,
+            -2
+          ],
+          [
+            9.4,
+            -9
+          ],
+          [
+            20,
+            -12
+          ],
+          [
+            22,
+            -2
+          ],
+          [
+            26,
+            -0.5
+          ]
+        ]
+      },
+      {
+        "id": "boots",
+        "name": "Boots on concrete",
+        "gain": -1,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 0.42,
+            "duration": 3.03,
+            "velocity": 1,
+            "foley": "walk",
+            "material": "stone",
+            "space": "hall",
+            "activity": [
+              0.71,
+              0.92,
+              0.81,
+              0.96,
+              1,
+              0.83
+            ],
+            "loss": 0.71,
+            "hardness": 0.6,
+            "roughness": 0.86,
+            "density": 0.58,
+            "sizeFactor": 1.15,
+            "path": [
+              [
+                -3.8,
+                -1,
+                2
+              ],
+              [
+                -0.43,
+                -1,
+                0.8
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sleeve",
+        "name": "Jacket sleeve",
+        "gain": 0,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 2.84,
+            "duration": 1.02,
+            "velocity": 1,
+            "foley": "rustle",
+            "material": "auto",
+            "space": "studio",
+            "activity": [
+              0,
+              0.71,
+              0.19,
+              0.23,
+              0.97,
+              0.34,
+              0
+            ],
+            "density": 0.63,
+            "pan": -0.23
+          }
+        ]
+      },
+      {
+        "id": "catch",
+        "name": "Brass catch",
+        "gain": -8,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 3.51,
+            "duration": 1.34,
+            "velocity": 1,
+            "foley": "drop",
+            "material": "brass",
+            "space": "hall",
+            "loss": 0.62,
+            "hardness": 0.93,
+            "sizeFactor": 0.73,
+            "pan": 0.19
+          }
+        ]
+      },
+      {
+        "id": "cart",
+        "name": "Trolley wheels",
+        "gain": -5,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 4.67,
+            "duration": 1.68,
+            "velocity": 1,
+            "foley": "scrape",
+            "material": "wood",
+            "space": "hangar",
+            "activity": [
+              0.02,
+              0.7,
+              0.4,
+              0.78,
+              0.28,
+              0.5,
+              0.05
+            ],
+            "loss": 0.58,
+            "roughness": 0.63,
+            "sizeFactor": 1.42,
+            "path": [
+              [
+                -0.21,
+                -0.5,
+                1
+              ],
+              [
+                2,
+                -0.5,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lock",
+        "name": "Shutter latch",
+        "gain": -3,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 6.21,
+            "duration": 1.39,
+            "velocity": 1,
+            "foley": "actuator",
+            "material": "steel",
+            "space": "hangar",
+            "loss": 0.79,
+            "path": [
+              [
+                1,
+                0.4,
+                1.3
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "slide",
+        "name": "Rolling shutter",
+        "gain": -6,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 7.4,
+            "duration": 2.2,
+            "velocity": 1,
+            "foley": "scrape",
+            "material": "steel",
+            "space": "hangar",
+            "activity": [
+              0,
+              0.42,
+              0.62,
+              0.68,
+              0.8,
+              0.95,
+              0.72,
+              0.91,
+              0.65,
+              0
+            ],
+            "loss": 0.91,
+            "hardness": 0.46,
+            "roughness": 0.91,
+            "sizeFactor": 2.6,
+            "path": [
+              [
+                1,
+                -0.9,
+                3
+              ],
+              [
+                0.4,
+                3.2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "stop",
+        "name": "Upper stop",
+        "gain": -4,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 9.44,
+            "duration": 1.24,
+            "velocity": 1,
+            "foley": "strike",
+            "material": "steel",
+            "space": "hangar",
+            "loss": 0.64,
+            "hardness": 0.62,
+            "sizeFactor": 2.06,
+            "path": [
+              [
+                0.4,
+                3.1,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "gust",
+        "name": "Salt air",
+        "gain": -5,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 7.94,
+            "duration": 14.32,
+            "velocity": 1,
+            "foley": "wind",
+            "material": "auto",
+            "space": "yard",
+            "activity": [
+              0,
+              0.42,
+              0.88,
+              0.62,
+              0.71,
+              0.54,
+              0.4,
+              0.25,
+              0.71,
+              0.37,
+              0.65,
+              0.71,
+              0.53,
+              0.72,
+              0
+            ],
+            "roughness": 0.84,
+            "width": 0.93
+          }
+        ]
+      },
+      {
+        "id": "surf",
+        "name": "Foam over shingle",
+        "gain": -7,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 8.54,
+            "duration": 13.7,
+            "velocity": 1,
+            "foley": "surf",
+            "material": "auto",
+            "space": "yard",
+            "activity": [
+              0,
+              0.36,
+              0.74,
+              0.7,
+              0.44,
+              0.29,
+              0.72,
+              0.52,
+              0.32,
+              0.92,
+              0.87,
+              0.45,
+              0.4,
+              0
+            ],
+            "roughness": 0.92,
+            "density": 0.78,
+            "width": 0.87
+          }
+        ]
+      },
+      {
+        "id": "jet",
+        "name": "Vesper crossing",
+        "gain": 10,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.41,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 10.06,
+            "duration": 8.6,
+            "velocity": 1,
+            "foley": "turbine",
+            "material": "auto",
+            "space": "yard",
+            "activity": [
+              0.4,
+              0.62,
+              0.76,
+              0.91,
+              1,
+              0.93,
+              0.95,
+              0.91,
+              0.7
+            ],
+            "roughness": 0.92,
+            "reflections": 0.52,
+            "path": [
+              [
+                -168,
+                8,
+                22
+              ],
+              [
+                -75,
+                7,
+                12
+              ],
+              [
+                -13,
+                3,
+                4
+              ],
+              [
+                53,
+                7,
+                8
+              ],
+              [
+                150,
+                11,
+                19
+              ]
+            ],
+            "attack": 0.7,
+            "fade": 0.74
+          }
+        ]
+      },
+      {
+        "id": "echo",
+        "name": "Reflection from cliff",
+        "gain": 5,
+        "pan": 0,
+        "low": 4,
+        "high": -8,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 10.4,
+            "duration": 9.2,
+            "velocity": 1,
+            "foley": "turbine",
+            "material": "auto",
+            "space": "yard",
+            "activity": [
+              0.4,
+              0.72,
+              0.86,
+              0.96,
+              0.94,
+              0.94,
+              0.92,
+              0.81,
+              0.63
+            ],
+            "loss": 0.61,
+            "roughness": 0.64,
+            "path": [
+              [
+                -168,
+                9,
+                -29
+              ],
+              [
+                -75,
+                9,
+                -21
+              ],
+              [
+                -13,
+                8,
+                -17
+              ],
+              [
+                53,
+                9,
+                -24
+              ],
+              [
+                150,
+                13,
+                -33
+              ]
+            ],
+            "occlusion": 0.28,
+            "attack": 0.73,
+            "fade": 1.24
+          }
+        ]
+      },
+      {
+        "id": "water",
+        "name": "Puddle at threshold",
+        "gain": -5,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 19.5,
+            "duration": 1.1,
+            "velocity": 1,
+            "foley": "splash",
+            "material": "auto",
+            "space": "yard",
+            "roughness": 0.76,
+            "density": 0.42,
+            "sizeFactor": 0.62,
+            "pan": 0.32
+          }
+        ]
+      },
+      {
+        "id": "close",
+        "name": "Closing shutter",
+        "gain": -5,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 20.4,
+            "duration": 1.68,
+            "velocity": 1,
+            "foley": "scrape",
+            "material": "steel",
+            "space": "hangar",
+            "activity": [
+              0,
+              0.55,
+              0.62,
+              0.78,
+              0.8,
+              0.95,
+              0.65,
+              0.74,
+              0.76,
+              0
+            ],
+            "loss": 0.91,
+            "hardness": 0.46,
+            "roughness": 0.91,
+            "sizeFactor": 2.6,
+            "path": [
+              [
+                0.4,
+                3.2,
+                3
+              ],
+              [
+                1,
+                -0.9,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "slam",
+        "name": "Rubber stop",
+        "gain": -3,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 21.99,
+            "duration": 0.82,
+            "velocity": 1,
+            "foley": "strike",
+            "material": "rubber",
+            "space": "hangar",
+            "loss": 0.43,
+            "hardness": 0.46,
+            "sizeFactor": 1.4,
+            "path": [
+              [
+                0.45,
+                -0.91,
+                1.7
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rim",
+        "name": "End rattle",
+        "gain": -6,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 22.02,
+            "duration": 1.21,
+            "velocity": 1,
+            "foley": "drop",
+            "material": "steel",
+            "space": "hall",
+            "loss": 0.67,
+            "hardness": 0.55,
+            "sizeFactor": 1.61,
+            "path": [
+              [
+                0.42,
+                -0.82,
+                1.51
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "exit",
+        "name": "Footsteps away",
+        "gain": -1,
+        "pan": 0,
+        "low": 0,
+        "high": 0,
+        "send": 0,
+        "comp": 0.22,
+        "cues": [
+          {
+            "id": "sound",
+            "kind": "foley",
+            "time": 22.84,
+            "duration": 3.2,
+            "velocity": 1,
+            "foley": "walk",
+            "material": "stone",
+            "space": "hall",
+            "activity": [
+              0.8,
+              0.95,
+              0.92,
+              0.75
+            ],
+            "loss": 0.72,
+            "roughness": 0.85,
+            "density": 0.51,
+            "sizeFactor": 1.1,
+            "path": [
+              [
+                -0.43,
+                -1,
+                0.8
+              ],
+              [
+                -4.8,
+                -1,
+                2
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [],
+    "graphics": [],
+    "library": [],
+    "glue": 0.34
+  }
+}

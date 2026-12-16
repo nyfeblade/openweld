@@ -1,0 +1,266 @@
+#owFinish {
+  width: min(1180px, 96vw);
+  max-height: 95vh;
+  height: min(820px, 95vh);
+  border-radius: 14px;
+  border: 1px solid #3b4659;
+  color: var(--white);
+  background: var(--bg);
+  overflow: auto;
+  font-size: 13px;
+}
+#owFinish[open] {
+  display: grid;
+  grid-template-rows: auto minmax(440px, 1fr) auto;
+}
+#owFinish :is(header, footer, .owRow, nav) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#owFinish :is(header, footer) {
+  padding: 13px 21px;
+  background: var(--bg2);
+}
+#owFinish header {
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+}
+#owFinish footer {
+  border-top: 1px solid var(--line);
+}
+#owFinish .owTag {
+  font: 11px Mono;
+  color: var(--muted);
+  letter-spacing: 0.15em;
+  margin-left: 9px;
+}
+#owFinish .owSpace {
+  flex: 1;
+}
+#owFinish :is(button, select, input:not([type='checkbox'], [type='range']), textarea) {
+  border: 1px solid #394251;
+  background: var(--field);
+  color: var(--white);
+  padding: 7px 11px;
+  font:
+    13px Inter,
+    sans-serif;
+  height: auto;
+  min-height: 32px;
+  border-radius: 6px;
+  min-width: 0;
+}
+#owFinish select {
+  width: auto;
+  padding-right: 20px;
+}
+#owFinish button:hover {
+  background: #303d51;
+}
+#owFinish :is(button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#owFinish button.owPrimary {
+  background: var(--hi);
+  color: #08122a;
+  font-weight: 600;
+}
+#owFinish button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--hi);
+  border-color: #486698;
+}
+#owFinish .owGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(340px, 1fr);
+}
+#owFinish .owMonitor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 13px;
+  background: var(--dark);
+  padding: 20px 24px;
+  overflow: auto;
+}
+#owScreen {
+  aspect-ratio: 16/9;
+  background: #000;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#owScreen canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#owFinish #owChapters {
+  display: flex;
+  gap: 3px;
+  position: relative;
+}
+#owFinish #owChapters button {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  border: none;
+  border-top: 2px solid #638fde;
+  border-radius: 4px;
+  background: #243656;
+  font-size: 11px;
+  min-height: 26px;
+  padding: 4px;
+}
+#owFinish #owSeek {
+  margin: 6px 0;
+  flex: none;
+  --fill: 0%;
+  width: 100%;
+  accent-color: var(--hi);
+}
+#owClock,
+#owDetails,
+#owNotes,
+#owFinish p,
+#owFinish small,
+#owStatus {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+#owFinish #owClock {
+  font-family: Mono;
+  color: #dee9ff;
+}
+#owFinish #owDetails {
+  flex-shrink: 0;
+}
+#owFinish strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#owFinish #owNotes {
+  user-select: text;
+  overflow: auto;
+  min-height: 25px;
+}
+#owStatus {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#owStatus.owError {
+  color: #ffb3ac;
+}
+#owFinish .owEdit {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+}
+#owFinish nav {
+  position: static;
+  transform: none;
+  background: none;
+  border: 0;
+  padding: 16px 20px 10px;
+}
+#owFinish nav button {
+  flex: 1;
+}
+#owTools {
+  padding: 8px 20px 20px;
+  overflow: auto;
+}
+#owFinish .owReels {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 146px;
+  overflow: auto;
+  margin: 12px 0;
+}
+#owFinish .owReels button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  text-align: left;
+}
+#owFinish .owReels span {
+  color: var(--muted);
+  font: 12px Mono;
+}
+#owFinish .owFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 17px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+#owFinish .owFields label {
+  display: grid;
+  gap: 6px;
+}
+#owFinish .owFields input {
+  width: 100%;
+}
+#owFinish .owWide {
+  grid-column: 1/-1;
+}
+#owFinish .owSwitch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 21px 0;
+}
+#owFinish #owText {
+  width: 100%;
+  height: 220px;
+  resize: vertical;
+  margin: 12px 0;
+  display: block;
+  font: 13px/1.5 Mono;
+  background: var(--dark);
+}
+#owFinish .owMeters {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 13px;
+  background: var(--dark);
+  color: var(--muted);
+  margin: 20px 0;
+  padding: 18px;
+  border-radius: 8px;
+  text-align: right;
+  align-items: center;
+}
+#owFinish .owMeters b {
+  font: 20px Mono;
+  color: #a1dace;
+}
+@media (max-width: 800px) {
+  #owFinish .owGrid {
+    display: block;
+  }
+  #owFinish[open] {
+    display: block;
+  }
+  #owFinish header,
+  #owFinish footer {
+    flex-wrap: wrap;
+  }
+  #owFinish nav {
+    padding: 12px;
+  }
+}

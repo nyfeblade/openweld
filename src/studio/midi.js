@@ -1,3 +1,4 @@
+import { stepAt } from './sequence.js'
 import { melodic, performers, assert, clamp, track, cue } from './plan.js'
 const text = (s) => Array.from(new TextEncoder().encode(s))
 function vlq(n) {
@@ -16,22 +17,41 @@ export function midi(plan) {
     const events = []
     for (const q of t.cues) {
       if (!melodic.includes(q.kind) || q.mute) continue
-      const chan = ['drums', 'kit'].includes(q.kind) ? 9 : (i % 15) + (i % 15 >= 9 ? 1 : 0)
+      if (q.art === 'noise' || q.art === 'release') continue
+      const chan = ['drums', 'kit', 'breakkit', 'studioKit'].includes(q.kind)
+        ? 9
+        : (i % 15) + (i % 15 >= 9 ? 1 : 0)
+      if (['wire','vocal'].includes(q.kind) && !events.some((e) => e[1] === 192 + chan)) events.push([0,192+chan,q.kind==='wire'?25:53])
+      if (q.kind === 'solo' && !events.some((e) => e[1] === 192 + chan)) events.push([0, 192 + chan, 66])
+      if (q.kind === 'upright' && !events.some((e) => e[1] === 192 + chan)) events.push([0, 192 + chan, 32])
       const step = ((q.beats ?? (q.kind === 'pad' ? 4 : 1)) * 60) / plan.bpm
       const notes =
         q.notes ??
         (q.kind === 'pad' || q.kind === 'bass' ? [38, 34, 41, 36] : [62, 69, 65, 69, 60, 65, 64, 57])
       const end = Math.min(plan.seconds, q.time + q.duration)
-      for (let j = 0; q.time + j * step < end && (q.repeat || j < notes.length); j++) {
+      for (let j = 0; q.time + j * step < end - 0.000051 && (q.repeat || j < notes.length); j++) {
         const k = notes[j % notes.length]
         if (!k) continue
-        const time = q.time + j * step
-        if (time < 0) continue
+        const art = stepAt(q.locks, j, step)
+        const time = Math.max(0, q.time + (j + art.timing) * step)
+        if (!art.velocity || q.velocity === 0 || time >= end) continue
         const note = clamp(Math.round(k + (q.pitch || 0)), 1, 127)
         events.push(
-          [Math.round(time * ticks), 144 + chan, note, clamp(Math.round((q.velocity ?? 0.8) * 112), 1, 127)],
           [
-            Math.round(Math.min(time + step * (performers.includes(q.kind) ? 1 : 0.9), end) * ticks),
+            Math.round(time * ticks),
+            144 + chan,
+            note,
+            clamp(Math.round((q.velocity ?? 0.8) * art.velocity * 112), 1, 127),
+          ],
+          [
+            Math.round(
+              Math.min(
+                plan.seconds,
+                q.kind === 'solo' || q.kind === 'grand' || q.kind === 'upright' || q.kind === 'studioKit'
+                  ? Math.min(time + step * (art.gate ?? 1), end) + (q.pedal ?? 0)
+                  : Math.min(time + step * (art.gate ?? (performers.includes(q.kind) ? 1 : 0.9)), end),
+              ) * ticks,
+            ),
             128 + chan,
             note,
             0,

@@ -131,3 +131,95 @@ test('Meridian carries the OpenWeld name on the dial, signature and case engravi
     assert.equal(node.geo.text.replaceAll(' ', ''), 'OPENWELD')
   }
 })
+
+test('Slipstream, editable groove rows, live scene ranges and channel rides', () => {
+  const doc = blank()
+  const song = arrange(doc, { action: 'compose', style: 'sundive' })
+  assert.equal(song.tracks.length, 7)
+  assert.equal(song.mixScenes.length, 5)
+  assert.equal(song.seconds, 26.6667)
+  assert.ok(song.tracks.every((t) => t.cues.length && song.mixScenes.every((s) => s.levels[t.id] != null)))
+  const custom = {
+    action: 'design',
+    bpm: 120,
+    beat: { bars: 1, rows: ['9..3............', ...Array(6).fill('................')], swing: 0.4 },
+  }
+  const drums = arrange(doc, custom).tracks.at(-1)
+  assert.equal(drums.cues.length, 2)
+  assert.equal(drums.cues[1].time, 0.4)
+  assert.ok(drums.cues.every((q) => q.kind === 'kit'))
+  assert.throws(() => arrange(doc, { ...custom, beat: { preset: 'missing' } }), /rows/)
+  assert.throws(() => arrange(doc, { ...custom, glue: 1.1 }))
+  assert.throws(() => arrange(doc, { ...custom, mixScenes: [{ name: 'Hot', levels: { beat1: 4 } }] }))
+  assert.throws(() =>
+    arrange(doc, {
+      action: 'design',
+      parts: [
+        {
+          instrument: 'prism',
+          notes: [],
+          ride: [
+            [1, 0.2],
+            [0, 1],
+          ],
+        },
+      ],
+    }),
+  )
+})
+test('Linked master compression and live automation print synchronized stems', async () => {
+  const { unzipSync } = await import('fflate')
+  const { audioFile } = await import('../src/studio/audio.js')
+  const doc = blank()
+  const mixScenes = [{ name: 'Drop', levels: { bass: 0, lead: -60 } }]
+  doc.production = arrange(doc, {
+    action: 'design',
+    seconds: 2,
+    bpm: 120,
+    glue: 0.75,
+    mixScenes,
+    parts: [
+      {
+        id: 'bass',
+        instrument: 'reese',
+        notes: [[0, 38, 4, 1]],
+        inserts: [{ type: 'compressor' }, { type: 'transient' }],
+      },
+      {
+        id: 'lead',
+        instrument: 'prism',
+        notes: [[0, 65, 4, 1]],
+        inserts: [{ type: 'phaser' }, { type: 'crusher' }, { type: 'pingpong' }],
+        ride: [
+          [0, 1],
+          [0.9, 1],
+          [1, 0],
+        ],
+      },
+      { id: 'pad', instrument: 'bloom', notes: [[0, 57, 4]] },
+      {
+        id: 'keys',
+        instrument: 'mallet',
+        notes: [
+          [0, 69, 2],
+          [2, 72, 1],
+        ],
+      },
+    ],
+  })
+  const plan = compile(doc)
+  const res = mix(plan, { stems: true })
+  assert.ok(res.report.reductionDB > 0)
+  assert.equal(res.report.clipped, 0)
+  assert.ok(res.layers[1].audio.slice(96000).every((n) => n === 0))
+  assert.ok(res.layers.every((t) => t.audio.some((n) => Math.abs(n) > 0.001)))
+  let error = 0
+  for (let i = 0; i < res.audio.length; i++)
+    error = Math.max(error, Math.abs(res.audio[i] - res.layers.reduce((s, t) => s + t.audio[i], 0)))
+  assert.ok(error < 0.000001)
+  const zip = unzipSync(audioFile(plan, 'zip'))
+  const live = JSON.parse(new TextDecoder().decode(zip['Live.json']))
+  assert.equal(live.tracks.length, 4)
+  assert.deepEqual(live.scenes, mixScenes)
+  assert.ok(live.tracks.every((t) => zip[t.file].length === 44 + live.frames * 8))
+})

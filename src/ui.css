@@ -1,4 +1,7 @@
+@import './cad/panel.css';
 @import './studio/desk.css';
+@import './studio/producer/panel.css';
+@import './finish/panel.css';
 @font-face {
   font-family: Inter;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2');
@@ -1866,3 +1869,33 @@ button.primary:focus-visible {
 #labFeedback:empty {
   display: none;
 }
+
+/* Reference registration */
+#owfit { display:grid; gap:12px; font-size:12px }
+#owfit .fitbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+#owfit .fitbar label { display:flex; align-items:center; gap:6px; min-width:0; width:auto; margin:0 6px 0 0 }
+#owfit .fitbar select { width:auto; max-width:198px; margin:0 }
+#owfit .fitbar input[type=number] { width:66px }
+#owfit .fitOpacity input { width:110px; flex:none; --fill:0% }
+#owfit .fitnumbers { background:var(--dark); padding:12px; color:var(--muted); border-radius:7px }
+#owfit .fitnumbers b { font:12px Mono; color:var(--hi); margin-right:14px }
+#owfit .fitpair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+#owfit figure { margin:0; display:grid; justify-items:center; gap:6px; min-width:0 }
+#owfit figcaption { color:var(--white); font-weight:550 }
+#owfit canvas { max-width:100%; max-height:min(43vh,470px); width:auto; height:auto; display:block; border-radius:6px; cursor:crosshair }
+#owfit #fitMessage, #owfit p { margin:0; color:var(--muted); line-height:1.5 }
+#owfit summary { color:var(--hi); cursor:pointer; font-weight:550 }
+#owfit details > :not(summary) { margin-top:10px }
+#owfit table { width:100%; font:12px Mono; border-collapse:collapse; text-align:right }
+#owfit tr:first-child { color:var(--muted) }
+#owfit td { padding:5px; border-bottom:1px solid var(--line) }
+#owfit td:first-child { text-align:left }
+
+
+#owfit.headfit #headFields {display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:9px 18px}
+#owfit.headfit #headFields label {display:flex;justify-content:space-between;align-items:center;margin:0}
+#owfit.headfit canvas {background:#211f20;object-fit:contain}
+#owfit.headfit #headModel {cursor:default}
+#owfit.headfit #headPhoto {cursor:crosshair}
+#owfit.headfit .fitnumbers {color:var(--white)}
+#owfit.headfit .fitbar select {max-width:170px}

@@ -1019,3 +1019,310 @@ dialog.psDesk {
   opacity: 1;
   z-index: 1;
 }
+
+#psRoot .psBeats [data-seek] {
+  background-color: #101f25;
+}
+#psRoot .psBeats [data-seek] button {
+  background-color: #20504e;
+  color: #c2f7ec;
+  border-left: 2px solid #65bda8;
+}
+#psRoot .psBeats [data-seek] button:is(:hover, .chosen) {
+  background-color: #89dfce;
+  color: #102025;
+}
+
+/* Live performance and step sequencing share the full upper deck. */
+#psRoot.owWide .psStage {
+  grid-template-columns: minmax(0, 1fr);
+}
+.owWide .psMonitor {
+  display: none;
+}
+.owWide #psPanel {
+  padding: 12px 22px;
+  background: #141922;
+}
+.owLive,
+.owBeat {
+  min-width: 710px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 9px;
+  height: 100%;
+  min-height: 258px;
+}
+#psRoot .owWide .psHead,
+.owLive .psHead,
+.owBeat .psHead {
+  margin: 0;
+  gap: 9px;
+}
+.owLive .owInfo,
+.owNote,
+.owBeat label,
+.owDeck small {
+  color: #9ba9bd;
+  font:
+    11px 'IBM Plex Mono',
+    monospace;
+}
+.owLive .owInfo {
+  margin-left: 12px;
+}
+.owDeck {
+  display: grid;
+  grid-template-columns: 175px minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+}
+.owScene,
+.owChannels {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.owScene {
+  display: grid;
+  gap: 4px;
+  padding: 2px 3px;
+  align-content: start;
+}
+#psRoot .owScene button {
+  justify-content: start;
+  height: 27px;
+  background: #242d3a;
+  border: 1px solid #303947;
+}
+#psRoot .owScene button span {
+  color: #a4afc8;
+  font: 11px monospace;
+  margin: 0 10px 0 3px;
+}
+#psRoot .owScene button.owChosen,
+#psRoot .owBeat button.active {
+  background: #163b40;
+  border-color: #4ebeb7;
+  color: #6ee7d8;
+}
+#psRoot .owScene button.owWaiting {
+  border-color: #f7cf73;
+  color: #f7cf73;
+}
+#psRoot .owArm {
+  color: #ff99b4;
+  border: 1px solid #6c4557;
+}
+.owChannels {
+  display: flex;
+  gap: 8px;
+}
+.owChannels section {
+  display: grid;
+  grid-template-rows: auto auto minmax(80px, 1fr) auto;
+  gap: 5px;
+  text-align: center;
+  border-top: 2px solid var(--color);
+  padding: 9px;
+  min-width: 104px;
+  flex: 1;
+  background: linear-gradient(#232b38, #1a202b);
+  border-radius: 6px;
+}
+.owChannels b {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.owChannels output,
+.owChannels small {
+  font: 11px monospace;
+  color: var(--color);
+}
+.owTrack {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  min-height: 0;
+  padding: 5px;
+}
+#psRoot .owTrack input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 100%;
+  min-height: 0;
+  width: 16px;
+  appearance: auto;
+  background: transparent;
+  accent-color: var(--color);
+  cursor: ns-resize;
+}
+.owTrack i {
+  width: 8px;
+  position: relative;
+  background: #0d121a;
+  border-radius: 2px;
+}
+.owTrack em {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  left: 0;
+  background: repeating-linear-gradient(0deg, var(--color) 0 4px, transparent 4px 6px);
+}
+.owMuted {
+  opacity: 0.56;
+}
+.owGrid {
+  display: grid;
+  grid-template-columns: 88px repeat(16, 1fr);
+  gap: 4px;
+  grid-template-rows: 14px repeat(7, 1fr);
+  min-height: 0;
+}
+.owGrid small {
+  text-align: center;
+  color: #98aec3;
+}
+.owGrid b {
+  align-self: center;
+  font-size: 11px;
+}
+#psRoot .owGrid .owHit {
+  height: 100%;
+  min-height: 14px;
+  padding: 0;
+  background: #242e3d;
+  border-radius: 4px;
+  font: 11px monospace;
+}
+#psRoot .owGrid .owDown {
+  border-left: 2px solid #546580;
+  background: #303c4c;
+}
+#psRoot .owGrid .owOn,
+.owGrid .owLit {
+  color: #081d29;
+  background: #66e0cc;
+}
+#psRoot .owGrid .owOn:nth-child(n + 68) {
+  background: #91a9ff;
+}
+#psRoot .owGrid .owHit:hover {
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+.owBeat label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#psRoot .owBeat input[type='range'] {
+  width: 88px;
+}
+#psRoot .owBeat select {
+  width: 58px;
+  height: 28px;
+}
+@media (max-width: 1350px) {
+  .psNavTabs button span {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .owBeat .psHead {
+    flex-wrap: wrap;
+  }
+  .owLive .owInfo {
+    display: none;
+  }
+}
+#psRoot:focus {
+  outline: none;
+}
+#psRoot .owRide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 3;
+}
+#psRoot.owMix .psLane.owTake .owRide,
+#psRoot.owDrawing .owRide {
+  display: block;
+}
+#psRoot.owDrawing .psLane [data-row] {
+  cursor: crosshair;
+  background-color: #272832;
+}
+#psRoot.owDrawing .psStrip {
+  pointer-events: none;
+  opacity: 0.42;
+}
+.psFoley {
+  padding: 13px;
+  border: 1px solid #37475e;
+  border-radius: 9px;
+  background: #192333;
+  margin-bottom: 16px;
+}
+.psFoleyNote {
+  font-size: 11px;
+  margin: -7px 0 16px;
+  color: #b1bece;
+}
+.psFoleyAxis {
+  color: #b1bece;
+  font-size: 11px;
+  margin: 0 0 6px;
+}
+.psFoley canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  border-radius: 6px;
+  touch-action: none;
+}
+#psPanel .psNotes {
+  max-height: max(110px, calc(100% - 265px));
+  margin-bottom: 14px;
+}
+.psLevels {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding: 7px 0 8px;
+}
+.psLevels .psLevel {
+  flex: 1 0 32px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  background: #151c29;
+  border-radius: 4px;
+  padding: 6px 1px;
+}
+.psLevels .psLevel:nth-child(4n + 1) {
+  border-left: 2px solid #40536e;
+}
+.psLevels .psLevel.rest {
+  opacity: 0.55;
+}
+.psLevels .psLevel output,
+.psLevels .psLevel small {
+  font: 10px Mono;
+  color: #c1d9f7;
+}
+#psRoot .psLevels .psLevel input[type='range'] {
+  appearance: auto;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  cursor: ns-resize;
+  accent-color: #57d9c6;
+  height: 78px;
+  width: 19px;
+  background: transparent;
+}

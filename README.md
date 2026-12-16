@@ -2,7 +2,7 @@
 
 [**Launch studio**](https://nyfeblade.github.io/openweld/studio/) · [Try the agent demo](https://nyfeblade.github.io/openweld/flight/) · [Download](https://nyfeblade.github.io/openweld/OpenWeld-App.zip) · [Connect an agent](Guide.md#mcp-for-autonomous-agents) · [Guide](Guide.md)
 
-OpenWeld is an open-source studio for **agent-native 3D modeling, animation and sound**. You and your agent edit the same JSON project through the browser, command line or Model Context Protocol (MCP).
+OpenWeld is an open-source studio for **agent-native 3D modeling, CAD, animation and sound**. You and your agent edit the same JSON project through the browser, command line or Model Context Protocol (MCP).
 
 [Take the Vanta 35 apart](https://nyfeblade.github.io/openweld/) in the browser, then [open the camera project](https://nyfeblade.github.io/openweld/vanta/) to change the focus pull or retime the shutter sound.
 
@@ -22,6 +22,8 @@ This is a replay of saved edits. It runs in a WebGL 2 browser without an account
 
 <details>
 <summary>Reproduce the flight using the command line</summary>
+
+**Upgrading from 2.4?** Save your projects first. The 2.11 editor includes CAD kernels and recorded instruments that exceed the old updater’s size limit. Download the new package once and open it in a fresh folder.
 
 Unzip the [desktop package](https://nyfeblade.github.io/openweld/OpenWeld-App.zip). In the extracted folder, use Node.js 22 or newer and a fresh filename for the scene.
 
@@ -54,7 +56,7 @@ The local launcher checks for [signed updates](Guide.md#updates) in the backgrou
 
 [![Vanta 35 rangefinder](site/media/vanta.jpg)](https://nyfeblade.github.io/openweld/media/vanta.mp4)
 
-[Watch Vanta 35](https://nyfeblade.github.io/openweld/media/vanta.mp4) separate into its lens elements and snap back together to *Silver Halide*. [Open the project](https://nyfeblade.github.io/openweld/vanta/) and solo the shutter to hear how it lands between the breakbeat and the tenor solo.
+[Watch Vanta 35](https://nyfeblade.github.io/openweld/media/vanta.mp4) focus, stop down and fire the shutter to *Silver Halide*. [Open the project](https://nyfeblade.github.io/openweld/vanta/) and solo the shutter to hear how it lands between the breakbeat and the tenor solo.
 
 [Play Expedition](https://nyfeblade.github.io/openweld/expedition/) to pilot a diving robot through eight rings in a submerged city.
 

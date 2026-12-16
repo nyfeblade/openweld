@@ -162,7 +162,10 @@ export function filmPanel({ s, modal, field, dropdown, line, saveFile, current, 
         'Resolution',
         dropdown('filmSize', ['1280 × 720', '1920 × 1080', '2560 × 1440', '3840 × 2160'], '1920 × 1080'),
       ) +
-      line('Frame rate', dropdown('filmRate', ['24', '30', '48', '60'], '30')) +
+      line(
+        'Frame rate',
+        dropdown('filmRate', ['24', '30', '48', '60'], s.production?.grade?.cinema ? '24' : '30'),
+      ) +
       '</div>' +
       '<div class="filmTop"><label><input id="filmText" type="checkbox" checked> Titles and labels</label><span class="grow"></span><small id="filmStatus">H.264 · MP4</small><select aria-label="Soundtrack" id="filmSound"><option value="off">Silent</option><option value="score">Music + effects</option><option value="effects">Effects only</option></select></div>',
     async () => {

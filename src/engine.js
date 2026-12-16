@@ -1,3 +1,10 @@
+import { validateFlex, bindFlex, flexChannels } from './lab/flex.js'
+import { unwrap, checkAtlas, atlasSource } from './realism/atlas.js'
+import { bakeWeather } from './realism/weather.js'
+import { bakeDetail } from './realism/transfer.js'
+import { panel, boxUV, shell } from './realism/panel.js'
+import { checkSurface, applySurface } from './realism/surface.js'
+import { bakeFlight } from './lab/flight.js'
 import { anatomy, sweep, rigChain, cleanFaces } from './realism/forms.js'
 import { dandelionGeometry } from './dandelion.js'
 import { phrase } from './studio/phrase.js'
@@ -9,6 +16,7 @@ import { smile } from './smile.js'
 import { monotone } from './kinetics.js'
 import { bakeMuscles } from './fascia.js'
 import { recruit } from './tissue.js'
+import { checkFur } from './realism/fur.js'
 import { groomGeometry, checkGroom } from './fibers.js'
 import { aim, followLids } from './attention.js'
 import { compileDrivers, resolvePose, gesture } from './performance.js'
@@ -133,7 +141,7 @@ export function geometry(d, depth = 0) {
       g = arbor(d)
       break
     case 'scatter':
-      return geometry({ ...d, type: 'array', source: d.source, copies: scatter(d) }, depth + 1)
+      return geometry({ ...d, type: 'array', source: d.source, copies: scatter(d) }, depth)
     case 'anatomy':
     case 'sweep': {
       const data =
@@ -233,6 +241,12 @@ export function geometry(d, depth = 0) {
         segments,
       )
       break
+    case 'shell':
+      g = shell(d)
+      break
+    case 'panel':
+      g = panel(d)
+      break
     case 'extrude': {
       let shape = new T.Shape(points.map((p) => new T.Vector2(...p)))
       for (let h of d.holes || []) shape.holes.push(new T.Path(h.map((p) => new T.Vector2(...p))))
@@ -262,6 +276,20 @@ export function geometry(d, depth = 0) {
         g.setIndex(indices)
       }
       if (uv) g.setAttribute('uv', new T.Float32BufferAttribute(flat(uv), 2))
+      for (const [field, attr, size] of [
+        ['colors', 'color', d.colors?.[0]?.length === 4 ? 4 : 3],
+        ['uv1', 'uv1', 2],
+        ['tangents', 'tangent', 4],
+        ['comb', 'owcomb', 3],
+      ]) {
+        if (d[field] == null) continue
+        const values = d[field]
+        requireOk(Array.isArray(values) && values.length === g.attributes.position.count &&
+          values.every(row => vec(row, size)), 'Invalid vertex data for ' + field)
+        const channel = new T.Float32BufferAttribute(flat(values), size)
+        requireOk(channel.array.every(Number.isFinite), 'Invalid ' + field)
+        g.setAttribute(attr, channel)
+      }
       if (normals) g.setAttribute('normal', new T.Float32BufferAttribute(flat(normals), 3))
       else g.computeVertexNormals()
       break
@@ -350,7 +378,7 @@ export function geometry(d, depth = 0) {
     requireOk((g.index || g.attributes.position).count * 4 ** d.subdivide < 6000000, 'Subdivision too large')
     g = LoopSubdivision.modify(g, d.subdivide, { split: false, uvSmooth: true })
   }
-  if (d.twist || d.taper || d.noise || d.bend) {
+  if (d.twist || d.taper || d.noise || (d.bend && d.type!=='panel')) {
     g.computeBoundingBox()
     let p = g.attributes.position,
       bb = g.boundingBox,
@@ -362,7 +390,7 @@ export function geometry(d, depth = 0) {
       v.x *= k
       v.z *= k
       v.applyAxisAngle(new T.Vector3(0, 1, 0), t * D * (d.twist || 0))
-      if (d.bend) {
+      if (d.bend && d.type!=='panel') {
         let r = (bb.max.y - bb.min.y) / (d.bend * D)
         let a = d.bend * t * D
         v.set((r + v.x) * Math.cos(a) - r, (r + v.x) * Math.sin(a) + (bb.min.y + bb.max.y) / 2, v.z)
@@ -396,6 +424,7 @@ export function geometry(d, depth = 0) {
       g.attributes.normal.count === p.count,
     'Invalid or empty geometry',
   )
+  if(d.boxUV!=null)g=boxUV(g,d.boxUV)
   if (d.project) {
     g.computeBoundingBox()
     const axes = { xy: [0, 1], xz: [0, 2], yz: [1, 2] }[d.project],
@@ -424,6 +453,10 @@ export function geometry(d, depth = 0) {
       if (norm.getX(i) ** 2 + norm.getY(i) ** 2 + norm.getZ(i) ** 2 < 1e-10) norm.setXYZ(i, 0, 1, 0)
     norm.applyNormalMatrix(new T.Matrix3())
   }
+  if (d.atlas != null) {
+    requireOk(!depth && !d.shapes?.length, 'Apply an atlas to the final rigid geometry')
+    g = unwrap(g, d.atlas)
+  }
   if (d.shapes?.length) addShapes(g, d.shapes)
   g.computeBoundingBox()
   g.computeBoundingSphere()
@@ -438,11 +471,18 @@ export function validate(s) {
   )
   for (let [id, m] of Object.entries(s.materials)) {
     requireOk(valid(id) && /^#[\da-f]{6}$/i.test(m.color), 'Invalid material ' + id)
+    if (m.surface) checkSurface(m.surface)
     if (m.ripple != null)
       requireOk(
         Number.isFinite(m.ripple) && m.ripple >= 0 && m.ripple <= 8,
         'Water ripple must be between 0 and 8',
       )
+    for (const color of [m.sheenColor, m.specularColor])
+      if (color != null) requireOk(/^#[a-f0-9]{6}$/i.test(color), 'Invalid material tint')
+    if (m.channels) for (const channel of Object.values(m.channels))
+      requireOk(Number.isInteger(channel) && channel >= 0 && channel <= 1, 'Use UV channel 0 or 1')
+    for (const k of ['aoIntensity', 'normalGainY', 'thickness'])
+      if (m[k] != null) requireOk(Number.isFinite(m[k]), 'Invalid ' + k)
     if (m.offset) requireOk(vec(m.offset, 2), 'Invalid texture offset')
     for (let k of ['rotation', 'normalGain'])
       if (m[k] != null) requireOk(Number.isFinite(m[k]), 'Invalid ' + k)
@@ -456,6 +496,9 @@ export function validate(s) {
       'sheen',
       'iridescence',
       'clearcoatRoughness',
+      'sheenRoughness',
+      'alphaTest',
+      'specularIntensity',
     ])
       if (m[k] != null)
         requireOk(m[k] >= 0 && m[k] <= 1 && Number.isFinite(m[k]), id + ' ' + k + ' must be in 0–1')
@@ -473,6 +516,9 @@ export function validate(s) {
     map.set(n.id, n)
     for (let k of ['p', 'r', 's'])
       if (n[k] != null) requireOk(vec(n[k]) && (k !== 's' || !n[k].includes(0)), n.id + ' invalid ' + k)
+    if (n.geo?.boxUV != null)
+      requireOk(!n.skin && !n.geo.shapes?.length, 'Unwrap before adding skin or shapes')
+    if (n.kind === 'camera' && n.aim != null) requireOk(vec(n.aim), 'Invalid camera orbit target')
     if (n.kind === 'camera')
       requireOk((n.fov ?? 40) > 0 && (n.fov ?? 40) < 180, 'FOV must be between 0 and 180')
     if (n.limits)
@@ -490,13 +536,47 @@ export function validate(s) {
         Number.isFinite(n.motionTolerance) && n.motionTolerance >= 0,
         'Use a non-negative motion tolerance in metres',
       )
+    if (n.fur != null) {
+      requireOk(n.kind === 'mesh' && !n.skin && !n.flex && !n.simulation,
+        'Surface fur supports static meshes and shape keys')
+      checkFur(n.fur)
+    }
     if (n.geo?.type === 'groom') checkGroom(n.geo)
     if (n.correctives) compileDrivers(n)
-    if (n.w) requireOk(vec(n.w, n.geo?.shapes?.length || 0), 'Invalid shape weights on ' + n.id)
+    if (n.flex != null) validateFlex(n)
+    if (n.w) requireOk(vec(n.w, shapeCount(n)), 'Invalid shape weights on ' + n.id)
     if (n.kind === 'mesh')
       requireOk(n.geo && Object.hasOwn(s.materials, n.mat), 'Check geometry and material on ' + n.id)
   }
+  const materialUsers = new Map()
+  for (const n of s.nodes) if (n.kind === 'mesh') materialUsers.set(n.mat, 1 + (materialUsers.get(n.mat) || 0))
+  let weatherPixels = 0
   for (let n of s.nodes) {
+    if (n.geo?.atlas != null) {
+      const a = n.geo.atlas
+      checkAtlas(a)
+      requireOk(
+        n.kind === 'mesh' && !n.simulation && !n.geo.shapes?.length,
+        'Use an atlas on meshes without motion caches or morph targets',
+      )
+      if (a.weather) {
+        const m = s.materials[n.mat]
+        requireOk(materialUsers.get(n.mat) === 1 && m.surface, 'Weathering needs a unique layered surface')
+        requireOk(
+          !m.rotation && !m.offset?.some(Boolean) && !m.repeat?.some((k) => k !== 1) && m.flipY !== false,
+          'Use the default texture transform on a weather atlas',
+        )
+        const { samples = 4, stride = 1, occluders = [] } = a.weather
+        const size = m.surface.size ?? 512
+        requireOk(Math.ceil(size / stride) ** 2 * samples <= 4194304, 'Atlas exceeds the AO ray budget')
+        weatherPixels += size ** 2
+        requireOk(weatherPixels <= 8388608, 'Use at most eight megapixels of weather maps per scene')
+        requireOk(occluders.every((id) => {
+          const h = map.get(id)
+          return h && h !== n && h.kind === 'mesh' && !h.skin && !h.simulation && !h.geo.shapes?.length
+        }), 'Choose other rigid mesh IDs as occluders')
+      }
+    }
     let a = n,
       h = 0
     while (a.parent) {
@@ -545,7 +625,7 @@ export function validate(s) {
           Number.isFinite(k.f) && k.f >= 0 && k.f <= c.end && keys[i - 1]?.f !== k.f,
           'Invalid or duplicate frame on ' + id,
         )
-        if (k.w) requireOk(vec(k.w, map.get(id).geo?.shapes?.length || 0), 'Invalid shape key on ' + id)
+        if (k.w) requireOk(vec(k.w, shapeCount(map.get(id))), 'Invalid shape key on ' + id)
         for (let a of ['p', 'r', 's'])
           if (k[a] != null)
             requireOk(vec(k[a]) && (a !== 's' || !k[a].includes(0)), 'Invalid keyframe on ' + id)
@@ -554,11 +634,12 @@ export function validate(s) {
   }
   return s
 }
+const shapeCount = (n) => n.flex ? flexChannels(n.flex) : n.geo?.shapes?.length || 0
 export const base = (n) => ({
   p: n.p || [0, 0, 0],
   r: n.r || [0, 0, 0],
   s: n.s || [1, 1, 1],
-  ...(n.geo?.shapes?.length ? { w: n.w || n.geo.shapes.map(() => 0) } : {}),
+  ...(shapeCount(n) ? { w: n.w || Array(shapeCount(n)).fill(0) } : {}),
 })
 export function sample(n, c, f) {
   let out = base(n),
@@ -602,8 +683,8 @@ export function pose(model, c, f) {
   for (let player of model.players || []) player.apply(c, f)
   model.root.updateMatrixWorld(true)
 }
-export function physical(m, load) {
-  if (m.finish && load) {
+export function physical(m, load, deferSurface = false) {
+  if (m.finish && !m.surface && load) {
     let pattern = bake(m.finish, m.amount)
     m = {
       ...m,
@@ -619,19 +700,24 @@ export function physical(m, load) {
     clearcoat: m.clearcoat ?? 0,
     clearcoatRoughness: m.clearcoatRoughness ?? 0.15,
     opacity: m.opacity ?? 1,
-    transparent: (m.opacity ?? 1) < 1,
+    transparent: m.transparent === true || (m.opacity ?? 1) < 1,
+    alphaTest: m.alphaTest ?? 0,
+    aoMapIntensity: m.aoIntensity ?? 1,
+    specularIntensity: m.specularIntensity ?? 1,
+    specularColor: m.specularColor ?? '#ffffff',
     side: m.double ? T.DoubleSide : T.FrontSide,
-    emissive: m.emissive || 0,
+    emissive: typeof m.emissive==='string'&&/^[a-f0-9]{6}$/i.test(m.emissive)?'#'+m.emissive:m.emissive || 0,
     emissiveIntensity: m.glow ?? 1,
     transmission: m.transmission || 0,
     iridescence: m.iridescence ?? 0,
     thickness: m.thickness ?? 0.2,
     ior: m.ior ?? 1.5,
     sheen: m.sheen || 0,
-    sheenColor: m.color,
-    sheenRoughness: 0.65,
+    sheenColor: m.sheenColor || m.color,
+    sheenRoughness: m.sheenRoughness ?? 0.65,
     bumpScale: m.bumpScale ?? 0.05,
   })
+  if (!deferSurface) applySurface(mat, m)
   if (m.additive) {
     mat.transparent = true
     mat.depthWrite = false
@@ -646,10 +732,11 @@ export function physical(m, load) {
       t.flipY = m.flipY ?? true
       t.offset.fromArray(m.offset || [0, 0])
       t.rotation = (m.rotation || 0) * D
-      t.anisotropy = 4
+      t.channel = m.channels?.[k] ?? 0
+      t.anisotropy = 8
       mat[k] = t
     }
-  mat.normalScale.setScalar(m.normalGain ?? 1)
+  mat.normalScale.set(m.normalGain ?? 1, m.normalGainY ?? m.normalGain ?? 1)
   return mat
 }
 function bind(o, skin, objects) {
@@ -667,11 +754,17 @@ function bind(o, skin, objects) {
     )
   })
   const tmp = new T.Vector3()
-  if (skin.weights) requireOk(skin.weights.length === p.count, 'One skin row per vertex required')
+  // Topology changes at UV seams only. Keep one authoring row per source
+  // vertex and duplicate its influences for every packed island that uses it.
+  const atlas = atlasSource(o.geometry)
+  if (skin.weights) requireOk(
+    skin.weights.length === (atlas?.sourcePosition.count ?? p.count),
+    'One skin row per vertex required',
+  )
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)
     let row =
-      skin.weights?.[i] ||
+      skin.weights?.[atlas?.sourceIndices[i] ?? i] ||
       lines
         .map((l, j) => [
           j,
@@ -709,15 +802,16 @@ export function build(s, load, shallow = false) {
     objects = {},
     mats = {},
     geos = new Map()
+  const deferred = new Set(s.nodes.filter((n) => n.geo?.atlas?.weather).map((n) => n.mat))
   for (let [id, m] of Object.entries(s.materials)) {
-    let a = physical(m, load)
+    let a = physical(m, load, deferred.has(id))
     a.name = id
     mats[id] = a
   }
   for (let n of s.nodes) {
     let o
     if (n.kind === 'mesh' && !shallow) {
-      const key = n.simulation || n.skin || n.geo.vertices ? null : JSON.stringify(n.geo)
+      const key = n.flex || n.simulation || n.skin || n.geo.vertices || n.geo.atlas?.weather ? null : JSON.stringify(n.geo)
       let g = key && geos.get(key)
       if (!g) {
         try {
@@ -727,7 +821,7 @@ export function build(s, load, shallow = false) {
         }
         if (key) geos.set(key, g)
       }
-      if (mats[n.mat].normalMap && g.attributes.uv && !g.attributes.tangent) {
+      if ((mats[n.mat].normalMap || deferred.has(n.mat)) && g.attributes.uv && !g.attributes.tangent) {
         if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
         g.computeTangents()
         const ta = g.attributes.tangent,
@@ -745,6 +839,11 @@ export function build(s, load, shallow = false) {
         }
       }
       o = n.skin ? new T.SkinnedMesh(g, mats[n.mat]) : new T.Mesh(g, mats[n.mat])
+      if (g.attributes.color && !o.material.vertexColors) {
+        // Isolate the vertex-color shader from unbaked meshes sharing this finish.
+        if (!deferred.has(n.mat)) o.material = o.material.clone()
+        o.material.vertexColors = true
+      }
       o.castShadow = o.receiveShadow = true
     } else if (n.kind === 'light') {
       o =
@@ -754,6 +853,7 @@ export function build(s, load, shallow = false) {
     } else if (n.kind === 'camera') o = new T.PerspectiveCamera(n.fov || 40, 1, 0.01, 10000)
     else o = n.kind === 'bone' ? new T.Bone() : new T.Group()
     o.name = n.id
+    if (n.fur) o.userData.openweldFur = n.fur
     if (o.isBone) o.userData.openweldBone = true
     o.visible = n.visible !== false
     objects[n.id] = o
@@ -761,6 +861,11 @@ export function build(s, load, shallow = false) {
   }
   for (let n of s.nodes) (objects[n.parent] || root).add(objects[n.id])
   root.updateMatrixWorld(true)
+  if (!shallow && deferred.size) bakeWeather(s, objects, mats, applySurface)
+  if (!shallow) for (const n of s.nodes) if (n.flex) {
+    bindFlex(objects[n.id], n.flex)
+    transform(objects[n.id], base(n))
+  }
   if (!shallow) for (let n of s.nodes) if (n.skin) bind(objects[n.id], n.skin, objects)
   const players = []
   if (!shallow)
@@ -771,7 +876,12 @@ export function build(s, load, shallow = false) {
         o.frustumCulled = false
         players.push(player)
       }
-  return { doc: s, root, objects, mats, players }
+  const colored = new Map()
+  if (!shallow) for (const n of s.nodes) {
+    const mat = objects[n.id].material
+    if (mat?.vertexColors && mat !== mats[n.mat]) colored.set(n.id, mat)
+  }
+  return { doc: s, root, objects, mats, players, colored }
 }
 export function dispose(model) {
   if (!model) return
@@ -779,6 +889,7 @@ export function dispose(model) {
     o.geometry?.dispose()
     o.skeleton?.dispose()
   })
+  for (const mat of model.colored?.values() ?? []) mat.dispose()
   for (let m of Object.values(model.mats)) {
     for (let k in m) if (m[k]?.isTexture) m[k].dispose()
     m.dispose()
@@ -804,7 +915,12 @@ export function stats(m, precise = false) {
     if (o.isBone) bones++
   })
   const bb = new T.Box3().setFromObject(m.root, precise)
+  const atlases = m.doc.nodes.filter((n) => n.geo?.atlas).map((n) => ({
+    id: n.id,
+    ...(m.mats[n.mat]?.userData.atlas ?? m.objects[n.id]?.geometry?.userData.atlas),
+  }))
   return {
+    ...(atlases.length ? { atlases } : {}),
     meshes,
     vertices,
     triangles,
@@ -875,6 +991,14 @@ export function descendants(s, id) {
   }
   return all
 }
+function isolateMaterial(doc, n, to) {
+  const stem = n.id.slice(0, 100) + '_Atlas'
+  let name = to ?? stem
+  if (to == null) for (let i = 2; name in doc.materials; i++) name = stem + i
+  requireOk(valid(name) && !(name in doc.materials), 'Choose an unused atlas material name')
+  doc.materials[name] = clone(doc.materials[n.mat])
+  n.mat = name
+}
 // When requested by the viewport, known animation-only operations can
 // share read-only geometry across history entries. The public default
 // remains a fully independent copy for scripts that mutate their result.
@@ -913,6 +1037,39 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
         }
         break
       }
+      case 'atlas': {
+        requireOk(n?.kind === 'mesh', 'Select a mesh to unwrap')
+        if (a.remove) {
+          delete n.geo.atlas
+          break
+        }
+        const m = s.materials[n.mat]
+        const imported = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap']
+        requireOk(!imported.some((k) => m[k]), 'Remove imported or baked maps before changing UVs')
+        n.geo.atlas = { angle: a.angle ?? 52, gutter: a.gutter ?? 4 }
+        if (a.weather !== undefined) {
+          n.geo.atlas.weather = a.weather
+          if (a.to || s.nodes.some((h) => h !== n && h.mat === n.mat)) isolateMaterial(s, n, a.to)
+          const target = s.materials[n.mat]
+          if (!target.surface) {
+            target.surface = { style: 'Enamel', size: 512 }
+            target.roughness = target.metalness = 1
+          }
+        }
+        break
+      }
+      case 'bakeDetail': {
+        const scene = build(s)
+        try {
+          bakeDetail(s, scene, a)
+        } finally {
+          dispose(scene)
+        }
+        break
+      }
+      case 'flight':
+        bakeFlight(s, c, a)
+        break
       case 'simulate':
         simulate(s, c, a)
         break
@@ -999,6 +1156,7 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
         break
       case 'drape': {
         requireOk(n?.kind === 'mesh' && c, 'Choose a fabric and a clip')
+        requireOk(!n.geo.atlas, 'Remove the UV atlas before cloth simulation')
         const stored = n.simulation?.recipe,
           recipe = { ...stored, ...a.recipe, id: n.id }
         if (a.windScale != null) {
@@ -1017,7 +1175,13 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
             x === n
               ? { ...x, simulation: undefined }
               : x.kind === 'mesh'
-                ? { ...x, kind: 'group', skin: undefined, simulation: undefined }
+                ? {
+                    ...x,
+                    kind: 'group',
+                    geo: x.geo?.atlas ? { ...x.geo, atlas: undefined } : x.geo,
+                    skin: undefined,
+                    simulation: undefined,
+                  }
                 : x,
           ),
         }
@@ -1033,7 +1197,7 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
         break
       }
       case 'cleanFaces': {
-        requireOk(n?.kind === 'mesh', 'Select a triangle mesh to clean')
+        requireOk(n?.kind === 'mesh' && !n.geo.atlas, 'Remove the UV atlas before cleaning faces')
         const g = geometry(n.geo)
         try {
           cleanFaces(n, g)
@@ -1053,6 +1217,7 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
       }
       case 'refine': {
         requireOk(n?.kind === 'mesh', 'Select a mesh to refine')
+        requireOk(!n.geo.atlas, 'Remove the UV atlas before refining topology')
         const g = geometry(n.geo)
         try {
           refine(n, s.materials[n.mat], g, a)
@@ -1100,6 +1265,10 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
       case 'remove': {
         const sub = descendants(s, a.id)
         s.nodes = s.nodes.filter((x) => !sub.has(x.id))
+        for (const x of s.nodes) {
+          const weather = x.geo?.atlas?.weather
+          if (weather?.occluders) weather.occluders = weather.occluders.filter((id) => !sub.has(id))
+        }
         for (let c of s.clips) for (let id of sub) delete c.keys[id]
         break
       }
@@ -1121,6 +1290,11 @@ export function applyOps(src, ops, { reuseGeometry = false } = {}) {
                 t.p[j] *= -1
                 Object.assign(y, t)
               }
+            }
+            const weather = y.geo?.atlas?.weather
+            if (weather) {
+              isolateMaterial(s, y)
+              if (weather.occluders) weather.occluders = weather.occluders.map((id) => ids[id] || id)
             }
             if (y.skin) y.skin.bones = y.skin.bones.map((b) => ids[b] || b)
             s.nodes.push(y)
@@ -1203,11 +1377,19 @@ export function staticMeshes(root) {
     if (!o.isMesh) return
     let g = o.geometry.clone()
     if (o.isSkinnedMesh || o.morphTargetInfluences) {
+      const pigments = o.geometry.morphAttributes.color
+      if (pigments && o.geometry.morphTargetsRelative) {
+        const color = g.attributes.color.array
+        pigments.forEach(({ array }, i) => {
+          const amount = o.morphTargetInfluences[i]
+          if (amount) for (let j=0; j<color.length; j++) color[j] += amount * array[j]
+        })
+      }
       g.morphAttributes = {}
       let p = g.attributes.position,
         v = new T.Vector3()
       for (let i = 0; i < p.count; i++) p.setXYZ(i, ...o.getVertexPosition(i, v))
-      g.computeVertexNormals()
+      if (o.isSkinnedMesh || o.morphTargetInfluences?.some(Boolean)) g.computeVertexNormals()
       g.deleteAttribute('skinIndex')
       g.deleteAttribute('skinWeight')
       // Rebuild bounds from the posed coordinates before off-axis tile culling.

@@ -1,3 +1,8 @@
+import { reconstructionPanel } from './realism/reconstructPanel.js'
+import { portraitPanel } from './realism/portraitPanel.js'
+import { atlasPanel } from './realism/atlasPanel.js'
+import { surfacePanel } from './realism/surfacePanel.js'
+import { flightPanel } from './lab/flightPanel.js'
 import * as link from './lab/connect.js'
 import { labPanel } from './lab/panel.js'
 import { gameFile } from './lab/game.js'
@@ -6,6 +11,8 @@ import { panels, commands } from './workspace.js'
 import { runQuality, plan } from './realism/quality.js'
 import { proofSheet } from './realism/proof.js'
 import { desk } from './studio/desk.js'
+import { finishPanel } from './finish/panel.js'
+import { gamePack } from './gamePack.js'
 import { assemblyPanel, filmPanel } from './filmPanel.js'
 import { resolvePose } from './performance.js'
 import { simulateAsync } from './clothPanel.js'
@@ -15,7 +22,9 @@ import * as T from 'three'
 import * as E from './engine.js'
 import { finishes } from './finish.js'
 import { examples } from './examples.js'
+import { furDefaults } from './realism/fur.js'
 import { presets, View } from './view.js'
+import {cadPanel,cadJob} from './cad/panel.js'
 import { readAsset } from './imports.js'
 import * as Icons from './icons.js'
 import { zipSync, gunzipSync, strFromU8 } from 'fflate'
@@ -302,7 +311,10 @@ function install(doc, fit = false) {
       doc.clips.findIndex((c) => c.name === doc.previewClip),
     )
     frame = 0
-    put('#viewlabel', 'Perspective ' + icon('ChevronDown'))
+    grid = doc.studio?.grid !== false
+    view.grid.visible = grid
+    const viewCam = doc.nodes.find(n=>n.kind==='camera' && n.id===doc.studio?.camera)
+    put('#viewlabel', (viewCam?.id || 'Perspective') + ' ' + icon('ChevronDown'))
     opened = new Set(doc.nodes.filter((n) => !n.parent || ['Hips', 'Spine'].includes(n.id)).map((n) => n.id))
     selected = doc.nodes[0]?.id
     matID = Object.keys(doc.materials)[0]
@@ -543,13 +555,38 @@ function inspect() {
       '</span><div><b>' +
       esc(n.label || n.id) +
       '</b><small>' +
-      { mesh: n.geo?.type + ' mesh', group: 'Collection', bone: 'Joint', light: 'Light', camera: 'Camera' }[
+      { mesh: n.cad?.profile ? 'CAD part' : n.cadLabel ? 'Imported surface' : n.geo?.type + ' mesh',
+        group: n.cadLabel ? 'CAD assembly' : 'Collection', bone: 'Joint', light: 'Light', camera: 'Camera' }[
         n.kind
       ] +
       '</small></div>' +
       grow +
       btn('nodeMenu', 'Ellipsis', 'Node options') +
       '</div>'
+    if (n.cad?.profile) {
+      const p = n.cad.profile
+      const size = p.shape === 'rectangle' ? [p.width, p.height] : p.shape === 'circle' ? [p.diameter] : []
+      const item = (key, text) => line(key, grow + esc(text))
+      const measure = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 3 })
+      html += block(
+        'CAD dimensions',
+        item('Profile', p.shape) +
+          (size.length ? item(size.length === 1 ? 'Diameter' : 'Width × height', size.map(measure).join(' × ') + ' mm') : '') +
+          item('Depth', measure(p.depth) + ' mm') +
+          item('Through holes', p.holes?.length || 0) +
+          item('Local volume', measure(n.cad.volume) + ' mm³') +
+          item('Surface area', measure(n.cad.area) + ' mm²') +
+          btn('cad', 'Hexagon', 'Change the saved profile and rebuild', false, 'Edit dimensions', 'border') +
+          '<div class="line">' +
+          btn('out:part', 'Download', 'Export solid', false, 'STEP', 'border') +
+          btn('out:dxf', 'Download', 'Export profile', false, 'DXF', 'border') + '</div>',
+      )
+    } else if (n.cadLabel && state.cadSource) {
+      html += block('CAD source',
+        line('Format', grow + esc(state.cadSource.format?.toUpperCase()) + ' · mm') +
+        '<small>' + esc(n.cadLabel) + '</small>' +
+        (n.cadBody != null ? btn('out:part', 'Download', 'Export solid', false, 'Selected part · STEP', 'border') : ''))
+    }
     if (state.figure)
       html += btn(
         'figure',
@@ -576,8 +613,8 @@ function inspect() {
     if (state.performance?.groups) {
       html +=
         '<div class="line">' +
-        btn('faceview', 'Scan', 'Frame face', false, 'Face', 'border') +
-        btn('axis:Z', 'Box', 'Frame whole scene', false, 'Full body', 'border') +
+        btn(state.studio?.portraitCamera ? 'through:' + state.studio.portraitCamera : 'faceview', 'Scan', 'Frame face', false, 'Face', 'border') +
+        btn(state.studio?.bodyCamera ? 'through:' + state.studio.bodyCamera : 'axis:Z', 'Box', 'Frame whole scene', false, 'Full body', 'border') +
         '</div>'
       html += linkedPanel()
     }
@@ -646,6 +683,7 @@ function inspect() {
             'twist',
             'bend',
             'taper',
+            'bevel','exponent','steps','boxUV',
             'fontSize',
             'depth',
             'resolution',
@@ -659,12 +697,14 @@ function inspect() {
                   '" value="' +
                   d[k] +
                   '" step="' +
-                  (['segments', 'detail'].includes(k) ? 1 : 0.05) +
+                  (['segments', 'detail','steps'].includes(k) ? 1 : k==='bevel'?.001:.05) +
                   '">',
               ),
             )
             .join('') +
           btn('refine', 'Triangle', 'Refine mesh', false, 'Refine mesh', 'border') +
+          (!n.skin && !n.flex && !n.simulation ?
+            btn('coat', 'Wind', 'Surface fur', false, n.fur ? 'Edit surface fur' : 'Surface fur', 'border') : '') +
           btn('geometry', 'Braces', 'Edit shape definition', false, 'Edit geometry', 'border'),
       )
     }
@@ -711,7 +751,7 @@ function inspect() {
       )
       .join('')
     if (n?.kind === 'mesh')
-      html += block('Textures', texturePanel(m, n, state.nodes.filter((o) => o.mat === matID).length))
+      html += block('Textures', texturePanel(m, n, state.nodes.filter((o) => o.mat === matID).length, view.model.objects[n.id].geometry))
     html += block(
       'Material',
       '<div class="swatches">' +
@@ -726,8 +766,8 @@ function inspect() {
             m.color.toUpperCase() +
             '" maxlength="7">',
         ) +
-        slider('roughness', 'Roughness', m.roughness ?? 0.42) +
-        slider('metalness', 'Metallic', m.metalness ?? 0.06) +
+        slider('roughness', 'Roughness', m.roughness ?? (m.surface ? 1 : 0.42)) +
+        slider('metalness', 'Metallic', m.metalness ?? (m.surface ? 1 : 0.06)) +
         btn('material', 'SlidersHorizontal', 'Material settings', false, 'Advanced material', 'border'),
       btn('newmat', 'Plus', 'Create material'),
     )
@@ -1019,6 +1059,32 @@ function menu(el, items) {
   pop.style.top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 9, r.bottom + 5)) + 'px'
 }
 const def = {
+  panel: {
+    type: 'panel',
+    size: [1.6, 0.88, 0.064],
+    radius: 0.1,
+    bevel: 0.012,
+    bend: 38,
+    steps: 32,
+    detail: 4,
+    slots: [
+      [-0.34, 0, 0.12, 0.52],
+      [0, 0, 0.12, 0.52],
+      [0.34, 0, 0.12, 0.52],
+    ],
+  },
+  shell: {
+    type: 'shell',
+    stations: [
+      [-1, 0.18, 0, 0.19],
+      [-0.6, 0.51, 0.05, 0.42],
+      [0.31, 0.61, 0, 0.53],
+      [1, 0.4, 0, 0.32],
+    ],
+    segments: 56,
+    steps: 5,
+    exponent: 0.78,
+  },
   text: { type: 'text', text: 'OPENWELD', fontSize: 0.32, depth: 0.04 },
   sculpt: {
     type: 'sculpt',
@@ -1184,6 +1250,15 @@ function saveFile(name, body, type = 'application/octet-stream') {
 async function exportFile(fmt) {
   stop()
   await Promise.all(view.pending)
+  if(['step','iges','dxf','part'].includes(fmt)){
+    const part = ['part', 'dxf'].includes(fmt) ? selected : undefined
+    const ext=fmt==='part'?'step':fmt
+    toast('Preparing CAD drawing…')
+    const bytes=await cadJob(ext,state,{part})
+    saveFile((part||state.name)+'.'+ext,bytes)
+    toast('Exported '+ext.toUpperCase())
+    return
+  }
   if (fmt === 'json') {
     saveFile(state.name + '.openweld.json', JSON.stringify(state), 'application/json')
     if (!connected) {
@@ -1203,7 +1278,12 @@ async function exportFile(fmt) {
   toast('Exported ' + state.name)
 }
 async function loadAsset(file) {
-  const data = await readAsset(file)
+  const cad=/\.(step|stp|iges|igs)$/i.test(file.name)
+  if(cad)toast('Reading CAD assembly…')
+  const source=state
+  const data=cad?await cadJob('import',E.blank(),{name:file.name,bytes:new Uint8Array(await file.arrayBuffer())}):await readAsset(file)
+  if(cad&&source!==state)throw Error('Scene changed while loading. Reopen the file.')
+  E.validate(data)
   commit(data, 'Open ' + data.name, true)
   setMode('Model')
 }
@@ -1227,6 +1307,24 @@ function openAssembly(source) {
     },
   })
 }
+function coatPanel() {
+  const node = sel()
+  const opts = { ...furDefaults, ...node.fur }
+  const numeric = (k, title) => line(title,field('fur_'+k,opts[k],'type="number" step="any"'))
+  modal('Surface fur',
+    line('Enabled','<input id="fur_active" type="checkbox" checked>') +
+    numeric('count','Strands') + numeric('length','Length') + numeric('radius','Root radius') +
+    numeric('lift','Lift') + numeric('scatter','Variation') + numeric('seed','Seed') +
+    (node.geo.comb ? '<p>Using the imported comb directions and length mask.</p>' :
+      line('Direction XYZ',field('fur_axis',opts.direction.join(', ')))) +
+    '<p>Length and radius use local mesh units. Lift and variation range from 0 to 1. The viewport previews a subset. Render with Photo for the full coat.</p>',
+    () => {
+      if (!$('#fur_active').checked) return nodeEdit({fur:null})
+      for (const key of ['count','length','radius','lift','scatter','seed']) opts[key] = +$('#fur_'+key).value
+      if (!node.geo.comb) opts.direction = $('#fur_axis').value.trim().split(/[,\s]+/).map(Number)
+      nodeEdit({fur:opts})
+    })
+}
 function studioPanel() {
   modal(
     'Studio lighting',
@@ -1241,7 +1339,7 @@ function studioPanel() {
       let exposure = +$('#exposure').value
       if (!(exposure >= 0.01 && exposure <= 10)) throw Error('Exposure must be 0.01–10')
       apply(
-        [{ op: 'scene', studio: { theme: $('#env').value, exposure, lights: $('#lights').checked } }],
+        [{ op: 'scene', studio: { ...state.studio, theme: $('#env').value, exposure, lights: $('#lights').checked } }],
         'Studio lighting',
       )
     },
@@ -1364,8 +1462,13 @@ function renderPanel(sequence = false) {
         'Path trace · 8 samples',
         'Path trace · 32 samples',
         'Path trace · 128 samples',
+        'Photo · 12 samples',
+        'Photo · 48 samples',
       ]),
     ) +
+      line('Lens', dropdown('aperture', ['All in focus', 'f/16','f/8','f/4','f/2'])) +
+      line('Focus distance',field('focusDist',0,'type="number" min="0" step="any" title="Metres, or 0 for the view target"')) +
+      line('Photo shadows', dropdown('softness',['Soft','Diffuse','Hard'])) +
       line('GPU pacing', dropdown('pacing', ['Balanced', 'Full speed'])) +
       line(
         'Output',
@@ -1389,17 +1492,21 @@ function renderPanel(sequence = false) {
             'Frames',
             field('start', 0, 'type="number"') + ' – ' + field('end', c().end - 1, 'type="number"'),
           ) + '<p>Frames are saved as a ZIP of PNGs. Large sequences need additional memory.</p>'
-        : '<p>Path tracing is GPU intensive. Balanced mode pauses between tiles. Studio raster is the lightest option.</p>'),
+        : '<p>Photo samples the lens and soft shadows. Lens settings also apply to perspective path tracing. Focus uses metres, or 0 for the view target. Raster uses a sharp lens.</p>'),
     async () => {
       const balanced = $('#pacing').selectedIndex === 0,
         [width, height] = $('#size').value.split(' × ').map(Number),
-        samples = [0, 8, 32, 128][$('#quality').selectedIndex],
+        samples = [0, 8, 32, 128, 0, 0][$('#quality').selectedIndex],
+        photo = [0,0,0,0,12,48][$('#quality').selectedIndex],
+        fStop = [0,16,8,4,2][$('#aperture').selectedIndex],
+        focusDistance = +$('#focusDist').value,
+        softness = [.26,.53,0][$('#softness').selectedIndex],
         camera = $('#cam').selectedIndex ? $('#cam').value : null,
         projection = $('#projection').value.toLowerCase(),
         shading = $('#renderShade').value.toLowerCase(),
         transparent = $('#alpha').checked
-      if (samples && shading !== 'studio') throw Error('Choose Studio raster for banded or flat rendering')
-      if (samples && width > 4096) throw Error('Use Studio raster for a tiled 8K still.')
+      if ((samples || photo) && shading !== 'studio') throw Error('Choose Studio raster for banded or flat rendering')
+      if ((samples || photo) && width > 4096) throw Error('Use Studio raster for a tiled 8K still.')
       if (sequence && mode === 'Rig') setMode('Animate')
       const a = sequence ? +$('#start').value : frame,
         b = sequence ? +$('#end').value : frame,
@@ -1427,7 +1534,7 @@ function renderPanel(sequence = false) {
           out = await view.render({
             width,
             height,
-            samples,
+            samples, photo, fStop, focusDistance, softness,
             camera,
             projection,
             shading,
@@ -1439,7 +1546,7 @@ function renderPanel(sequence = false) {
               $('#renderinfo').textContent =
                 'Frame ' +
                 fmt(f) +
-                (total ? ' · Tile ' + num + ' / ' + total : ' · Sample ' + Math.floor(num) + ' / ' + samples)
+                (total ? ' · Tile ' + num + ' / ' + total : ' · Sample ' + Math.floor(num) + ' / ' + (samples || photo))
             },
             stop: () => cancelRender,
           })
@@ -1468,7 +1575,7 @@ function renderPanel(sequence = false) {
           ' × ' +
           height +
           ' · ' +
-          (samples ? samples + ' samples' : 'Studio raster') +
+          (photo ? 'Photo · ' + photo + ' samples' : samples ? samples + ' samples' : 'Studio raster') +
           '</p>',
         () => {
           let a = document.createElement('a')
@@ -1998,6 +2105,12 @@ async function act(action, el) {
     case 'commands':
       commands({ modal, icon, act, warn })
       break
+    case 'reconstruct':
+      reconstructionPanel({state,modal,commit})
+      break
+    case 'photoFit':
+      portraitPanel({state,view,modal,commit,selected,warn})
+      break
     case 'realism': {
       const setting = plan(state.realism ?? { subject: state.name }).brief
       modal(
@@ -2091,7 +2204,10 @@ async function act(action, el) {
       menu(el, [
         ['rename', 'Rename project', 'Pencil'],
         ['open', 'Open / import…', 'FolderOpen'],
+        ['cad', 'CAD · Sketch and extrude…', 'Hexagon'],
         ['out:json', 'Save project', 'Save'],
+        ['photoFit', 'Photo fit', 'Scan'],
+        ['reconstruct', 'Feline reconstruction', 'Scan'],
         ['realism', 'Realism review', 'Sparkles'],
         ['lab', 'Production lab', 'Clapperboard'],
         ['pair', link.remote() || link.sharing() ? 'Stop sharing' : 'Pair with GitHub Pages', 'Terminal'],
@@ -2099,11 +2215,16 @@ async function act(action, el) {
         'Start a scene',
         ['example:blank', 'Blank scene', 'FilePlus'],
         ['example:session', 'New audio session', 'AudioWaveform'],
+        ['example:trio','The Last Booth · Studio trio','AudioWaveform'],
+        ['example:afterimage','Afterimage · Acid breaks','AudioWaveform'],
+        ['example:undertow','Undertow · Liquid DnB','AudioWaveform'],
+        ['example:breakwater', 'Breakwater · Foley scene', 'AudioWaveform'],
         ['example:vanta', 'Vanta 35 · Camera', 'Camera'],
         ['example:echoes', 'ECHOES · The lost city', 'Waves'],
         ['example:aurelia', 'Aurelia · Jellyfish', 'Waves'],
         ['example:stillwater', 'Stillwater · Landscape', 'Sun'],
         ['example:prism', 'OpenWeld · Prism', 'Diamond'],
+        ['example:vesper', 'Vesper · Flight rig', 'Box'],
         ['example:anglerfish', 'Midnight · Anglerfish', 'Sparkles'],
         ['example:dandelion', 'Dandelion at dusk', 'Sparkles'],
         ['example:orbit', 'Orbit-07', 'Boxes'],
@@ -2115,6 +2236,18 @@ async function act(action, el) {
         ['keys', 'Keyboard shortcuts', 'Keyboard'],
       ])
       break
+    case 'cad': {
+      const source=state
+      cadPanel({state,selected,modal,esc,saveFile,apply:(next,id)=>{
+        if(source!==state)throw Error('Scene changed. Reopen the part first.')
+        E.validate(next)
+        commit(next,'Built CAD part '+id,true)
+        setMode('Model')
+        select(id,true)
+        view.fit(id)
+      }})
+      break
+    }
     case 'rename':
       ask('Rename project', state.name, (name) => apply([{ op: 'scene', name }], 'Rename project'))
       break
@@ -2124,14 +2257,21 @@ async function act(action, el) {
     case 'example':
       commit(examples[b](), 'Open ' + b, true)
       setMode('Model')
-      if (b === 'session') await act('production')
+      if (['session','breakwater','afterimage','undertow','trio'].includes(b)) await act('production')
       break
     case 'export':
       menu(el, [
         ['out:json', 'OpenWeld project', 'FileJson'],
         ['out:glb', 'Animated GLB', 'Box'],
+        ['finish', 'Finish film…', 'Clapperboard'],
+        ['gamepack', 'Game assets · ZIP', 'Gamepad2'],
+        ['flight', 'Bake flight path…', 'Move'],
         ['out:obj', 'Wavefront OBJ', 'Hexagon'],
         ['out:stl', 'Binary STL', 'Triangle'],
+        ...(state.nodes.some(n=>n.cad)||state.cadSource?.format==='step'?[['out:step','STEP assembly','Boxes']]:[]),
+        ...(sel()?.cad || sel()?.cadBody != null ? [['out:part','Selected part · STEP','Box']] : []),
+        ...(sel()?.cad ? [['out:dxf','Selected profile · DXF','Hexagon']] : []),
+        ...(state.cadSource?.format==='iges'?[['out:iges','Original IGES','Boxes']]:[]),
         null,
         ['assembly', 'Create exploded view…', 'UnfoldHorizontal'],
         ['film', 'Film · MP4', 'Video'],
@@ -2175,7 +2315,12 @@ async function act(action, el) {
         ['axis:left', 'Left', 'Square'],
         ['axis:Y', 'Top', 'Square'],
         ['axis:bottom', 'Bottom', 'Square'],
+        ...state.nodes.filter(n=>n.kind==='camera').map(n=>['through:'+n.id,n.id,'Camera']),
       ])
+      break
+    case 'through':
+      view.through(b)
+      put('#viewlabel', esc(b) + ' ' + icon('ChevronDown'))
       break
     case 'axis': {
       let [t, v] = {
@@ -2187,6 +2332,7 @@ async function act(action, el) {
         bottom: ['Bottom', [0, -1, 0.00001]],
         free: ['Perspective', undefined],
       }[b]
+      view.camera.fov = 33
       view.fit(null, v)
       put('#viewlabel', t + icon('ChevronDown'))
       break
@@ -2214,6 +2360,73 @@ async function act(action, el) {
     case 'assembly':
       openAssembly()
       break
+    case 'finish':
+      stop()
+      finishPanel({ doc: state, esc, saveFile })
+      break
+    case 'flight':
+      flightPanel({ modal, field, line, opt, apply, state, selected, clip: c() })
+      break
+    case 'gamepack': {
+      stop()
+      modal(
+        'Game assets',
+        '<p>Check the exported model, rig, clips and embedded textures before packaging. Includes an import guide and a budget report.</p>' +
+          line('Triangle budget', field('gameBudget', 100000, 'type="number" min="1" step="1"')) +
+          '<label class="line"><input type="checkbox" id="gameReduce"> Reduce meshes toward budget</label>' +
+          '<label class="line"><input type="checkbox" id="gameAtlas"> Directional sprites · 8 × 8 frames</label>' +
+          (state.production
+            ? '<label class="line"><input type="checkbox" id="gameSound" checked> Stereo mix · 48 kHz / 16-bit WAV</label>'
+            : '') +
+          '<div id="gameStatus" role="status"></div>',
+        async () => {
+          const old = view.mode
+          const status = $('#gameStatus')
+          view.shade('material')
+          try {
+            const pack = await gamePack(
+              view,
+              {
+                optimize: $('#gameReduce').checked,
+                clip: c().name,
+                sprites: $('#gameAtlas').checked,
+                audio: !!$('#gameSound')?.checked,
+                triangleBudget: $('#gameBudget').valueAsNumber,
+              },
+              (msg) => (status.textContent = msg),
+            )
+            saveFile(state.name + '-game.zip', pack.bytes, 'application/zip')
+            const m = pack.manifest
+            setTimeout(
+              () =>
+                modal(
+                  'Game asset report',
+                  '<p>' +
+                    (m.reduced ? m.sourceTriangles + ' → ' : '') +
+                    m.triangles +
+                    ' triangles · ' +
+                    m.joints +
+                    ' joints · ' +
+                    m.clips.length +
+                    ' clip' +
+                    (m.clips.length === 1 ? '' : 's') +
+                    ' · ' +
+                    m.embeddedImages +
+                    ' textures</p>' +
+                    m.warnings.map((w) => '<p>' + esc(w) + '</p>').join('') +
+                    '<p>See manifest.json in your ZIP for details.</p>',
+                ),
+              0,
+            )
+          } finally {
+            view.shade(old)
+            seek(frame)
+          }
+        },
+        'Export pack',
+      )
+      break
+    }
     case 'sprites':
       spritePanel()
       break
@@ -2262,6 +2475,7 @@ async function act(action, el) {
       if (b) add(b)
       else
         menu(el, [
+          ['cad', 'CAD part…', 'Hexagon'],
           ['fabric', 'Cloth panel', 'Layers'],
           ['add:group', 'Group', 'Boxes'],
           ['add:bone', 'Bone', 'Bone'],
@@ -2270,7 +2484,7 @@ async function act(action, el) {
           null,
           ...Object.keys(def).map((x) => [
             'add:' + x,
-            { round: 'Rounded box', boolean: 'Boolean cut' }[x] || x[0].toUpperCase() + x.slice(1),
+            { panel:'Formed panel',shell:'Section loft',round: 'Rounded box', boolean: 'Boolean cut' }[x] || x[0].toUpperCase() + x.slice(1),
             'Box',
           ]),
         ])
@@ -2578,6 +2792,9 @@ async function act(action, el) {
       update()
       break
     }
+    case 'coat':
+      coatPanel()
+      break
     case 'geometry':
       jsonEdit('Geometry · ' + selected, sel().geo, (geo) => nodeEdit({ geo }))
       break
@@ -2598,6 +2815,72 @@ async function act(action, el) {
     case 'material':
       advanced()
       break
+    case 'atlas':
+      atlasPanel({ modal, line, field, opt, node: sel(), mesh: view.model.objects[selected].geometry, apply })
+      break
+    case 'removeAtlas':
+      apply([{ op: 'atlas', id: selected, remove: true }], 'Restore original UVs')
+      break
+    case 'detailBake': {
+      const target = sel()
+      const choices = state.nodes.filter((n) => n.kind === 'mesh' && n !== target && !n.skin).map((n) => n.id)
+      if (!choices.length || !target?.geo)
+        throw Error('Select a target and create a high-resolution source first.')
+      modal(
+        'Bake mesh detail',
+        '<p>Project a dense mesh onto the selected UV-mapped surface. A new material receives the maps. The source stays in the scene.</p>' +
+          line('Source', '<select id="hiMesh">' + opt(choices, choices[0]) + '</select>') +
+          line(
+            'Alignment',
+            '<select id="bakeSpace"><option value="world">Scene placement</option><option value="local">Local origins</option></select>',
+          ) +
+          line(
+            'Texture size',
+            '<select id="bakeSize">' + opt(['128', '256', '512', '1024'], '256') + '</select>',
+          ) +
+          line('Cage distance', field('bakeCage', 0.1, 'type="number" step=".01"')) +
+          line('AO rays per pixel', field('bakeSamples', 4, 'type="number" step="1"')) +
+          '<label><input type="checkbox" id="bakeReplace"> Replace existing detail on the copy</label>',
+        () =>
+          apply(
+            [
+              {
+                op: 'bakeDetail',
+                id: target.id,
+                source: $('#hiMesh').value,
+                space: $('#bakeSpace').value,
+                size: +$('#bakeSize').value,
+                cage: +$('#bakeCage').value,
+                samples: +$('#bakeSamples').value,
+                overwrite: $('#bakeReplace').checked,
+                to: nextMaterial(),
+              },
+            ],
+            'Bake mesh detail',
+          ),
+        'Bake maps',
+      )
+      function nextMaterial() {
+        let i = 1
+        while ('Baked_' + i in state.materials) i++
+        return 'Baked_' + i
+      }
+      break
+    }
+    case 'surface':
+      surfacePanel({ modal, line, field, opt, matEdit, m: state.materials[matID] })
+      break
+    case 'removeSurface': {
+      const atlas = sel()?.geo?.atlas
+      if (atlas?.weather) {
+        const { angle, gutter } = atlas
+        apply([
+          { op: 'geo', id: selected, props: { atlas: { angle, gutter } } },
+          { op: 'material', id: matID, props: { surface: null } },
+        ], 'Remove surface and weathering')
+      } else matEdit({ surface: null })
+      break
+    }
     case 'texture':
       textureInput(b)
       break
@@ -2625,6 +2908,10 @@ async function act(action, el) {
             { op: 'material', id, props },
             { op: 'set', id: target.id, props: { mat: id } },
           ]
+          if (target.geo.atlas?.weather) {
+            const { angle, gutter } = target.geo.atlas
+            ops.push({ op: 'geo', id: target.id, props: { atlas: { angle, gutter } } })
+          }
           if (!view.model.objects[target.id].geometry.attributes.uv)
             ops.push({ op: 'geo', id: target.id, props: { project: 'spherical' } })
           apply(ops, 'Applied texture set')
@@ -2641,7 +2928,7 @@ async function act(action, el) {
     case 'maps':
       saveFile(
         matID + '-textures.zip',
-        zipSync(materialFiles(matID, state.materials[matID]), { level: 0 }),
+        zipSync(materialFiles(matID, state.materials[matID], view.model.objects[selected].geometry), { level: 0 }),
         'application/zip',
       )
       break
@@ -3309,6 +3596,7 @@ async function init() {
       }
       status('Embedded project · ⌘ S to save')
       if (pack.dataset.sound) await act('production')
+      else if (pack.dataset.portrait && state.reconstruction) await act('reconstruct')
     } else
       try {
         const last =

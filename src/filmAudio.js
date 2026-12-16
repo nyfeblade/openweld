@@ -22,7 +22,7 @@ export function player() {
     worker?.terminate()
     buffer = null
     if (sound === 'off') return
-    const url = URL.createObjectURL(new Blob([__SCORE_SOURCE__], { type: 'text/javascript' }))
+    const url = URL.createObjectURL(new Blob([document.getElementById('openweld-recordings')?.textContent??'',__SCORE_SOURCE__], { type: 'text/javascript' }))
     try {
       worker = new Worker(url)
     } finally {

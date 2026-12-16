@@ -1,3 +1,4 @@
+import { library } from '../studio/band/library.js'
 // A course is data, so player builds contain no executable project strings.
 const finite = Number.isFinite
 const vector = (v, n = 3) => Array.isArray(v) && v.length === n && v.every(finite)
@@ -192,11 +193,23 @@ export function flight(g) {
 export function gameFile(doc, player = __PLAYER__) {
   if (!doc.game) throw Error('Add a game configuration or open ECHOES')
   validateGame(doc)
+  // The course plays its own procedural sounds. Only a track driving an
+  // actor's mouth needs access to recorded instruments at runtime.
+  const voices = new Set(doc.production?.actors?.map((a) => a.track))
+  const banks = {}
+  for (const t of doc.production?.tracks ?? [])
+    if (voices.has(t.id)) {
+      for (const q of t.cues) if (Object.hasOwn(library, q.kind)) banks[q.kind] = library[q.kind]
+    }
+  const recordings = JSON.stringify({ library: banks }).replaceAll('<', '\\u003c')
   const data = JSON.stringify(doc).replaceAll('<', '\\u003c')
   return (
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenWeld · Play</title><body style="margin:0;background:#020e17;color:#fff"><script type="application/json" id="project">' +
     data +
     '</script><script>' +
+    'globalThis.OpenWeldRecordings=' +
+    recordings +
+    ';' +
     player.replace(/<\/script/gi, '<\\/script') +
     '</script></body></html>'
   )

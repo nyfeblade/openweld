@@ -1,3 +1,11 @@
+import {mp3} from './mp3.js'
+import { micSpill } from './band/resonance.js'
+import { limitTruePeak } from './truePeak.js'
+import { detector, duckFrom, saturate } from './pump.js'
+import { roomTail } from './space.js'
+import { printBank } from './foleyBank.js'
+import { glue, ride as performRide } from './dynamics.js'
+import { applyRide, envelope, musicRide } from './dialogue.js'
 import { zipSync, strToU8 } from 'fflate'
 import { renderTrack, rate, gain } from './synth.js'
 import { assert, round, clamp } from './plan.js'
@@ -55,7 +63,7 @@ export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
     tracks = [],
     layers = []
   assert(
-    !stems || plan.tracks.length * plan.seconds <= 600,
+    !stems || plan.tracks.length * plan.seconds <= 1080,
     'Reduce the track count or duration for a single stem pack',
   )
   const solo = plan.tracks.some((t) => t.solo)
@@ -64,17 +72,27 @@ export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
       plan.tracks.some((t) => t.id === stem),
       'Unknown stem ' + stem,
     )
-  for (const t of plan.tracks) {
-    const active = stem ? t.id === stem : !t.mute && (!solo || t.solo)
-    if (!active && !cache) continue
+  const duck =
+    plan.duckDb > 0 &&
+    plan.tracks.some((t) => t.role === 'dialogue') &&
+    plan.tracks.some((t) => t.role === 'music')
+  const voices = duck ? new Float32Array(Math.ceil((n * 100) / rate)) : null
+  let ride
+  const order = duck
+    ? plan.tracks.slice().sort((a, b) => Number(b.role === 'dialogue') - Number(a.role === 'dialogue'))
+    : plan.tracks
+  function raw(t) {
     let layer, key
     if (cache) {
       key = JSON.stringify([
         plan.seconds,
         plan.bpm,
         plan.room,
+        plan.liveRoom,
+        plan.soundstage,
         plan.seed,
         plan.loop,
+        plan.levelVoice,
         variant,
         { ...t, name: null, mute: null, solo: null },
       ])
@@ -82,13 +100,45 @@ export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
     }
     if (!layer) {
       layer = renderTrack(plan, t, variant)
-      if (cache && plan.seconds * plan.tracks.length <= 280) cache.set(t.id, { key, layer })
+      if (cache && plan.seconds * plan.tracks.length <= 1080) cache.set(t.id, { key, layer })
     }
+    return layer
+  }
+  // Taps are independent of track order. Mute disables the key, solo
+  // keeps a silent feed, and mutual routings need no feedback loop.
+  const feeds = new Map(),
+    sources = new Map()
+  for (const { keyInput } of order) {
+    if (!keyInput || feeds.has(keyInput.track)) continue
+    const source = order.find((t) => t.id === keyInput.track)
+    if (!source || source.mute) continue
+    const layer = raw(source)
+    sources.set(source.id, layer)
+    feeds.set(source.id, detector(performRide(layer, source.ride, rate), rate))
+  }
+  for (const t of order) {
+    const active = stem ? t.id === stem : !t.mute && (!solo || t.solo)
+    if (!active && !cache) continue
+    let layer = sources.get(t.id) ?? raw(t)
+    if (t.keyInput) layer = duckFrom(layer, feeds.get(t.keyInput.track), t.keyInput, rate)
+    if (duck && active && t.role === 'dialogue') {
+      const speech = envelope(layer, rate)
+      for (let i = 0; i < voices.length; i++) voices[i] = Math.max(voices[i], speech[i])
+    }
+    if (duck && t.role === 'music') layer = applyRide(layer, (ride ??= musicRide(voices, plan.duckDb)), rate)
+    layer = performRide(layer, t.ride, rate)
+    if (active && plan.spill) layer = micSpill(layer, t, plan.tracks, rate, plan.spill, plan.liveRoom?.size)
     tracks.push({ id: t.id, active, ...meter(layer, 1320) })
     if (!active) continue
-    if (stems) layers.push({ id: t.id, audio: layer })
+    if (stems) layers.push({ id: t.id, audio: cache ? layer.slice() : layer })
     for (let i = 0; i < audio.length; i++) audio[i] += layer[i]
   }
+  if (duck) {
+    const indices = new Map(plan.tracks.map((t, i) => [t.id, i]))
+    for (const list of [tracks, layers]) list.sort((a, b) => indices.get(a.id) - indices.get(b.id))
+  }
+  const reductionDB = glue(audio, layers, plan.glue, rate)
+  saturate(audio, layers, plan.saturation)
   // One linear master trim for the entire programme and all its stems. No
   // independent normalization of stems, so they reconstruct the master.
   let peak = 0
@@ -97,6 +147,7 @@ export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
     trim = Math.min(master, gain(plan.ceiling ?? -1.2) / Math.max(0.000001, peak))
   for (let i = 0; i < audio.length; i++) audio[i] *= trim
   if (stems) for (const layer of layers) for (let i = 0; i < audio.length; i++) layer.audio[i] *= trim
+  const limiter = plan.truePeak ? limitTruePeak(audio, layers, gain(plan.ceiling ?? -1.2), rate) : 1
   return {
     audio,
     tracks,
@@ -105,14 +156,16 @@ export function mix(plan, { stems = false, variant = 0, stem, cache } = {}) {
       ...meter(audio, 1320),
       ...stereo(audio),
       trimDB: db(trim / master),
+      reductionDB,
+      ...(plan.truePeak ? { limiterDB: -db(limiter) } : {}),
       seconds: n / rate,
       rate,
       frames: n,
     },
   }
 }
-export function wav(audio, { float = false } = {}) {
-  const bytes = float ? 4 : 3,
+export function wav(audio, { float = false, pcm16 = false, mono = false } = {}) {
+  const bytes = float ? 4 : pcm16 ? 2 : 3,
     buf = new Uint8Array(44 + audio.length * bytes),
     v = new DataView(buf.buffer)
   const str = (off, s) => buf.set(strToU8(s), off),
@@ -123,15 +176,17 @@ export function wav(audio, { float = false } = {}) {
   str(8, 'WAVEfmt ')
   u32(16, 16)
   u16(20, float ? 3 : 1)
-  u16(22, 2)
+  const channels = mono ? 1 : 2
+  u16(22, channels)
   u32(24, rate)
-  u32(28, rate * 2 * bytes)
-  u16(32, 2 * bytes)
+  u32(28, rate * channels * bytes)
+  u16(32, channels * bytes)
   u16(34, bytes * 8)
   str(36, 'data')
   u32(40, buf.length - 44)
   for (let i = 0, k = 44; i < audio.length; i++, k += bytes) {
     if (float) v.setFloat32(k, audio[i], true)
+    else if (pcm16) v.setInt16(k, Math.round(clamp(audio[i], -1, 1) * 32767), true)
     else {
       const y = Math.round(clamp(audio[i], -1, 1) * 8388607)
       buf[k] = y
@@ -154,11 +209,17 @@ export function audioReport(plan, result) {
       ...(Math.abs(r.balanceDB) > 6 ? ['Check whether the stereo imbalance is intentional'] : []),
       ...(r.peakDB <= -90 ? ['Master is silent'] : []),
       ...(r.trimDB < -6 ? ['Reduce master gain to avoid heavy peak reduction'] : []),
-      ...result.tracks.filter((t) => t.active && t.peakDB <= -90).map((t) => t.id + ' has no audible content'),
+      ...result.tracks
+        .filter((t) => t.active && t.peakDB <= -90)
+        .map((t) => t.id + ' has no audible content'),
     ],
   }
 }
 export function audioFile(plan, fmt, opts = {}) {
+  if (opts.foleyBank) {
+    assert(fmt === 'zip' && !opts.stem && !opts.cue && !opts.variants, 'Use a ZIP for the whole Foley bank')
+    return zipSync(printBank(plan, wav, opts.variant), { level: 0 })
+  }
   if (opts.cue) {
     const t = plan.tracks.find((t) => t.id === opts.stem)
     const q = t?.cues.find((q) => q.id === opts.cue)
@@ -166,10 +227,11 @@ export function audioFile(plan, fmt, opts = {}) {
     plan = {
       ...plan,
       loop: false,
-      seconds: Math.min(60, q.duration + 0.45),
-      tracks: [{ ...t, automation: [], mute: false, cues: [{ ...q, time: 0, repeat: false }] }],
+      seconds: Math.min(180, q.duration + 0.45 + (q.space ? roomTail(q) : 0)),
+      tracks: [{ ...t, automation: [], mute: false, cues: [{ ...q, time: 0, stageTime: q.time }] }],
     }
   }
+  if(fmt==='mp3')return mp3(mix(plan,opts).audio,opts.bitrate)
   if (fmt === 'wav') return wav(mix(plan, opts).audio)
   const files = {}
   if (opts.variants) {
@@ -184,6 +246,24 @@ export function audioFile(plan, fmt, opts = {}) {
       )
   } else {
     const res = mix(plan, { ...opts, stems: true })
+    if (plan.mixScenes?.length)
+      files['Live.json'] = strToU8(
+        JSON.stringify(
+          {
+            format: 'openweld-live-v1',
+            bpm: plan.bpm,
+            rate,
+            seconds: plan.seconds,
+            frames: res.audio.length / 2,
+            loop: !!plan.loop,
+            tracks: res.layers.map((t) => ({ id: t.id, file: 'Stems/' + t.id + '.wav' })),
+            scenes: plan.mixScenes,
+            unit: 'dB relative to printed stems, -60 is off',
+          },
+          null,
+          2,
+        ),
+      )
     files['Master.wav'] = wav(res.audio)
     files['Mix.json'] = strToU8(JSON.stringify(audioReport(plan, res), null, 2))
     for (const x of res.layers) files['Stems/' + x.id + '.wav'] = wav(x.audio, { float: true })

@@ -4,6 +4,9 @@ Workspace/
 exports/
 textures/
 *.openweld.json
+!examples/Breakwater.openweld.json
+!examples/Threshold.openweld.json
+!examples/Riftcoast.openweld.json
 *.voidweld.json
 *.astra.json
 *.previous
@@ -16,3 +19,7 @@ textures/
 .DS_Store
 .openweld/
 .voidweld/
+!examples/Night-Ferry.openweld.json
+!examples/Last-Booth.openweld.json
+!examples/Undertow.openweld.json
+!examples/Afterimage.openweld.json

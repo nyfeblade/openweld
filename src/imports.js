@@ -19,8 +19,37 @@ function imageData(t) {
   cv.getContext('2d').drawImage(im, 0, 0)
   return cv.toDataURL('image/png')
 }
+// Keep original image bytes where available. Drawing through a canvas can turn
+// a compressed scan into many megabytes of PNG and lose color precision.
+async function embeddedMaps(gltf) {
+  const { parser } = gltf
+  const result = new Map()
+  const entries = new Map()
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return
+    for (const mat of [o.material].flat()) for (const tex of Object.values(mat)) {
+      if (!tex?.isTexture) continue
+      const i = parser.associations.get(tex)?.textures
+      const image = parser.json.images?.[parser.json.textures?.[i]?.source]
+      if (image?.bufferView == null || !/^image\/(png|jpeg|webp)$/.test(image.mimeType)) continue
+      entries.set(tex.source, image)
+    }
+  })
+  await Promise.all([...entries].map(async ([source, image]) => {
+    const buf = await parser.getDependency('bufferView', image.bufferView)
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(new Blob([buf], { type: image.mimeType }))
+    })
+    result.set(source, data)
+  }))
+  return result
+}
 export async function readAsset(file) {
   const ext = file.name.split('.').pop().toLowerCase()
+  let images = new Map()
   let root,
     clips = []
   if (['json', 'openweld', 'voidweld', 'astra'].includes(ext)) return JSON.parse(await file.text())
@@ -34,6 +63,7 @@ export async function readAsset(file) {
       return url
     })
     let gltf = await new GLTFLoader(manager).parseAsync(await file.arrayBuffer(), '')
+    images = await embeddedMaps(gltf)
     root = gltf.scene
     clips = gltf.animations
   } else throw Error('Choose a GLB, OBJ, STL or OpenWeld scene')
@@ -61,6 +91,17 @@ export async function readAsset(file) {
       opacity: m?.opacity ?? 1,
       double: m?.side === T.DoubleSide,
       clearcoat: m?.clearcoat,
+      clearcoatRoughness: m?.clearcoatRoughness,
+      sheen: m?.sheen,
+      sheenColor: m?.sheenColor && '#' + m.sheenColor.getHexString(),
+      sheenRoughness: m?.sheenRoughness,
+      specularIntensity: m?.specularIntensity,
+      specularColor: m?.specularColor && '#' + m.specularColor.getHexString(),
+      thickness: m?.thickness,
+      alphaTest: m?.alphaTest,
+      transparent: m?.transparent,
+      aoIntensity: m?.aoMapIntensity,
+      normalGainY: m?.normalScale?.y,
       transmission: m?.transmission,
       ior: m?.ior,
       emissive: '#' + (m?.emissive?.getHexString() || '000000'),
@@ -68,7 +109,11 @@ export async function readAsset(file) {
       flipY: m?.map?.flipY ?? false,
     }
     for (let k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap'])
-      if (m?.[k]) entry[k] = imageData(m[k])
+      if (m?.[k]) {
+        const t = m[k]
+        entry[k] = images.get(t.source) ?? imageData(t)
+        if (t.channel) (entry.channels ??= {})[k] = t.channel
+      }
     const tex = m?.map || m?.normalMap || m?.roughnessMap || m?.metalnessMap || m?.aoMap
     if (tex)
       Object.assign(entry, {
@@ -107,7 +152,12 @@ export async function readAsset(file) {
         indices: g.index ? Array.from(g.index.array) : undefined,
         uv: a.uv ? asArrays(a.uv) : undefined,
         normals: a.normal ? asArrays(a.normal) : undefined,
+        colors: a.color ? asArrays(a.color) : undefined,
+        tangents: a.tangent ? asArrays(a.tangent) : undefined,
+        uv1: a.uv1 ? asArrays(a.uv1) : undefined,
+        comb: a._owcomb ? asArrays(a._owcomb) : undefined,
       }
+      if (o.userData.openweldFur) n.fur = o.userData.openweldFur
       if (o.morphTargetInfluences?.length) {
         n.w = o.morphTargetInfluences.slice()
         const targets = Object.entries(o.morphTargetDictionary || {}).reduce((out, [name, i]) => {

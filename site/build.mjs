@@ -18,8 +18,14 @@ import * as icons from 'lucide'
 import { digest, manifest } from '../src/updates.js'
 
 const out = 'dist/pages'
-const meta = manifest(readFileSync('releases/openweld.json'), readFileSync('scripts/release-public.pem'))
-const zip = readFileSync('releases/OpenWeld-App.zip')
+const meta = manifest(
+  readFileSync('releases/desktop/openweld.json'),
+  readFileSync('scripts/release-public.pem'),
+)
+const expectedVersion = JSON.parse(readFileSync('package.json', 'utf8')).version
+if (meta.version !== expectedVersion)
+  throw Error('Website needs a signed OpenWeld ' + expectedVersion + ' package. Found ' + meta.version)
+const zip = readFileSync('releases/desktop/OpenWeld-App.zip')
 if (digest(zip) !== meta.sha256 || zip.length !== meta.bytes) throw Error('Release checksum mismatch')
 const files = unzipSync(zip)
 rmSync(out, { recursive: true, force: true })
@@ -41,12 +47,51 @@ for (const [file, name] of Object.entries({
 const doc = resonance()
 doc.production = arrange(doc, { action: 'compose', style: 'tides' })
 
-const editor = readFileSync(join(out, 'studio/index.html'), 'utf8')
-
-// The game exporter contains an HTML template with its own script tag.
-// Insert project data before the editor program and never inside its source.
-const split = editor.indexOf('<script>')
-if (split < 0) throw Error('Missing studio script')
+// All project pages reuse the same signed editor and sample bank. Cache the
+// large programs by content hash. The downloadable editor stays self-contained.
+const standalone = readFileSync(join(out, 'studio/index.html'), 'utf8')
+function asset(name, source) {
+  const file = name + '-' + digest(source).slice(0, 16) + '.js'
+  writeFileSync(join(out, 'studio', file), source)
+  return '<script src="__STUDIO__/' + file + '"></script>'
+}
+function extract(page, tag, render) {
+  const start = page.indexOf(tag)
+  const end = page.indexOf('</script>', start + tag.length)
+  if (start < 0 || end < 0) throw Error('Missing editor script ' + tag)
+  return page.slice(0, start) + render(page.slice(start + tag.length, end)) + page.slice(end + 9)
+}
+let head = standalone
+// Workers still use textContent when constructing their local Blob URLs.
+for (const id of ['ow-audio', 'ow-cad']) {
+  const tag = '<script type="application/octet-stream" id="' + id + '">'
+  head = extract(
+    head,
+    tag,
+    (source) =>
+      tag +
+      '</script>' +
+      asset(id, 'document.getElementById("' + id + '").textContent=' + JSON.stringify(source) + ';'),
+  )
+}
+head = extract(
+  head,
+  '<script id="openweld-recordings">',
+  (source) =>
+    '<script type="application/octet-stream" id="openweld-recordings"></script>' +
+    asset(
+      'recordings',
+      source +
+        '\ndocument.getElementById("openweld-recordings").textContent="globalThis.OpenWeldRecordings="+JSON.stringify(globalThis.OpenWeldRecordings)+";";',
+    ),
+)
+// Insert the scene before the editor program, outside its game exporter template.
+const editor = extract(head, '<script>', (source) => '<!--SCENE-->' + asset('editor', source))
+function studioPage(slug, tag = '') {
+  const prefix = slug === 'studio' ? '.' : '../'.repeat(slug.split('/').length) + 'studio'
+  return editor.replaceAll('__STUDIO__', prefix).replace('<!--SCENE-->', () => tag)
+}
+writeFileSync(join(out, 'studio/index.html'), studioPage('studio'))
 function embed(slug, scene, filename, studio = false) {
   validate(scene)
   const json = JSON.stringify(scene)
@@ -58,9 +103,7 @@ function embed(slug, scene, filename, studio = false) {
     packed +
     '</script>'
   mkdirSync(join(out, slug))
-  const page = editor.slice(0, split) + tag + editor.slice(split)
-  if (page.indexOf('id="bundledScene"') > page.indexOf('<script>') || !page.endsWith(editor.slice(split)))
-    throw Error('Invalid editor embedding for ' + slug)
+  const page = studioPage(slug, tag)
   writeFileSync(join(out, slug, 'index.html'), page)
   writeFileSync(join(out, slug, filename + '.openweld.json'), json + '\n')
 }
@@ -76,13 +119,30 @@ for (const [step, version] of stages().entries()) {
 const adventure = echoes()
 const player = await build({
   entryPoints: ['src/lab/player.js'],
+  // gameFile embeds only the instruments used by this expedition.
+  plugins: [
+    {
+      name: 'expedition-samples',
+      setup(ctx) {
+        ctx.onLoad({ filter: /[\\/]band[\\/]library\.js$/ }, () => ({
+          contents: 'export const library=globalThis.OpenWeldRecordings.library',
+        }))
+      },
+    },
+  ],
   bundle: true,
   minify: true,
   write: false,
   loader: { '.woff2': 'dataurl' },
 })
 mkdirSync(join(out, 'expedition'))
-writeFileSync(join(out, 'expedition', 'index.html'), gameFile(adventure, player.outputFiles[0].text))
+writeFileSync(
+  join(out, 'expedition', 'index.html'),
+  gameFile(adventure, player.outputFiles[0].text).replace(
+    '<title>',
+    '<link rel="icon" href="../media/favicon.svg"><title>',
+  ),
+)
 for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia })) {
   embed(slug, rescore(slug, make()), slug, true)
 }
@@ -185,7 +245,8 @@ for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     continue
   }
   if (!url.startsWith('./')) throw Error('Expected a project-relative path for ' + url)
-  const path = join(out, url.endsWith('/') ? url + 'index.html' : url)
+  const resource = url.split('?')[0]
+  const path = join(out, resource.endsWith('/') ? resource + 'index.html' : resource)
   if (!statSync(path).isFile() || !statSync(path).size) throw Error('Empty website asset ' + path)
 }
 console.log('Prepared OpenWeld ' + meta.version + ' in ' + out)

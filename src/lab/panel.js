@@ -1,5 +1,6 @@
 import { validate, applyOps } from '../engine.js'
 import { openFilm } from '../film.js'
+import { reviewFilm } from './direct.js'
 import { reviewCamera } from './review.js'
 import { motion } from './checks.js'
 import { match } from './match.js'
@@ -44,6 +45,15 @@ export function labPanel({ doc, modal, esc, dialog, saveFile, selected, commit, 
   const pages = {
     Review: () =>
       panel(
+        'Story and pacing',
+        'Review timing, dialogue and repeated angles. To propose new shots, mark shot sizes in Director → Cast. Applying coverage replaces camera keys.',
+        line(
+          button('film', 'Review edit'),
+          button('coverage', 'Plan shots'),
+          button('conversation', 'Draft from dialogue'),
+        ),
+      ) +
+      panel(
         'Shot visibility',
         'Check the line of sight to tracked subjects. Test alternate camera positions at nine moments in each shot.',
         line(
@@ -75,7 +85,7 @@ export function labPanel({ doc, modal, esc, dialog, saveFile, selected, commit, 
         'Procedural geometry',
         'Change the seed to grow a new variation. You can edit the resulting object or save its construction steps for another project.',
         line(
-          `<select id="world" aria-label="Generator">${opts(['Terrain', 'Coral', 'Tree', 'City', 'Forest', 'Shoal', 'Stone circle'])}</select><label>Seed <input id="seed" type="number" min="0" max="1000000" value="46"></label>`,
+          `<select id="world" aria-label="Generator">${opts(['Terrain', 'Coral', 'Tree', 'City', 'Forest', 'Shoal', 'Stone circle', 'Lit terrain'])}</select><label>Seed <input id="seed" type="number" min="0" max="1000000" value="46"></label>`,
           button('make', 'Add geometry', true),
           button('recipe', 'Export recipe'),
         ),
@@ -166,6 +176,13 @@ export function labPanel({ doc, modal, esc, dialog, saveFile, selected, commit, 
     const source = { type: 'arbor', height: 3, levels: 6, seed }
     const types = {
       Terrain: { type: 'terrain', relief: 1.8, size: [16, 16] },
+      'Lit terrain': {
+        type: 'terrain',
+        relief: 2.6,
+        size: [16, 16],
+        segments: 128,
+        lighting: { sun: [0.7, 0.26, -1], strength: 0.85, bounces: 2 },
+      },
       Tree: { ...source, fan: 1.2 },
       Coral: { ...source, fan: 0.18, spread: 1.13 },
       Forest: { type: 'scatter', count: 40, region: [14, 0, 14], source: { ...source, levels: 4 } },
@@ -191,7 +208,7 @@ export function labPanel({ doc, modal, esc, dialog, saveFile, selected, commit, 
         source: { type: 'box', size: [1, 0.55, 0.7] },
       },
     }
-    const colors = ['#7c9e8c', '#f45646', '#795131', '#7a97ad', '#367259', '#6fcfdc', '#9b8872']
+    const colors = ['#7c9e8c', '#f45646', '#795131', '#7a97ad', '#367259', '#6fcfdc', '#9b8872', '#95a48a']
     return [
       { op: 'material', id, props: { color: colors[$('world').selectedIndex], roughness: 0.54 } },
       { op: 'add', node: { kind: 'mesh', id, mat: id, geo: { ...types[kind], seed } } },
@@ -254,6 +271,31 @@ export function labPanel({ doc, modal, esc, dialog, saveFile, selected, commit, 
       applyOps(doc, ops)
       propose(ops, JSON.stringify(ops, null, 2))
     }
+    if (['film', 'coverage', 'conversation'].includes(id)) {
+      const r = reviewFilm(doc, { coverage: id !== 'film', fromDialogue: id === 'conversation' })
+      propose(
+        r.ops,
+        [
+          r.seconds + ' s · ' + r.shots.length + ' shots · ' + r.lines + ' lines · ' + r.beats + ' beats',
+          ...(id === 'conversation'
+            ? [
+                'Applying this draft replaces acting beats and camera keys. Review gestures and add story intent after applying.',
+              ]
+            : []),
+          ...r.notes,
+          ...r.shots.map(
+            (s) =>
+              s.time +
+              's · ' +
+              (s.subject ?? 'Free camera') +
+              ' · ' +
+              s.duration +
+              ' s' +
+              (s.focus ? ' · focus ' + s.focus : ''),
+          ),
+        ].join('\n'),
+      )
+    }
     if (id === 'scan') {
       const r = reviewCamera(doc, { repair: true })
       const n = r.entries.reduce((s, x) => s + x.blocked.length, 0)
@@ -280,7 +322,7 @@ export function labPanel({ doc, modal, esc, dialog, saveFile, selected, commit, 
     if (id === 'mix') {
       if (!doc.production) throw Error('Add a score first.')
       status('Rendering and measuring all channels…')
-      const url = URL.createObjectURL(new Blob([__AUDIO_SOURCE__], { type: 'text/javascript' }))
+      const url = URL.createObjectURL(new Blob([document.getElementById('openweld-recordings')?.textContent??'',__AUDIO_SOURCE__], { type: 'text/javascript' }))
       worker = new Worker(url)
       URL.revokeObjectURL(url)
       const r = await new Promise((ok, no) => {

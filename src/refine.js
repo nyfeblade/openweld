@@ -44,6 +44,10 @@ export function refine(
   if (!region && count * 4 ** levels > 4500000) throw Error('Refine a smaller panel or use fewer passes')
   const points = rows(g.attributes.position),
     uv = g.attributes.uv && rows(g.attributes.uv)
+  const channels = {}
+  for (const [attr, key] of [['owcomb','comb'],['color','colors'],['uv1','uv1']])
+    if (g.attributes[attr]) channels[key] = rows(g.attributes[attr])
+  const extra = Object.values(channels)
   const shapes = (g.morphAttributes.position || []).map((a, i) => ({
     name: a.name,
     delta: rows(a),
@@ -64,6 +68,7 @@ export function refine(
       let i = points.length
       points.push(mid(points[a], points[b]))
       if (uv) uv.push(mid(uv[a], uv[b]))
+      for (const channel of extra) channel.push(mid(channel[a],channel[b]))
       if (weights) weights.push(blend(weights[a], weights[b]))
       for (let s of shapes) s.delta.push(mid(s.delta[a], s.delta[b]))
       cache.set(key, i)
@@ -131,6 +136,7 @@ export function refine(
   node.geo = {
     type: 'mesh',
     vertices: points,
+    ...channels,
     indices: idx,
     ...(uv ? { uv } : {}),
     ...(shapes.length ? { shapes } : {}),

@@ -4,7 +4,7 @@ import { createHash, verify, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { unzipSync } from 'fflate'
 
-const origin = 'https://raw.githubusercontent.com/nyfeblade/openweld/main/releases/'
+const origin = 'https://raw.githubusercontent.com/nyfeblade/openweld/main/releases/desktop/'
 const versionPattern = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/
 export function newer(candidate, base) {
   if (![candidate, base].every((x) => typeof x === 'string' && versionPattern.test(x)))
@@ -39,7 +39,7 @@ export function manifest(envelope, key, required = runtimeFiles) {
     !versionPattern.test(data.version) ||
     !Number.isSafeInteger(data.bytes) ||
     data.bytes < 1 ||
-    data.bytes > 32 * 1024 * 1024 ||
+    data.bytes > 96 * 1024 * 1024 ||
     !required.every((k) => /^[0-9a-f]{64}$/.test(data.files?.[k]))
   )
     throw Error('Unsupported release manifest')
@@ -47,7 +47,7 @@ export function manifest(envelope, key, required = runtimeFiles) {
 }
 async function download(name, maxBytes) {
   const res = await fetch(origin + name, {
-    signal: AbortSignal.timeout(name.endsWith('.zip') ? 25000 : 4500),
+    signal: AbortSignal.timeout(name.endsWith('.zip') ? 120000 : 4500),
     redirect: 'error',
     cache: 'no-store',
   })
@@ -145,7 +145,8 @@ export function updater({
       throw Error('Incomplete or mismatched archive')
     const files = unzipSync(file, {
       filter: (f) =>
-        runtimeFiles.some((name) => 'OpenWeld-App/' + name === f.name) && f.originalSize <= 24 * 1024 * 1024,
+        runtimeFiles.some((name) => 'OpenWeld-App/' + name === f.name) &&
+        f.originalSize <= (f.name === 'OpenWeld-App/OpenWeld.html' ? 96 : 24) * 1024 * 1024,
     })
     const dest = path.join(root, data.version),
       tmp = fs.mkdtempSync(path.join(root, 'pending-'))

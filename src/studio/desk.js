@@ -1,3 +1,14 @@
+import { samplerPanel, printSettings } from './resample/panel.js'
+import { producerPanel } from './producer/panel.js'
+import { syllables } from './producer/voices.js'
+import { liveRoomControls } from './liveRoom.js'
+import { analyzer } from './spectrum.js'
+import { laneRanges } from './sequence.js'
+import { foleyPanel } from './foleyPanel.js'
+import { foleyModels } from './foley.js'
+import { envelope, drawRide } from './envelope.js'
+import { performanceDesk } from './live.js'
+import { finishPanel } from '../finish/panel.js'
 import {
   production,
   compile,
@@ -17,6 +28,7 @@ import {
 } from './plan.js'
 import { notePanel } from './notePanel.js'
 import { single } from './phrase.js'
+import { roles } from '../director.js'
 import { directionPanel } from './directionPanel.js'
 import { rackPanel } from './rackPanel.js'
 import { arrange } from './craft.js'
@@ -34,7 +46,10 @@ const shades = ['#a9c4ff', '#52d4bb', '#7bb8ff', '#c5a1ff', '#efa6cc', '#e8c461'
 const tabs = {
   Sound: 'AudioWaveform',
   Create: 'Piano',
+  Producer: 'Headphones',
+  Beat: 'Drum',
   Mixer: 'SlidersVertical',
+  Live: 'AudioLines',
   Director: 'Camera',
   Effects: 'Sparkles',
   Design: 'PenTool',
@@ -102,7 +117,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     history = [],
     future = [],
     dirty = false,
-    tab = p.mode === 'director' ? 'Director' : p.tracks.some((t) => t.cues.length) ? 'Sound' : 'Create',
+    tab =
+      p.mode === 'director'
+        ? 'Director'
+        : p.mixScenes?.length
+          ? 'Live'
+          : p.tracks.some((t) => t.cues.length)
+            ? 'Sound'
+            : 'Create',
     page = 'Source'
   let ti = 0,
     qi = 0,
@@ -128,6 +150,8 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     mic,
     recTimer,
     queued = false
+  let scope = false
+  const analyze = analyzer()
   const visual = () => doc.nodes.some((n) => n.kind === 'mesh') || p.effects.length || p.graphics.length
   const $ = (q) => dialog.querySelector(q),
     $$ = (q) => [...dialog.querySelectorAll(q)]
@@ -160,7 +184,11 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   const event = (a, b) => a?.find((x) => x.id === b?.id)
   const actual = () => event(plan.tracks[ti]?.cues, q())
   const tid = () => shades[ti % shades.length]
-  const workerURL = URL.createObjectURL(new Blob([__AUDIO_SOURCE__], { type: 'text/javascript' }))
+  const workerURL = URL.createObjectURL(
+    new Blob([document.getElementById('openweld-recordings')?.textContent ?? '', __AUDIO_SOURCE__], {
+      type: 'text/javascript',
+    }),
+  )
   const worker = new Worker(workerURL)
   URL.revokeObjectURL(workerURL)
   const jobs = new Map()
@@ -204,6 +232,36 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
  <input id="psFile" hidden type="file" accept="audio/*,.mid,.midi,.library">
  </div>`
   const root = $('#psRoot')
+  const live = performanceDesk({
+    root,
+    project: () => p,
+    request,
+    edit,
+    update: panel,
+    button,
+    esc,
+    status,
+    pause,
+    context,
+    atCursor,
+    idFor,
+    select: (i) => {
+      ti = i
+      qi = 0
+      tab = 'Sound'
+      page = 'Source'
+    },
+    seek,
+  })
+  const producer = producerPanel({root,documentState:()=>doc,context,pause,render:panel,active:()=>tab==='Producer',icon,esc,saveFile,
+    apply:chosen=>edit(()=>{
+      p=doc.production=structuredClone(chosen)
+      ti=qi=sec=0
+      tab='Sound'
+      page='Source'
+    },true)
+  })
+  if(producer.ready())tab='Producer'
   const sizeObserver = new ResizeObserver(() => director.layout(root))
   sizeObserver.observe(root)
   if (!dialog.open) dialog.showModal()
@@ -233,12 +291,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     bpm: scores.tides.bpm,
     transpose: 0,
     energy: 1,
+    grit: 0.79,
+    humanize: 1,
     swing: scores.tides.swing,
     form: scores.tides.form.join(' '),
   }
   function createPanel() {
     const used = p.tracks.some((t) => t.cues.length)
-    return `<div class="psHead">${icon('Piano')}<b>Compose music</b><span class="grow"></span>${button('writeScore', 'AudioLines', used ? 'Replace audio tracks' : 'Create tracks', 'primary')}</div>
+    return `<div class="psHead">${icon('Piano')}<b>Compose music</b><span class="grow"></span>${button('tab:Producer','Headphones','Producer','border')}${button('writeScore', 'AudioLines', used ? 'Replace audio tracks' : 'Create tracks', 'primary')}</div>
     <div class="psForm">
     ${select(
       'draft.style',
@@ -249,9 +309,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     ${field('draft.bpm', 'Tempo · BPM', draft.bpm, 30, 240, 1)}
     ${field('draft.transpose', 'Transpose · st', draft.transpose, -24, 24, 1)}
     ${slide('draft.energy', 'Energy', draft.energy, 0, 1.35)}
+    ${['quartet', 'trio'].includes(draft.style) ? slide('draft.grit', 'Grit · tape and touch', draft.grit, 0, 1) + slide('draft.humanize', 'Timing & touch', draft.humanize, 0, 2) : ''}
     ${field('draft.form', 'Sections · 4 bars each', draft.form, null, null, 1, 'psWide')}
     ${slide('draft.swing', 'Swing', draft.swing, 0, 0.6)}<small>${num((draft.form.trim().split(/\s+/).length * 960) / draft.bpm)} s · 4 / 4</small>
-    </div><div class="psHead" style="margin-top:24px;margin-bottom:7px">${icon('Waves')}<b>Add sound at playhead</b></div>
+    </div><div class="psHead" style="margin-top:24px;margin-bottom:7px">${icon('Footprints')}<b>Foley at playhead</b></div>
+    <div class="psRecipes">${Object.entries(foleyModels)
+      .map(([id, d]) => button('foley:' + id, 'Plus', esc(d.name), 'border'))
+      .join('')}</div>
+    <div class="psHead" style="margin-top:24px;margin-bottom:7px">${icon('Waves')}<b>Add sound at playhead</b></div>
     <div class="psRecipes">${Object.entries(designs)
       .map(([id, d]) => button('design:' + id, 'Plus', esc(d.name), 'border'))
       .join('')}</div>`
@@ -262,6 +327,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     toggle,
     stats,
     project: () => p,
+    esc,
     nodes: nodeList,
     seek: (v) => {
       pause()
@@ -292,7 +358,17 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       timeline()
     },
   })
+  const acoustics = foleyPanel({ ...controls, toggle, q, p: () => p })
   const rack = rackPanel({ ...controls, track: u })
+  function spaceControls(target, group, labels) {
+    return Object.entries(labels)
+      .map(([k, label]) => {
+        const [low, high, def, step] = liveRoomControls[k]
+        const fallback = k === 'send' ? 0 : def
+        return slide(group + '.' + k, label, target?.[k] ?? fallback, low, high, step)
+      })
+      .join('')
+  }
   function soundPanel() {
     const t = u(),
       a = q()
@@ -307,23 +383,37 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         `<div class="psForm">
    ${field('p.seconds', 'Duration · s', p.seconds, 2, 180)}${field('p.bpm', 'Tempo · BPM', p.bpm, 30, 240, 1)}
    ${field('p.seed', 'Variation seed', p.seed, 0, 4294967295, 1)}${toggle('p.loop', 'Smooth loop seam', p.loop)}
-   ${slide('p.master', 'Gain · dB', p.master, -36, 12, 0.1)}${slide('p.ceiling', 'Ceiling · dB', p.ceiling, -12, 0, 0.1)}${slide('p.room', 'Room size', p.room, 0, 1)}
+   ${slide('p.master', 'Gain · dB', p.master, -36, 12, 0.1)}${slide('p.ceiling', 'Ceiling · dB', p.ceiling, -12, 0, 0.1)}${slide('p.room', 'Room size', p.room, 0, 1)}${slide('p.glue', 'Bus compression', p.glue ?? 0, 0, 1)}
+   ${slide('p.saturation', 'Soft clip drive', p.saturation ?? 0, 0, 1)}${toggle('p.truePeak', '4× true peak limiter', p.truePeak)}
+   <b class="psWide">Recording room</b>
+   ${slide('p.spill', 'Mic spill', p.spill ?? 0, 0, 1)}
+   ${spaceControls(p.liveRoom, 'liveRoom', { size: 'Room scale', decay: 'Decay · seconds', predelay: 'Pre-delay · ms', damping: 'Absorption', width: 'Stereo spread', lowCut: 'Low cut · Hz', balance: 'Early to late reflections' })}
+   ${slide('p.duckDb', 'Music ducking · dB', p.duckDb ?? 0, 0, 18, 0.1)}
+   ${toggle('p.levelVoice', 'Match dialogue takes', p.levelVoice)}
    ${select(
      'p.clip',
      'Animation',
      doc.clips.map((c) => [c.name, c.name]),
      p.clip,
    )}
+   ${field('p.soundstage', 'Soundstage · listener and boxes (JSON)', p.soundstage ? JSON.stringify(p.soundstage) : '', null, null, 1, 'psWide')}
+   ${button('stage', 'Waves', p.soundstage ? 'Remove stage' : 'Add moving listener', 'border')}
    </div><div class="psSummary">${masterReadout()}</div>`
       )
     if (page === 'Channel')
       return (
         out +
         `<div class="psForm">${field('t.name', 'Track name', t.name, null, null, 1, 'psWide')}
+   ${select('t.role', 'Mix role', roles, t.role ?? 'normal')}
    ${slide('t.gain', 'Gain · dB', t.gain, -60, 12, 0.1)}${slide('t.pan', 'Pan', t.pan, -1, 1)}
    ${slide('t.low', 'Low · dB', t.low, -18, 18, 0.1)}${slide('t.high', 'High · dB', t.high, -18, 18, 0.1)}
    ${slide('t.comp', 'Compression', t.comp, 0, 1)}${slide('t.send', 'Room send', t.send, 0, 1)}
    ${slide('t.echo', 'Stereo echo', t.echo ?? 0, 0, 0.8)}${field('t.delayBeats', 'Delay · beats', t.delayBeats ?? 0.75, 0.0625, 4, 0.0625)}${slide('t.duck', 'Beat ducking', t.duck ?? 0, 0, 1)}
+   <b class="psWide">Studio microphones</b>
+   ${spaceControls(t.mic, 'mic', { send: 'Live room send', position: 'Left to right', depth: 'Front to back' })}
+   ${t.cues.some((c) => c.kind === 'grand') ? slide('t.resonance', 'String resonance', t.resonance ?? 0, 0, 1) : ''}${slide('t.tape', 'Tape drive', t.tape ?? 0, 0, 1)}${slide('t.texture', 'Performance noise', t.texture ?? 1, 0, 2)}
+   ${select('key.track', 'Sidechain input', [['', 'Off'], ...p.tracks.filter((v) => v !== t).map((v) => [v.id, v.name])], t.keyInput?.track ?? '', 'psWide')}
+   ${t.keyInput ? slide('key.depth', 'Duck amount', t.keyInput.depth ?? 0.55, 0, 1) + field('key.attack', 'Attack · ms', t.keyInput.attack ?? 2, 0.1, 200, 0.1) + field('key.release', 'Release · ms', t.keyInput.release ?? 110, 5, 2000, 1) : ''}
    ${field('t.automation', 'Gain automation · [seconds, dB]', JSON.stringify(t.automation ?? []), null, null, 1, 'psWide')}
    ${button('point', 'DiamondPlus', 'Add point')}${button('deletetrack', 'Trash2', 'Delete track')}
    </div>`
@@ -338,6 +428,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       track.cues.filter((q) => q.kind === 'sample').map((q) => track.name + ' / ' + q.id),
     )
     const music = melodic.includes(a.kind)
+    if (a.kind === 'foley' || a.kind === 'sample') out += acoustics.panel()
     out += `<div class="psForm">${select('cue', 'Cue', listCues(), qi, 'psWide')}
    ${select(
      'q.kind',
@@ -347,9 +438,35 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    )}
    ${music ? field('q.beats', 'Beats per step', a.beats ?? 1, 0.125, 32, 0.125) : select('q.material', 'Material', surfaces, a.material ?? 'auto')}
    ${timeControls(a, 'q')}
+   ${a.kind === 'vocal' ? select('q.syllable','Vowel',syllables,a.syllable??'ah')+select('q.target','End vowel',syllables,a.target??a.syllable??'ah')+slide('q.breath','Air',a.breath??.16,0,1)+slide('q.vibrato','Vibrato',a.vibrato??.45,0,1)+slide('q.bend','Entry · cents',a.bend??-23,-240,240,1)+slide('q.glide','Glide · seconds',a.glide??.088,0,1,.001):''}
+   ${a.kind === 'wire' ? slide('q.pick','Pick position',a.pick??.22,.05,.95)+slide('q.damping','Damping',a.damping??.34,0,1):''}
+   ${a.kind === 'grand' ? slide('q.pedal', 'Sustain after key-off · s', a.pedal ?? 0, 0, 12) + toggle('q.pedalDown', 'Pedal down noise', a.pedalDown) + toggle('q.pedalUp', 'Pedal up noise', a.pedalUp) : ''}
+   ${a.kind === 'solo' ? select('q.art', 'Tenor articulation', [['', 'Automatic'], ...['tongue', 'accent', 'slur', 'ghost', 'fall'].map((v) => [v, v])], a.art ?? '') + slide('q.bend', 'Entry · cents', a.bend ?? 0, -200, 200) + slide('q.glide', 'Scoop · seconds', a.glide ?? 0.08, 0, 0.35) : ''}
+   ${a.kind === 'upright' ? select('q.art', 'Articulation', ['pluck', 'mute', 'ghost', 'release', 'noise'], a.art ?? 'pluck') + slide('q.bend', 'Approach · cents', a.bend ?? 0, -300, 300, 1) + slide('q.glide', 'Slide · seconds', a.glide ?? 0.047, 0, 1, 0.001) : ''}
+   ${t.role === 'dialogue' ? field('q.caption', 'Caption', a.caption ?? '', null, null, 1, 'psWide') : ''}
    ${slide('q.velocity', 'Velocity', a.velocity ?? 0.8, 0, 2)}${slide('q.pitch', 'Pitch · st', a.pitch ?? 0, -36, 36, 1)}${slide('q.pan', 'Pan', a.pan ?? 0, -1, 1)}${toggle('q.repeat', 'Repeat', a.repeat)}
-   ${music ? field('q.notes', 'MIDI notes · 0 for rest', (a.notes ?? [62, 69, 65, 69]).join(' '), null, null, 1, 'psWide') + toggle('q.fit', 'Fill session', a.fit) + button(single(a) ? 'roll:enter' : 'piano', 'Piano', single(a) ? 'Piano roll' : 'Step editor', 'border') : field('q.interval', 'Repeat every · s', a.interval ?? a.duration, 0.025, 60, 0.001) + field('q.distance', 'Distance', a.distance ?? 0, 0, 100) + slide('q.occlusion', 'Occlusion', a.occlusion ?? 0, 0, 1) + button('copycue', 'Copy', 'Duplicate')}
+   ${music ? field('q.notes', 'MIDI notes · 0 for rest', (a.notes ?? [62, 69, 65, 69]).join(' '), null, null, 1, 'psWide') + toggle('q.fit', 'Fill session', a.fit) + button(single(a) ? 'roll:enter' : 'piano', 'Piano', single(a) ? 'Piano roll' : 'Step editor', 'border') : field('q.interval', 'Repeat every · s', a.interval ?? a.duration, 0.025, 60, 0.001) + (a.path || a.follow ? '' : field('q.distance', 'Distance', a.distance ?? 0, 0, 100)) + slide('q.occlusion', 'Occlusion', a.occlusion ?? 0, 0, 1) + button('copycue', 'Copy', 'Duplicate')}
    </div>
+   ${
+     music
+       ? `<details class="psDetails"><summary>Step automation · ${Object.keys(a.locks ?? {}).length} lanes</summary>
+       <p>Enter a single value or a repeating list. Timing and gate use fractions of a step. Clear the field to restore automatic behavior.</p>
+       <div class="psForm">${stepLanes(a.kind)
+         .map((name) =>
+           field(
+             'laneText.' + name,
+             title(name) + ' · ' + laneRanges[name].join(' to '),
+             [a.locks?.[name] ?? ''].flat().join(' '),
+             null,
+             null,
+             1,
+             'psWide',
+           ),
+         )
+         .join('')}</div>
+       </details>`
+       : ''
+   }
    ${
      music && (sources.length || t.zones?.length)
        ? `<details class="psDetails"><summary>Sample instrument · ${t.zones?.length || 0} zones</summary>
@@ -372,6 +489,39 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   }
   function empty(label, body, action, btn) {
     return `<div class="psEmpty"><strong>${label}</strong><span>${body}</span>${button(action, 'Plus', btn, 'border')}</div>`
+  }
+  let lane = 'velocity'
+  function stepLanes(kind) {
+    const names = ['velocity', 'timing', 'gate']
+    if (['acid', 'supersaw'].includes(kind)) names.push('cutoff', 'slide')
+    if (['acid', 'breakkit'].includes(kind)) names.push('accent')
+    if (kind === 'acid') names.push('resonance')
+    return names
+  }
+  function stepValues(a, lane, length) {
+    const defaults = { velocity: 1, timing: 0, gate: 1, cutoff: 0.55, resonance: 0.77, slide: 0, accent: 0.5 }
+    const values = a.locks?.[lane] ?? defaults[lane]
+    return Array.from({ length }, (_, i) => (Array.isArray(values) ? values[i % values.length] : values))
+  }
+  function laneEditor(a, notes) {
+    const menu = stepLanes(a.kind)
+    if (!menu.includes(lane)) lane = 'velocity'
+    const [lo, hi] = laneRanges[lane],
+      values = stepValues(a, lane, notes.length)
+    const bars = values
+      .map(
+        (v, i) => `<label class="psLevel ${notes[i] ? '' : 'rest'}">
+      <output>${num(v, 2)}</output><input aria-label="${lane} step ${i + 1}" data-field="lock.${i}" type="range" step="0.01" min="${lo}" max="${hi}" value="${v}" style="--fill:${((v - lo) / (hi - lo)) * 100}%"><small>${i + 1}</small></label>`,
+      )
+      .join('')
+    return `<div class="psHead">${select(
+      'lane',
+      'Step lane',
+      menu.map((name) => [name, title(name)]),
+      lane,
+    )}
+    <span class="grow"></span>${button('resetLane', 'Undo2', 'Clear lane', 'border')}</div>
+    <div class="psLevels">${bars}</div>`
   }
   function piano() {
     const a = q(),
@@ -396,7 +546,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           )
           .join('')
     }
-    return html + '</div>'
+    return html + '</div>' + laneEditor(a, notes)
   }
   function mixer() {
     return (
@@ -496,13 +646,26 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
    <div class="psSummary">${masterReadout()}</div>${r.issues.map((x) => '<p class="psError">' + esc(x) + '</p>').join('')}`
   }
   function panel() {
+    root.classList.toggle('owMix', tab === 'Live')
+    if (tab !== 'Live') root.classList.remove('owDrawing')
+    producer.changed()
+    root.classList.toggle('owProducer',tab==='Producer')
+    root.classList.toggle('owWide', tab === 'Live' || tab === 'Beat' || tab==='Producer')
     const scroll = $('#psPanel').scrollTop
     $('#psPanel').style.setProperty('--ink', tid())
     $('#psPanel').innerHTML = {
       Sound: soundPanel,
       Director: director.panel,
-      Create: createPanel,
+      Create: () =>
+        '<div id="psSampler">' + samplerPanel(p, button, options) + '</div>' +
+        createPanel() +
+        '<div class="psHead">' +
+        button('live:demo', 'AudioLines', 'Load Slipstream in Live', 'border') +
+        '</div>',
+      Producer: producer.view,
       Mixer: mixer,
+      Live: live.manager,
+      Beat: live.beat,
       Library: library,
       Effects: () => visuals(true),
       Design: () => visuals(false),
@@ -511,7 +674,9 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       Roll: roll.page,
     }[tab]()
     $('#psPanel').scrollTop = tab === 'Roll' ? 0 : scroll
+    if(tab==='Producer')producer.mount()
     if (tab === 'Roll') roll.mount()
+    if (tab === 'Sound') acoustics.mount(root)
     for (const el of $$('.psNavTabs button'))
       el.classList.toggle(
         'active',
@@ -549,9 +714,9 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           return `<div class="psStrip ${ti === i && qi === j ? 'picked' : ''}" title="${esc(q.kind + ' · ' + (q.node || '') + ' ' + num(c.time, 3) + ' s')}" data-strip="${i}:${j}" style="left:${(100 * start) / p.seconds}%;width:${percent}%">${percent > 11 ? '<span>' + esc(title(q.kind) + (q.repeat ? '  ↻' : '')) + '</span>' : ''}</div>`
         })
         .join('')
-      rows += `<div class="psLane ${i === ti ? 'psChosen' : ''} ${t.mute || (solo && !t.solo) ? 'psMuted' : ''}" style="--ink:${color}">
+      rows += `<div class="psLane ${t.ride?.length ? 'owTake' : ''} ${i === ti ? 'psChosen' : ''} ${t.mute || (solo && !t.solo) ? 'psMuted' : ''}" style="--ink:${color}">
      <div><button class="psName" data-action="channel:${i}">${icon(icons[t.cues[0]?.kind] ?? 'AudioLines')}<span>${esc(t.name)}</span></button>${buttons(t, i)}<output>${num(t.gain)} dB</output></div>
-     <div data-seek class="${pitched ? 'psScore' : ''}" data-row="${i}">${strips}<canvas width="2240" height="80" data-wave="${i}"></canvas></div></div>`
+     <div data-seek class="${pitched ? 'psScore' : ''}" data-row="${i}">${strips}${envelope(t, p.seconds)}<canvas width="2240" height="80" data-wave="${i}"></canvas></div></div>`
     }
     for (const [key, items, color] of [
       ['Effects', plan.effects, '#a7bada'],
@@ -565,8 +730,10 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     $('#psRoll').scrollTop = sc
     drawWaves()
     $('#psBpm').value = p.bpm
+    const cueCount = plan.tracks.reduce((n, t) => n + t.cues.length, 0)
     $('#psCount').textContent =
-      p.tracks.length + ' tracks   ·   ' + plan.tracks.reduce((n, t) => n + t.cues.length, 0) + ' cues'
+      p.tracks.length + (p.tracks.length === 1 ? ' track' : ' tracks') + '   ·   ' +
+      cueCount + (cueCount === 1 ? ' cue' : ' cues')
     $('#psEnd').textContent = '/ ' + timecode(p.seconds)
     $('#psCaption').innerHTML = `<span>${esc(doc.name)}</span>${
       visual()
@@ -579,7 +746,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
             p.mode,
           )
         : '<small>MASTER OUTPUT</small>'
-    }`
+    }${visual() ? button('scope', 'AudioLines', scope ? 'Scene' : 'Spectrum', 'border') : ''}`
     $('[data-action=loop]').classList.toggle('on', loop)
     $('[data-action=snap]').classList.toggle('on', snap)
     $('[data-action=undo]').disabled = !history.length
@@ -609,20 +776,21 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     if (!data) return
     const mid = Math.round(sec * rate),
       target = clamp(mid, 0, Math.max(0, data.length / 2 - 2000))
+    analyze(g, data, target, rate, p.bpm, sec)
     for (let channel = 0; channel < 2; channel++) {
-      const cy = h * (channel ? 0.69 : 0.31),
+      const cy = h * (channel ? 0.884 : 0.713),
         color = channel ? '#9bbcff' : '#6adecc'
       g.strokeStyle = color
       g.lineWidth = 2
       g.beginPath()
       for (let i = 0; i < w; i++) {
         const v = data[(target + i) * 2 + channel] ?? 0
-        g.lineTo(i, cy - v * h * 0.4)
+        g.lineTo(48 + i * 0.904, cy - v * h * 0.096)
       }
       g.stroke()
       g.fillStyle = color
       g.font = '18px Mono'
-      g.fillText(channel ? 'RIGHT' : 'LEFT', 22, cy - 75)
+      g.fillText(channel ? 'R' : 'L', 16, cy + 5)
     }
   }
   function meters() {
@@ -675,6 +843,8 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     $('[data-action=play]').innerHTML = icon(playing || queued ? 'Pause' : 'Play')
   }
   function pause() {
+    producer.stop()
+    live.stop()
     queued = false
     playing = false
     cancelAnimationFrame(raf)
@@ -694,6 +864,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     return ctx
   }
   function play() {
+    producer.stop()
     context()
     if (playing || queued) {
       pause()
@@ -736,7 +907,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     film?.close()
     film = null
     const area = $('#psScreen')
-    if (!visual()) {
+    if (!visual() || scope) {
       area.innerHTML = '<canvas width="960" height="540" id="psScope"></canvas>'
       monitor()
       return
@@ -804,7 +975,10 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     timeline()
     panel()
     if (redraw) updateScreen()
-    else film?.setShots(p.shots)
+    else {
+      film?.setShots(p.shots)
+      film?.setPerformance(plan, mix)
+    }
     if (mix) remix()
     else draw()
   }
@@ -844,6 +1018,42 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     panel()
   }
   function change(key, value) {
+    if (key === 'lane') {
+      lane = value
+      panel()
+      return
+    }
+    if (key.startsWith('lock.')) {
+      const x = $('.psLevels').scrollLeft
+      edit(() => {
+        const values = stepValues(q(), lane, q().notes?.length ?? 4)
+        values[Number(key.slice(5))] = value
+        ;(q().locks ??= {})[lane] = values
+      })
+      $('.psLevels').scrollLeft = x
+      return
+    }
+    if (key.startsWith('laneText.'))
+      return edit(() => {
+        const name = key.split('.')[1]
+        if (!value.trim()) {
+          if (q().locks) delete q().locks[name]
+          return
+        }
+        ;(q().locks ??= {})[name] = value.trim().split(/[ ,]+/).map(Number)
+      })
+    if (key.startsWith('mic.') || key.startsWith('liveRoom.'))
+      return edit(() => {
+        const [group, k] = key.split('.')
+        const obj = group === 'mic' ? u() : p
+        ;(obj[group] ??= {})[k] = value
+      })
+    if (key.startsWith('key.'))
+      return edit(() => {
+        if (key === 'key.track' && !value) delete u().keyInput
+        else (u().keyInput ??= {})[key.slice(4)] = value
+      })
+    if (key.startsWith('ac.')) return acoustics.change(key.slice(3), value)
     if (key.startsWith('roll.')) return roll.change(key.slice(5), value)
     if (key.startsWith('dir.')) return director.change(key.slice(4), value)
     if (key === 'insert' || key.startsWith('rack.')) return rack.change(key, value)
@@ -894,13 +1104,29 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         const obj = kind.startsWith('ch')
           ? p.tracks[+kind.slice(2)]
           : { t: u(), q: q(), p, fx: p.effects[efi], g: p.graphics[gi] }[kind]
+        if (prop === 'soundstage') {
+          if (!value.trim()) {
+            delete p.soundstage
+            return
+          }
+          value = JSON.parse(value)
+        }
         if (prop === 'notes') value = value.trim().split(/[ ,]+/).map(Number)
         if (prop === 'automation' || prop === 'layers') value = JSON.parse(value || '[]')
         if (key === 'p.mode' && value !== 'director') p.clip = filmClip(doc, value).name
         if (key === 'p.clip' && p.mode !== 'director')
           p.mode = doc.clips.find((c) => c.name === value)?.assembly ? 'assembly' : 'orbit'
+        if (key === 'q.kind' && obj.kind !== value)
+          for (const k of ['art', 'pedalDown', 'pedalUp', 'pedal', 'bend', 'glide', 'cents','target','syllable','vibrato','breath','pick','damping']) delete obj[k]
         if (key === 'q.kind' && melodic.includes(value) && melodic.includes(obj.kind)) {
           obj.kind = value
+          return
+        }
+        if (key === 'q.kind')
+          for (const name of ['art', 'bend', 'glide', 'pedal', 'pedalUp', 'pedalDown', 'cents'])
+            delete obj[name]
+        if (key === 'q.art' && !value) {
+          delete obj.art
           return
         }
         if (key === 'q.kind' && melodic.includes(value)) {
@@ -908,14 +1134,22 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           obj.repeat = true
           obj.fit = true
           obj.beats = 1
-          obj.notes = ['drums', 'kit'].includes(value)
-            ? [36, 72, 57, 72, 36, 36, 57, 72]
-            : [62, 69, 65, 69, 60, 65, 64, 57]
+          obj.notes = ['studioKit', 'breakkit'].includes(value)
+            ? [36, 42, 38, 46, 36, 36, 38, 42]
+            : ['drums', 'kit'].includes(value)
+              ? [36, 72, 57, 72, 36, 36, 57, 72]
+              : [62, 69, 65, 69, 60, 65, 64, 57]
         } else if (key === 'q.kind') {
+          delete obj.locks
           obj.fit = false
           obj.duration = 0.55
           obj.repeat = false
         }
+        if (key === 'q.kind' && value === 'foley') {
+          obj.foley ??= 'strike'
+          obj.duration = foleyModels[obj.foley].duration
+        }
+        if (key === 'q.node' && !value) delete obj.follow
         if (key === 'q.duration') obj.fit = false
         if (key === 'fx.kind') {
           const cloud = value === 'smoke' || value === 'flame'
@@ -952,13 +1186,18 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     area.hidden = !area.hidden
     area.innerHTML = [
       ['wav', 'Stereo WAV'],
+      ['mp3','Stereo MP3 · 320 kbps'],
       ['stem', 'Selected track'],
       ['cue', 'Selected sound'],
       ['zip', 'All stems · ZIP'],
+      ...(p.tracks.some((t) => t.cues.some((c) => c.kind === 'foley'))
+        ? [['foleyBank', 'Game Foley · ZIP']]
+        : []),
       ['variants', '12 variations · ZIP'],
       ['mid', 'MIDI sequence'],
       ...(visual()
         ? [
+            ['finish', 'Finish film…'],
             ['mp4', '1080p video'],
             ['4k', '4K video'],
           ]
@@ -975,6 +1214,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     if (rendering) return
     pause()
     const name = doc.name.replace(/[^A-Za-z0-9_-]+/g, '-')
+    if (kind === 'finish') return finishPanel({ doc, esc, saveFile })
     if (kind === 'json') return saveFile(name + '.openweld.json', JSON.stringify(doc), 'application/json')
     if (kind === 'library') return saveFile(name + '.library', libraryJSON(p), 'application/json')
     if (kind === 'svg') return saveFile(name + '.svg', vectorFrame(plan, sec), 'image/svg+xml')
@@ -982,7 +1222,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     if (kind === 'report')
       return saveFile(name + '-check.json', JSON.stringify(checks(), null, 2), 'application/json')
     const video = ['mp4', '4k'].includes(kind),
-      zip = ['zip', 'variants'].includes(kind)
+      zip = ['zip', 'foleyBank', 'variants'].includes(kind)
     let master
     if (['cue', 'variants', 'stem'].includes(kind) && !u()) throw Error('Select a track first')
     if (['cue', 'variants'].includes(kind) && !q()) throw Error('Choose a sound first')
@@ -993,7 +1233,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       if (video) {
         master = await openFilm(doc, {
           sound: 'studio',
-          fps: 30,
+          fps: p.grade?.cinema ? 24 : 30,
           width: kind === '4k' ? 3840 : 1920,
           height: kind === '4k' ? 2160 : 1080,
         })
@@ -1004,17 +1244,19 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
         if (!closed) saveFile(name + '-' + p.mode + '.mp4', movie, 'video/mp4')
       } else {
         const opts =
-          kind === 'stem'
-            ? { stem: u().id }
-            : ['cue', 'variants'].includes(kind)
-              ? { stem: u().id, cue: q().id, variants: kind === 'variants' ? 12 : 0 }
-              : {}
-        const res = await request(zip ? 'zip' : 'wav', opts)
+          kind === 'foleyBank'
+            ? { foleyBank: true }
+            : kind === 'stem'
+              ? { stem: u().id }
+              : ['cue', 'variants'].includes(kind)
+                ? { stem: u().id, cue: q().id, variants: kind === 'variants' ? 12 : 0 }
+                : {}
+        const res = await request(zip ? 'zip' : kind==='mp3'?'mp3':'wav', opts)
         if (!closed)
           saveFile(
-            [name, opts.stem, opts.cue, zip ? kind : ''].filter(Boolean).join('-') + (zip ? '.zip' : '.wav'),
+            [name, opts.stem, opts.cue, zip ? kind : ''].filter(Boolean).join('-') + (zip ? '.zip' : kind==='mp3'?'.mp3':'.wav'),
             res.bytes,
-            zip ? 'application/zip' : 'audio/wav',
+            zip ? 'application/zip' : kind==='mp3'?'audio/mpeg':'audio/wav',
           )
       }
       status('Exported ' + kind)
@@ -1081,9 +1323,65 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     $('[data-action=record]').classList.add('mute')
     status('Recording… Click the microphone to finish')
   }
-  async function action(data) {
+  async function action(data, shift = false) {
     const [a, b, c] = data.split(':'),
       i = Number(b)
+    if (rendering) return
+    if (live.recording() && !['live:finish', 'live:jam'].includes(data) && !data.startsWith('live:scene:')) {
+      if (a === 'stop' || a === 'play') return live.finish()
+      status('Keep or cancel the take first.', true)
+      return
+    }
+    if (a === 'resample') {
+      const song = b === 'power'
+      if (song && p.tracks.some(t => t.cues.length) &&
+          !window.confirm('Replace the audio tracks with Cut the Power? You can undo this edit.')) return
+      const recipe = song ? { kind: 'power' } : printSettings(root, atCursor())
+      pause()
+      const original = doc
+      rendering = true
+      root.classList.add('psBusy')
+      status(song ? 'Building the drum break, synths and vocals…' : 'Printing a sampler track…')
+      try {
+        const { next } = await request('resample', { doc, recipe, replace: song })
+        if (closed || doc !== original) return
+        edit(() => {
+          p = doc.production = next
+          ti = song ? 0 : p.tracks.length - 1
+          qi = 0
+          sec = recipe.start ?? 0
+          tab = 'Sound'
+          page = 'Source'
+        }, true)
+      } finally {
+        rendering = false
+        root.classList.remove('psBusy')
+      }
+      return
+    }
+    if(a==='producer')return producer.action(b,c)
+    if(data==='tab:Producer')pause()
+    if (data === 'live:draw') {
+      pause()
+      root.classList.toggle('owDrawing')
+      panel()
+      return
+    }
+    if (data === 'live:demo') {
+      if (
+        p.tracks.some((t) => t.cues.length) &&
+        !window.confirm('Replace audio tracks with Slipstream? You can undo this edit.')
+      )
+        return
+      edit(() => {
+        p = doc.production = arrange(doc, { action: 'compose', style: 'sundive', replace: true })
+        ti = qi = sec = 0
+        tab = 'Live'
+      }, true)
+      return
+    }
+    if (a === 'live' || a === 'beat') return live.action(a, b, c, shift)
+    if (live.active() || (a === 'tab' && ['Live', 'Beat'].includes(b))) pause()
     if (a === 'sampler') {
       edit(() => {
         const t = u()
@@ -1131,7 +1429,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       return director.action(b, c)
     }
     if (a === 'rack') return rack.action(b, +c)
-    if (a === 'writeScore' || a === 'design') {
+    if (a === 'writeScore' || a === 'design' || a === 'foley') {
       const score = a === 'writeScore'
       if (
         score &&
@@ -1142,15 +1440,36 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       edit(() => {
         const options = score
           ? { ...draft, action: 'compose', replace: true, form: draft.form.trim().split(/[ ,]+/) }
-          : { action: 'design', effects: [{ preset: b, time: atCursor() }] }
+          : { action: 'design', effects: [{ [a === 'foley' ? 'foley' : 'preset']: b, time: atCursor() }] }
         p = doc.production = arrange(doc, options)
         ti = score ? 0 : p.tracks.length - 1
         qi = 0
-        if (score) sec = 0
+        if (score) {
+          sec = 0
+          scope = true
+        }
         tab = 'Sound'
         page = 'Source'
       }, true)
       $('#psPanel').scrollTop = 0
+      return
+    }
+    if (a === 'stage')
+      return edit(() => {
+        if (p.soundstage) delete p.soundstage
+        else
+          p.soundstage = {
+            listener: [
+              [0, -3, 1, 0, 0],
+              [p.seconds, 3, 1, 0, 0],
+            ],
+            boxes: [{ min: [-12, -0.6, -12], max: [12, 0, 12], material: 'concrete' }],
+          }
+      })
+    if (a === 'scope') {
+      scope = !scope
+      timeline()
+      await updateScreen()
       return
     }
     if (a === 'play') {
@@ -1224,6 +1543,7 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       })
     if (a === 'deletetrack')
       return edit(() => {
+        for (const t of p.tracks) if (t.keyInput?.track === u().id) delete t.keyInput
         p.tracks.splice(ti, 1)
       })
     if (a === 'point')
@@ -1253,6 +1573,10 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
           copy.time = Math.min(p.seconds - 0.02, copy.time + x.duration)
         u().cues.push(copy)
         qi = u().cues.length - 1
+      })
+    if (a === 'resetLane')
+      return edit(() => {
+        if (q().locks) delete q().locks[lane]
       })
     if (a === 'note' || a === 'transpose' || a === 'step')
       return edit(() => {
@@ -1351,7 +1675,22 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   root.onpointerdown = (e) => {
     const lane = e.target.closest('[data-seek]')
     if (!e.target.closest('#psExports,[data-action=exports]')) $('#psExports').hidden = true
-    if (!lane || rendering || e.target.closest('[data-action]')) return
+    if (
+      lane?.dataset.row != null &&
+      root.classList.contains('owDrawing') &&
+      !rendering &&
+      !live.recording()
+    ) {
+      pause()
+      const i = +lane.dataset.row
+      return drawRide(e, lane, p.tracks, p.seconds, (points) =>
+        edit(() => {
+          if (points) p.tracks[i].ride = points
+          else delete p.tracks[i].ride
+        }),
+      )
+    }
+    if (live.recording() || !lane || rendering || e.target.closest('[data-action]')) return
     const rect = lane.getBoundingClientRect(),
       start = e.clientX,
       strip = e.target.closest('[data-strip]'),
@@ -1403,18 +1742,31 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
     const b = e.target.closest('[data-action]')
     if (!b) return
     if (b.dataset.action !== 'exports') $('#psExports').hidden = true
-    action(b.dataset.action).catch((e) => status(e.message, true))
+    action(b.dataset.action, e.shiftKey).catch((e) => status(e.message, true))
   }
   root.oninput = (e) => {
     const a = e.target
+    if(a.dataset.knob)a.closest('label').querySelector('output').textContent=a.value
+    live.input(a)
     if (a.type === 'range') {
       a.style.setProperty('--fill', (100 * (+a.value - a.min)) / (a.max - a.min) + '%')
-      const out = a.closest('.psSlide,.psMixer>div')?.querySelector('output')
+      const out = a.closest('.psSlide,.psLevel,.psMixer>div')?.querySelector('output')
       if (out) out.textContent = a.value
     }
   }
   root.onchange = async (e) => {
     const el = e.target
+    if (live.recording() && el.dataset.field) {
+      el.value = p.bpm
+      return
+    }
+    if (el.dataset.print) {
+      if (['kind','source'].includes(el.dataset.print))
+        $('#psSampler').innerHTML = samplerPanel(p, button, options,
+          $('[data-print=kind]').value, el.dataset.print === 'source' ? el.value : '')
+      return
+    }
+    if(el.closest('.prLayout'))return producer.change(el)
     if (el.id === 'psFile') {
       const file = el.files[0]
       el.value = ''
@@ -1451,7 +1803,13 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
       )
   }
   dialog.onkeydown = (e) => {
-    if (e.target.matches('input,select,textarea')) return
+    if (e.target.matches('input:not([type=range]),select,textarea')) return
+    if(tab==='Producer'&&producer.key(e)){e.preventDefault();return}
+    if (tab === 'Live' && /^Digit[1-8]$/.test(e.code) && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault()
+      $('[data-action="live:scene:' + (Number(e.code.slice(-1)) - 1) + '"]')?.click()
+      return
+    }
     if (e.code === 'Space') {
       e.preventDefault()
       action('play')
@@ -1468,12 +1826,14 @@ export function desk({ s, selected, icon, esc, saveFile, commit, stats, dialog, 
   dialog.addEventListener(
     'close',
     () => {
+      if (live.recording()) live.finish()
       closed = true
       clearTimeout(pending)
       sizeObserver.disconnect()
       clearTimeout(recTimer)
       if (mic?.state === 'recording') mic.stop()
       pause()
+      producer.close()
       ctx?.close()
       worker.terminate()
       film?.close()

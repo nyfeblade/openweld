@@ -1,6 +1,10 @@
 // Definitions are shared by the browser controls, validation and MCP catalog.
 // Each parameter is [minimum, maximum, default, step].
+import { glitchControls, glitch } from './glitch.js'
+import { effects, dynamics } from './dynamics.js'
 export const inserts = {
+  ...effects,
+  glitch: glitchControls,
   chamber: {
     width: [1, 60, 9, 0.1],
     length: [1, 100, 14, 0.1],
@@ -22,6 +26,8 @@ export function validateRack(rack = []) {
     if (typeof fx?.type !== 'string' || !Object.hasOwn(inserts, fx.type)) throw Error('Unknown insert')
     for (const [key, x] of Object.entries(fx)) {
       if (key === 'type' || (key === 'bypass' && typeof x === 'boolean')) continue
+      if (fx.type === 'glitch' && (key === 'repeats' || key === 'reverse') && !Number.isInteger(x))
+        throw Error('Integer required for glitch ' + key)
       const spec = inserts[fx.type]
       if (!Object.hasOwn(spec, key) || !Number.isFinite(x) || x < spec[key][0] || x > spec[key][1])
         throw Error('Invalid ' + fx.type + ' parameter ' + key)
@@ -58,7 +64,9 @@ export function runRack(audio, rack, rate, bpm) {
     if (entry.bypass) continue
     const fx = { ...entry }
     for (const [k, v] of Object.entries(inserts[entry.type])) fx[k] ??= v[2]
-    if (fx.type === 'chamber') {
+    if (Object.hasOwn(effects, fx.type)) dynamics(audio, fx, rate, bpm)
+    else if (fx.type === 'glitch') glitch(audio, fx, rate, bpm)
+    else if (fx.type === 'chamber') {
       // Sparse stereo convolution with direct and second-order wall returns.
       const input = audio.slice()
       for (let ch = 0; ch < 2; ch++) {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { vanta, vantaSections } from '../src/collection/vanta.js'
 import { build } from '../src/engine.js'
 import { stageLight } from '../src/filmLight.js'
 
@@ -7,11 +8,9 @@ export async function viewfinder(figure) {
   const canvas = figure.querySelector('canvas')
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
   if (!context) return
-  const response = await fetch('./vanta/vanta.openweld.json')
-  if (!response.ok) throw Error('Camera project unavailable')
   const loader = new T.TextureLoader()
   const textures = []
-  const model = build(await response.json(), (url) => {
+  const model = build(vanta(), (url) => {
     let texture
     textures.push(
       new Promise((resolve, reject) => {
@@ -43,21 +42,10 @@ export async function viewfinder(figure) {
     o.geometry.computeBoundingBox()
     bounds.push(o)
   })
-  const { Prime, Rangefinder } = model.objects
-  const sections = []
-  function slide(part, y, z) {
-    sections.push({ part, home: part.position.clone(), offset: new T.Vector3(0, y, z) })
-  }
-  // Keep the markings, grip and glass with the corresponding lens rings.
-  slide(Prime, 0, 0.65)
-  for (const part of Prime.children) {
-    let z = part.position.z
-    if (part.name === 'Focus_ring') z = 0.53
-    slide(part, 0, z < 0.2 ? 0 : z < 0.4 ? 0.34 : z < 0.7 ? 0.72 : z < 0.95 ? 1.12 : z < 1.07 ? 1.56 : 1.93)
-  }
-  for (const part of Rangefinder.children) {
-    if (/^(Dial|Trigger$)/.test(part.name)) slide(part, 0.47, 0)
-  }
+  const sections = Object.entries(vantaSections).map(([id, z]) => {
+    const part = model.objects[id]
+    return { part, home: part.position.clone(), offset: new T.Vector3(0, 0, z) }
+  })
   const wire = new T.MeshBasicMaterial({ color: 0x292925, wireframe: true })
   const clay = new T.MeshBasicMaterial({
     color: 0xf8f7f2,
@@ -94,7 +82,7 @@ export async function viewfinder(figure) {
     }
     const { yaw, pitch, roll, spread } = view
     pivot.rotation.set(pitch, yaw, roll, 'ZXY')
-    model.root.position.set(0.205 - 0.4 * spread, 0.015 - 0.26 * spread, -0.22 - 0.96 * spread)
+    model.root.position.set(0.205 - 0.4 * spread, 0.015 - 0.075 * spread, -0.22 - 0.96 * spread)
     for (const { part, home, offset } of sections) part.position.copy(home).addScaledVector(offset, spread)
     const height = Math.max(4.51, 6.13 / camera.aspect) + 0.7 * spread
     const tangent = Math.tan((camera.fov * Math.PI) / 360)

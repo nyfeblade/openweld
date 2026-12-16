@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@TITLE@@ · OpenWeld listening room</title>
+<style>
+:root{color-scheme:dark;--ink:#f5ebda;--clay:#f4a06a;--sub:#b5b2a5;--edge:#ffffff26}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 14% 45%,#333734,transparent 58%),#141716;margin:0;min-height:100svh;display:grid;align-items:center;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+main{width:min(1120px,89vw);margin:48px auto}
+header,footer,.transport,.meta,nav{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header,.label,.meta,small{font:12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.5px}
+header{border-bottom:1px solid var(--edge);padding-bottom:20px}
+header b{font:800 17px Arial;letter-spacing:2px}
+.label{color:var(--clay)}
+article{display:grid;grid-template-columns:42% 1fr;align-items:center;gap:8%;margin:7% 0}
+.cover{aspect-ratio:1/1;position:relative;background:#e4bf86;overflow:hidden;box-shadow:3px 20px 40px #0005}
+.cover svg{width:100%;display:block}
+.cover:after{position:absolute;inset:0;content:"";box-shadow:inset 0 0 2px 1px #fae8ba66}
+h1{margin:16px 0 21px;line-height:.98;font-family:Georgia,serif;font-weight:400;letter-spacing:-.055em;font-size:clamp(42px,6.2vw,82px)}
+p{color:var(--sub);line-height:1.6;min-height:3.5em;font-size:15px}
+button{appearance:none;font:inherit;background:none;border:1px solid var(--edge);border-radius:8px;cursor:pointer;color:inherit;transition:background .13s}
+button:hover{border-color:var(--ink)}
+nav button{padding:18px 12px;flex:1;font-weight:600}
+nav button[aria-pressed=true]{background:var(--ink);color:#171a17;border-color:var(--ink)}
+kbd{font:13px monospace;opacity:.8;margin-right:10px;border:1px solid;border-radius:4px;padding:1px 4px}
+#play{width:58px;height:58px;flex-shrink:0;border-radius:50%;background:var(--clay);color:#1e1b16;padding:17px}
+#play svg{display:block;fill:currentColor;width:100%}
+#play:disabled{opacity:.45}
+.transport{gap:20px;margin:32px 0 26px}
+.wave{position:relative;height:76px;flex:1}
+canvas,input{width:100%;height:100%;position:absolute;inset:0}
+input{margin:0;opacity:0;cursor:pointer}
+.wave:focus-within,button:focus-visible{outline:2px solid var(--clay);outline-offset:4px}
+.meta{font-size:11px;letter-spacing:1px;color:var(--sub);margin-top:4px}
+footer{border-top:1px solid var(--edge);padding-top:19px;line-height:1.55;color:var(--sub);font-size:13px}
+a{color:inherit;text-underline-offset:3px}
+@media(max-width:780px){article{grid-template-columns:1fr;gap:30px;margin:36px 0}.cover{width:min(68vw,320px);margin:auto}main{max-width:510px;margin:24px auto}footer{display:block}header{font-size:10px}nav button{padding:14px 6px}h1{font-size:50px}.meta{font-size:10px}p{min-height:5em}}
+</style>
+<main>
+<header><b>OpenWeld</b><span>Listening room &nbsp; / &nbsp; 01</span></header>
+<article>
+<div class="cover" aria-hidden="true">
+<svg viewBox="0 0 500 500">
+<defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".61" numOctaves="3" stitchTiles="stitch"/></filter>
+<pattern width="23" height="80" id="keys" patternUnits="userSpaceOnUse"><path fill="#e9d3aa" d="M0 0h21v80H0z"/><path d="M0 0h7v47H0zM16 0h7v47h-7z" fill="#1d2726"/></pattern>
+</defs>
+<path fill="#d96739" d="M0 0h500v500H0z"/><circle cx="316" cy="193" r="143" fill="#efd395"/>
+<g fill="#1b3435"><path d="M0 78l61-21v316H0zM71 121l35-10v233H71zM114 190h48v170h-48zM171 130h30v224h-30zM207 166h16v152h-16zM440 99l60-25v275h-60z"/>
+<path d="M0 255L500 109v391H0z"/></g>
+<path fill="#952f25" d="M0 292l500-149v114L0 421z"/>
+<g transform="translate(-16 357) rotate(-18) skewX(11)"><path fill="url(#keys)" d="M0 0h550v72H0z"/></g>
+<path fill="#111f20" d="M0 444l500-165v221H0z"/>
+<g fill="none" stroke="#132020" stroke-linecap="round"><path stroke-width="19" d="M91 6v194M226-12v141M349-16v204"/><path stroke-width="8" d="M107 0v211M242 0v138M365 0v201"/></g>
+<g fill="#101c1d"><ellipse cx="88" cy="202" rx="31" ry="22" transform="rotate(-28 88 202)"/><ellipse cx="223" cy="137" rx="31" ry="22" transform="rotate(-28 223 137)"/><ellipse cx="345" cy="197" rx="31" ry="22" transform="rotate(-28 345 197)"/></g>
+<path fill="#edce8e" d="M416 365h7v86h-7zM432 385h7v66h-7zM448 406h7v45h-7z"/>
+<rect width="500" height="500" opacity=".36" filter="url(#grain)" style="mix-blend-mode:overlay"/>
+</svg></div>
+<section>
+<div class="label">Studio session &nbsp; / &nbsp; Stereo</div>
+<h1>@@TITLE@@</h1>
+<div class="transport">
+<button id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24"><path id="icon" d="M6 3L21 12 6 21Z"/></svg></button>
+<div style="flex:1"><div class="wave"><canvas width="1100" height="190"></canvas><input id="seek" aria-label="Playback position" type="range" min="0" max="1" value="0" step=".01" disabled></div>
+<div class="meta"><span id="time">00:00</span><span id="status" role="status">Opening takes…</span><span id="end"></span></div></div>
+</div>
+<nav aria-label="Choose a mix"><button id="a" aria-pressed="false"><kbd>A</kbd>Dry</button><button id="b" aria-pressed="true"><kbd>B</kbd>Studio</button></nav>
+<p id="description">Hear the shared room, instrument noises and tape saturation. Switch takes during playback to compare the same phrase.</p>
+<small>Matched at @@TARGET@@ LUFS &nbsp; / &nbsp; 48 kHz</small>
+</section>
+</article>
+<footer><span>Grand piano adapted from <a href="https://github.com/sfzinstruments/SalamanderGrandPiano">Salamander Grand Piano v3</a> by Alexander Holm · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a><br>Upright bass by Drogomir Smolken · Drums by Austin McMahon and Versilian Studios · Tenor sessions use VCSL by Versilian Studios</span><span>Space to play &nbsp; · &nbsp; A / B to switch</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), slider=$('seek'),play=$('play'),canvas=document.querySelector('canvas'),g=canvas.getContext('2d')
+const ctx=new AudioContext({sampleRate:48000}),gains=[ctx.createGain(),ctx.createGain()]
+gains.forEach((v,i)=>{v.gain.value=i;v.connect(ctx.destination)})
+let tracks,nodes=[],bar=[],origin=0,duration=0,paused=0,frame=0
+function select(side){
+ gains.forEach((v,i)=>{
+   const f=v.gain
+   f.cancelScheduledValues(ctx.currentTime)
+   f.setTargetAtTime(Number(i===side),ctx.currentTime,.009)
+   $(i?'b':'a').setAttribute('aria-pressed',String(i===side))
+ })
+ $('description').textContent=side?'Hear the shared room, instrument noises and tape saturation. Switch takes during playback to compare the same phrase.':'The same notes, phrasing and dynamics with the shared room, tape drive and added performance noises turned off.'
+}
+const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
+const now=()=>nodes.length?Math.min(duration,Math.max(0,ctx.currentTime-origin)):paused
+function draw(){
+ const t=now(),x=t/duration*1100
+ slider.value=t
+ $('time').textContent=stamp(t)
+ g.clearRect(0,0,1100,190)
+ bar.forEach((v,i)=>{g.fillStyle=i*10<=x?'#f4a06a':'#cbc8b8';g.fillRect(i*10,95-v,6,2*v)})
+ g.fillStyle='#fff6e5';g.fillRect(x,0,3,190)
+ if(nodes.length){
+   if(t>=duration){stop(0);draw()}
+   else frame=requestAnimationFrame(draw)
+ }
+}
+function stop(pos){
+ cancelAnimationFrame(frame)
+ paused=pos
+ for(const n of nodes){n.stop();n.disconnect()}
+ nodes=[]
+ play.setAttribute('aria-label','Play')
+ $('icon').setAttribute('d','M6 3L21 12 6 21Z')
+}
+function start(pos){
+ const startAt=ctx.currentTime+.025
+ origin=startAt-pos
+ nodes=tracks.map((track,i)=>{
+   const n=ctx.createBufferSource()
+   n.buffer=track;n.connect(gains[i]);n.start(startAt,pos);return n
+ })
+ play.setAttribute('aria-label','Pause')
+ $('icon').setAttribute('d','M5 3h5v18H5zM14 3h5v18h-5z')
+ draw()
+}
+play.onclick=()=>{ctx.resume();if(nodes.length){stop(now());draw()}else start(paused>=duration?0:paused)}
+slider.oninput=()=>{const resume=nodes.length>0;stop(+slider.value);resume?start(paused):draw()}
+$('a').onclick=()=>select(0)
+$('b').onclick=()=>select(1)
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey||e.repeat)return
+ if(e.key.toLowerCase()==='a')select(0)
+ if(e.key.toLowerCase()==='b')select(1)
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play.click()}
+})
+async function init(){
+ const encoded=@@TAKES@@
+ tracks=await Promise.all(encoded.map(s=>ctx.decodeAudioData(Uint8Array.from(atob(s),n=>n.charCodeAt(0)).buffer)))
+ duration=tracks[0].duration
+ if(Math.abs(duration-tracks[1].duration)>.03)throw Error('Takes differ in length')
+ const y=tracks[1].getChannelData(0)
+ const step=Math.floor(y.length/110)
+ for(let i=0;i<110;i++){
+   let level=0
+   for(let j=i*step;j<i*step+step;j+=4)level+=y[j]**2
+   bar.push(Math.min(92,5+220*Math.sqrt(Math.sqrt(level*4/step)*.58)))
+ }
+ slider.max=duration;slider.disabled=play.disabled=false
+ $('end').textContent=stamp(duration);$('status').textContent='';draw()
+}
+init().catch(e=>{$('status').textContent=e.message})
+</script>
+</html>

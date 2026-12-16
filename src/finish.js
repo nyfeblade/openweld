@@ -5,6 +5,7 @@ export const finishes = [
   'Silk twill',
   'Hazel iris',
   'Leather',
+  'Pebble grain',
   'Brushed',
   'Sunburst',
   'Marble',
@@ -30,6 +31,7 @@ export function bake(finish, amount = 0.56) {
   const id = finish + '-' + amount
   if (cache.has(id)) return cache.get(id)
   const textile = [
+    'Pebble grain',
     'Silk twill',
     'Ripstop',
     'Webbing',
@@ -184,6 +186,23 @@ export function bake(finish, amount = 0.56) {
               0.28,
             )
         strength = 0.11
+      }
+      if (finish === 'Pebble grain') {
+        // A periodic, warped Voronoi field. The grooves between two cells
+        // are narrow and smooth, with a separate fine grain across each crown.
+        const cells = 29, px = u * cells + 0.45 * b + 0.18 * c, py = v * cells + 0.47 * a + 0.12 * d
+        let first = 4, second = 4
+        for (let j = Math.floor(py) - 1; j <= Math.floor(py) + 1; j++)
+          for (let k = Math.floor(px) - 1; k <= Math.floor(px) + 1; k++) {
+            const rx = k + 0.13 + 0.74 * get(k + cells, j + cells, cells) - px
+            const ry = j + 0.13 + 0.74 * get(k + cells + 11, j + cells + 13, cells) - py
+            const r = rx*rx+ry*ry
+            if (r < first) {second=first; first=r}
+            else if (r < second) second=r
+          }
+        const inset = Math.exp(-7 * (Math.sqrt(second) - Math.sqrt(first)))
+        f=0.69-0.45*inset-0.34*first+0.14*d+0.085*grain
+        strength=1.2
       }
       if (finish === 'Leather') {
         f =

@@ -1,0 +1,460 @@
+#psRoot.owProducer {
+  grid-template-rows: 58px clamp(420px, 56vh, 630px) 58px minmax(155px, 1fr) 30px;
+  min-height: 721px;
+}
+#psRoot.owProducer #psPanel {
+  padding: 0;
+  background: #10151d;
+}
+#psRoot .prLayout {
+  --line: #2c3441;
+  --a: #8fb3ff;
+  --b: #70e2c3;
+  --muted: #a3b1c6;
+  display: grid;
+  grid-template-columns: minmax(264px, 23%) minmax(325px, 1fr) minmax(230px, 24%);
+  max-width: 1840px;
+  height: 100%;
+  margin: auto;
+  line-height: 1.45;
+  background: #161c26;
+}
+.prLayout > div {
+  min-width: 0;
+  padding: 17px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.prLayout p,
+.prLayout small,
+.prLayout summary {
+  font-size: 11px;
+  color: var(--muted);
+}
+.prLayout p {
+  margin: 8px 0 12px;
+  line-height: 1.6;
+}
+.prLayout summary {
+  cursor: pointer;
+}
+.prLayout strong {
+  font-size: 15px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+}
+.prLayout b {
+  font-weight: 560;
+}
+.prTop,
+.prChips,
+.prTransport,
+.prKeep,
+.prPrefs > div,
+.prSwitch,
+.prMarkers {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.prTop {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.prTop > span,
+.prTransport output,
+.prAxes output,
+.prReadings b,
+.prLog section > small {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+}
+.prTop > span {
+  font-size: 10px;
+  color: var(--b);
+  letter-spacing: 0.05em;
+}
+.prControls {
+  border-right: 1px solid var(--line);
+}
+.prControls fieldset {
+  display: grid;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: 9px;
+}
+.prRow,
+.prPair,
+.prAxes,
+.prRun {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.prRow {
+  grid-template-columns: 1.35fr 0.9fr 1fr;
+}
+.prRun {
+  grid-template-columns: 0.77fr 1.23fr;
+  align-items: end;
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 10px;
+}
+.prRun button {
+  min-height: 32px;
+}
+.prLayout label {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  min-width: 0;
+}
+#psRoot .prControls :is(select, input:not([type='checkbox'], [type='range'])) {
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  margin: 3px 0 0;
+  padding: 0 6px;
+  display: block;
+  font-size: 12px;
+  color: #e7eef6;
+  background: #0e141d;
+  border: 1px solid #303947;
+  border-radius: 5px;
+}
+#psRoot .prChips {
+  gap: 4px;
+}
+#psRoot .prChips button {
+  height: 23px;
+  font-size: 10px;
+  text-transform: capitalize;
+  padding: 0 7px;
+}
+.prAxes {
+  column-gap: 18px;
+  row-gap: 3px;
+}
+.prAxes label input {
+  width: 100%;
+  height: 14px;
+  display: block;
+  margin: 2px 0 3px;
+}
+.prAxes output {
+  float: right;
+  color: var(--a);
+}
+.prNotice {
+  color: var(--a);
+  font-size: 11px;
+  padding-top: 7px;
+}
+.prLocks {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+}
+.prLocks input {
+  accent-color: var(--a);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.prMain {
+  background: linear-gradient(180deg, #131b27, #0e141d 70%);
+  display: flex;
+  flex-direction: column;
+}
+.prMain .prTop span,
+.prKeep span,
+.prTransport span {
+  color: var(--muted);
+}
+.prWait {
+  margin: auto;
+  text-align: center;
+  max-width: 320px;
+}
+.prWait svg {
+  width: 45px;
+  height: 45px;
+  color: var(--b);
+  stroke-width: 1.4;
+}
+.prWait h2 {
+  margin: 14px auto 8px;
+  letter-spacing: -0.04em;
+  font-weight: 550;
+}
+.prWait p {
+  font-size: 12px;
+}
+.prWait progress {
+  accent-color: var(--b);
+  height: 5px;
+  width: 80%;
+}
+#psRoot .prSwitch button {
+  width: 50%;
+  color: var(--muted);
+  height: 34px;
+  border: 1px solid var(--line);
+  font-weight: 550;
+  border-radius: 6px;
+}
+#psRoot .prSwitch button[aria-pressed='true'] {
+  color: var(--a);
+  background: #83aaff12;
+  border-color: #84acff80;
+}
+#psRoot .prSwitch button:nth-child(2)[aria-pressed='true'] {
+  color: var(--b);
+  background: #6ae9c111;
+  border-color: #69dcbc7a;
+}
+.prWaves {
+  position: relative;
+  flex: auto;
+  min-height: 90px;
+  max-height: 260px;
+  margin-top: 13px;
+  border-radius: 7px 7px 0 0;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(to right, #202a38 0 1px, transparent 1px 4.1667%),
+    linear-gradient(#0c111a 49.8%, var(--line) 49.9% 50.1%, #0c111a 50.2%);
+}
+.prWaves canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.prWaves i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: white;
+  box-shadow: 0 0 10px #bce6ff;
+}
+#psRoot .prWaves input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: crosshair;
+}
+.prWaves:focus-within {
+  outline: 1px solid var(--a);
+}
+.prMarkers {
+  gap: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+#psRoot .prMarkers button {
+  text-transform: capitalize;
+  font-size: 10px;
+  height: 23px;
+  min-width: 0;
+  border-radius: 0;
+  background: #212938;
+  color: #b6c7e2;
+  border-right: 1px solid #10151d;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0;
+}
+#psRoot .prMarkers button:hover {
+  background: #313e52;
+}
+.prTransport {
+  margin: 11px 0;
+  gap: 12px;
+}
+.prTransport span,
+.prKeep span {
+  margin-left: auto;
+  font-size: 11px;
+}
+#psRoot .prListen {
+  color: #141b24;
+  background: var(--b);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.prListen svg {
+  fill: currentColor;
+  width: 14px;
+  stroke-width: 2;
+}
+.prReadings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 12px 0 13px;
+  border-block: 1px solid var(--line);
+  gap: 6px;
+}
+.prReadings b {
+  display: block;
+  color: #e0e9f7;
+  font-size: 12px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.prReadings em {
+  color: #70839b;
+  font-style: normal;
+}
+.prKeep {
+  margin: 13px 0 6px;
+}
+.prReview {
+  border-left: 1px solid var(--line);
+}
+.prLog section {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+}
+.prLog section > small {
+  float: right;
+  color: var(--b);
+}
+.prLog section > div {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.prPrefs {
+  margin-top: 12px;
+}
+.prPrefs small {
+  display: block;
+  margin-top: 6px;
+}
+#psRoot .prPrefs button {
+  font-size: 11px;
+  height: 27px;
+  padding-inline: 8px;
+}
+@media (max-width: 1500px) {
+  #psRoot .psNavTabs {
+    gap: 3px;
+  }
+  #psRoot .psNavTabs button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 1300px) {
+  #psRoot .psNavTabs button:not([data-action='tab:Producer']) span {
+    display: none;
+  }
+  .prLayout > div {
+    padding: 14px;
+  }
+  .prReadings b {
+    font-size: 11px;
+  }
+}
+@media (max-width: 990px) {
+  #psRoot .prLayout {
+    grid-template-columns: 265px 1fr;
+    height: auto;
+    min-height: 100%;
+  }
+  .prReview {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+  }
+  .prReadings {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .prKeep span {
+    display: none;
+  }
+}
+@media (max-width: 665px) {
+  #psRoot .prLayout {
+    display: flex;
+    flex-direction: column;
+  }
+  .prMain {
+    order: -1;
+  }
+  .prWait {
+    padding: 12px;
+  }
+  .prWaves {
+    min-height: 126px;
+  }
+  .prLayout > div {
+    overflow: visible;
+  }
+  .prTop {
+    margin-bottom: 8px;
+  }
+}
+
+#psRoot .prOpen {
+  float: right;
+  font-size: 10px;
+  gap: 4px;
+  height: 24px;
+  margin-left: 6px;
+  padding-inline: 6px;
+}
+.prOpen svg {
+  width: 12px;
+}
+.prOpen ~ .prTop {
+  min-height: 24px;
+}
+.prOpen ~ .prTop span {
+  display: none;
+}
+.prBridge textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  min-height: 115px;
+  font:
+    12px/1.5 'IBM Plex Mono',
+    monospace;
+  padding: 8px;
+  margin: 6px 0 10px;
+  color: #dce9f9;
+  background: #0e141d;
+  border: 1px solid #3e4f63;
+  border-radius: 5px;
+}
+.prBridge .prChips {
+  margin: 10px 0;
+}
+.prBridge [role='alert'],
+.prNotice {
+  overflow-wrap: anywhere;
+}
+.prRun {
+  position: sticky;
+  bottom: -17px;
+  background: #161c26;
+  padding-bottom: 12px;
+  margin-bottom: -10px;
+}
+@media (max-width: 1300px) {
+  .prRun {
+    bottom: -14px;
+  }
+}
