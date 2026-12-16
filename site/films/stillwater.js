@@ -240,7 +240,7 @@ function valley({ mesh, ink, mat, key, copies, group }, rand) {
   }
   mesh(
     'Lake',
-    mat('Ripple', '#433a52', 0, 0.15, { water: true, ripple: 0.86, emissive: '#453449', glow: 0.54 }),
+    mat('Ripple', '#433a52', 0, 0.15, { water: true, ripple: 0.17, emissive: '#453449', glow: 0.54 }),
     { type: 'plane', segments: 4, size: [120, 138] },
     [0, 0, 0],
     null,
@@ -300,6 +300,18 @@ function crossing({ doc, mesh, mat, ink, group, key }) {
       hull(u, 1, 1),
     )
   }
+  // Fit a dry sole to an actual row of the strake meshes. The keel rides
+  // below the lake. The boards must meet the skin above it even at full heel.
+  const floor = fabric(58, 7 * 4, (u, v, _i, j) => {
+    const [x, y, width] = hull(u, 11 / 21, 1)
+    const edge = j % 4
+    const board = Math.floor(j / 4)
+    const across = (board + [0, 0.055, 0.5, 0.945][edge]) / 7
+    const light = edge ? 0.8 + 0.09 * sin(4 * board) + 0.08 * noise(u * 5, v * 54) : 0.24
+    return [x, y + (edge ? 0.001 : 0), (1 - 2 * across) * width, [light, light, light]]
+  })
+  mesh('Floorboards', mat('Cedar', '#653622', 0, 0.76, { double: true }), floor, [0, 0, 0], boat)
+
   for (const x of [-0.54, 0.34])
     mesh(x < 0 ? 'Seat' : 'Thwart', wood, { type: 'box', size: [0.147, 0.026, 0.333] }, [x, 0.157, 0], boat)
   boatman({ doc, mesh, group, mat, key }, boat)

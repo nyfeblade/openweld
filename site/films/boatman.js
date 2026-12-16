@@ -42,7 +42,7 @@ function costume({ mesh, mat }, root, torso, head) {
           [0.206, 0.24, z],
           [0.248, 0.229, z],
           [0.264, 0.17, z],
-          [0.302, 0.061, z],
+          [0.302, 0.085, z],
         ],
         [0.046, 0.06, 0.047, 0.046, 0.043, 0.032],
         30,
@@ -54,9 +54,9 @@ function costume({ mesh, mat }, root, torso, head) {
       hair,
       sweep(
         [
-          [0.3, 0.095, z],
-          [0.31, 0.038, z],
-          [0.39, 0.034, z],
+          [0.3, 0.116, z],
+          [0.31, 0.067, z],
+          [0.39, 0.056, z],
         ],
         [0.034, 0.04, 0.022],
       ),
@@ -379,7 +379,7 @@ function sleeve(shoulder, wrist, side) {
   const elbow = shoulder
     .clone()
     .lerp(wrist, 0.5)
-    .addScaledVector(pole, sqrt(Math.max(0.00004, 0.184 ** 2 - half ** 2)))
+    .addScaledVector(pole, sqrt(Math.max(0.00004, 0.188 ** 2 - half ** 2)))
   const between = (a, b, t) => a.clone().lerp(b, t).toArray()
   return sweep(
     [
@@ -394,17 +394,152 @@ function sleeve(shoulder, wrist, side) {
       between(elbow, wrist, 0.88),
       wrist.toArray(),
     ],
-    [0.024, 0.047, 0.045, 0.04, 0.042, 0.041, 0.036, 0.028, 0.031, 0.021],
+    [0.024, 0.047, 0.045, 0.04, 0.042, 0.041, 0.035, 0.026, 0.029, 0.018],
     32,
     14,
   )
+}
+
+// Sculpt in millimetres. The far hand cups the crossbar from above.
+// The near hand wraps the shaft, with the thumb opposing the index finger.
+function hands({ group, mesh }, paddle, skin, ash) {
+  const grips = [
+    { id: 'Hand0', pivot: [0, -0.022, 0], wrist: [-0.033, 0, -0.008] },
+    { id: 'Hand1', pivot: [0, -0.252, 0], wrist: [-0.032, 0, 0.009] },
+  ]
+  const mm = [0.001, 0.001, 0.001]
+  group('Handle', grips[0].pivot, paddle)
+  mesh(
+    'Grip',
+    ash,
+    sweep(
+      [
+        [0, 0, -20],
+        [0, 0, -17],
+        [0, 0, -11],
+        [0, 0, 0],
+        [0, 0, 11],
+        [0, 0, 15],
+        [0, 0, 17],
+      ],
+      [2, 9, 10, 10, 10, 9, 2],
+      24,
+      16,
+    ),
+    origin,
+    'Handle',
+    undefined,
+    mm,
+  )
+  for (const { id, pivot } of grips) group(id, pivot, paddle)
+
+  const upper = [
+    // The heel crosses into the sleeve so a bent wrist never separates from the cuff.
+    loft(
+      [
+        [-40, -3, 2, 2],
+        [-35, -1, 11, 12],
+        [-29, 1, 13, 16],
+        [-21, 5, 14, 19],
+        [-13, 11, 12, 22],
+        [-4, 16, 7, 20],
+        [4, 16, 4, 16],
+      ],
+      (p, t, u) => V(p.y, p.x, -p.z - 11 * (1 - u) ** 2),
+      18,
+      20,
+    ),
+    sweep(
+      [
+        [-24, 6, 0],
+        [-17, 7, 11],
+        [-10, 5, 18],
+        [-1, 2, 20],
+        [8, -2, 18],
+        [11, -4, 15],
+        [12, -4, 13],
+      ],
+      [10, 11, 10, 8.5, 7, 5, 2],
+      24,
+      16,
+    ),
+  ]
+  const lower = [
+    loft(
+      [
+        [-39, 8, 2, 2],
+        [-34, 9, 12, 14],
+        [-24, 9, 14, 19],
+        [-14, 12, 12, 21],
+        [-4, 16, 7, 20],
+        [5, 16, 4, 15],
+      ],
+      (p) => V(p.y, p.z, p.x),
+      18,
+      20,
+    ),
+    sweep(
+      [
+        [-27, 8, 7],
+        [-19, 15, -2],
+        [-12, 18, -11],
+        [1, 14, -15],
+        [10, 10, -11],
+        [12, 8, -8],
+      ],
+      [8, 9, 8, 7, 5, 1.5],
+      20,
+      12,
+    ),
+  ]
+  for (let j = 0; j < 4; j++) {
+    const d = (j - 1.5) * 9.8
+    const length = [0.77, 0.95, 1, 0.91][j]
+    const curve = [6.4, 6.1, 5.6, 5.3, 4.9, 4, 1.5].map((x) => x * (0.66 + 0.34 * length))
+    const end = 18 * length
+    upper.push(
+      sweep(
+        [
+          [-9, 16, d],
+          [2, 16, d],
+          [12, 11, d],
+          [16, 3, d],
+          [14, 3 - end * 0.55, d],
+          [10, 3 - end * 0.79, d * 1.09],
+          [7, 3 - end * 0.9, d * 1.21],
+        ],
+        curve,
+        20,
+        10,
+      ),
+    )
+    lower.push(
+      sweep(
+        [
+          [-10, d, 15],
+          [1, d, 16],
+          [12, d, 11],
+          [15, d, 2],
+          [13, d, 2 - end * 0.56],
+          [9, d, 2 - end * 0.82],
+          [6, d, 2 - end * 0.9],
+        ],
+        curve,
+        20,
+        10,
+      ),
+    )
+  }
+  mesh('Fingers0', skin, combine(upper), origin, grips[0].id, undefined, mm)
+  mesh('Fingers1', skin, combine(lower), origin, grips[1].id, undefined, mm)
+  return grips
 }
 
 export function boatman({ doc, group, mesh, mat, key }, boat) {
   const root = group('Paddler', [-0.51, 0, 0], boat)
   const hips = [0, 0.212, 0]
   const torso = group('Fisher', hips, root)
-  const head = group('Gaze', [0.053, 0.348, 0], torso)
+  const head = group('Gaze', [0.048, 0.348, 0], torso)
   const { coat, skin } = costume({ mesh, mat }, root, torso, head)
   const paddle = group('Stroke', origin, root)
   const feather = group('Feather', origin, paddle)
@@ -414,7 +549,7 @@ export function boatman({ doc, group, mesh, mat, key }, boat) {
     ash,
     sweep(
       [
-        [0, 0.004, 0],
+        [0, -0.022, 0],
         [0, -0.29, 0],
         [0, -0.557, 0],
       ],
@@ -423,21 +558,6 @@ export function boatman({ doc, group, mesh, mat, key }, boat) {
     ),
     origin,
     feather,
-  )
-  mesh(
-    'Grip',
-    ash,
-    sweep(
-      [
-        [0, 0, -0.031],
-        [0, 0, 0],
-        [0, 0, 0.031],
-      ],
-      [0.01, 0.014, 0.01],
-      10,
-    ),
-    origin,
-    paddle,
   )
   mesh(
     'Blade',
@@ -461,78 +581,45 @@ export function boatman({ doc, group, mesh, mat, key }, boat) {
     undefined,
     [1, 0.123, 1],
   )
-  const wrists = [
-    [-0.019, 0, -0.021],
-    [-0.022, -0.264, 0.011],
-  ]
-  for (const [i, wrist] of wrists.entries()) {
-    const y = i ? -0.264 : 0
-    const hand = group('Hand' + i, [0, y, 0], paddle, i ? [0, 0, 0] : [90, 0, 0])
-    const fingers = [
-      sweep(
-        [i ? [wrist[0], 0, wrist[2]] : [wrist[0], wrist[2], 0], [-0.014, 0, 0.004], [-0.006, 0, 0.015]],
-        [0.019, 0.022, 0.014],
-        10,
-      ),
-    ]
-    for (let j = 0; j < 4; j++) {
-      const d = (j - 1.5) * 0.009
-      fingers.push(
-        sweep(
-          [
-            [-0.013, d, 0.014],
-            [0.005, d, 0.016],
-            [0.016, d, 0.008],
-            [0.013, d, -0.006],
-          ],
-          [0.006, 0.005, 0.005, 0.004],
-          10,
-          7,
-        ),
-      )
-    }
-    fingers.push(
-      sweep(
-        [
-          [-0.019, 0.008, 0],
-          [-0.007, 0.015, -0.012],
-          [0.008, 0.013, -0.011],
-        ],
-        [0.009, 0.007, 0.006],
-        10,
-        7,
-      ),
-    )
-    mesh('Fingers' + i, skin, combine(fingers), origin, hand)
-  }
-
+  const grips = hands({ group, mesh }, paddle, skin, ash)
   const clip = doc.clips[0]
   const arms = [[], []]
   for (let f = 0; f <= clip.end; f++) {
     const t = f / clip.fps
     const phase = (t / 2.54 + 0.03 * sin(t * 1.04) + 0.036) % 1
     const [x, y, z, a, b, turn, lean, twist] = spline(cycle, (phase * stroke.length + 1) / (cycle.length - 1))
-    const position = [x + 0.041, y + 0.004 * sin(2.6 * t), z]
-    const roll = [2 + 2 * sin(t * 2.46), twist, lean]
+    const position = [x + 0.066, y + 0.004 * sin(2.6 * t), z]
+    const roll = [1.5 + 1.8 * sin(t * 2.46), twist * 0.74, lean * 0.62 + 0.7 * sin(2.48 * t - 0.9)]
     const glance = smooth((t - 8.25) / 1.08) * smooth((13.9 - t) / 1.4)
     key(torso, t, { r: roll })
     key(head, t, {
       r: [
         -roll[0] * 0.6,
-        -twist * 0.81 + 14 * glance - 6,
-        -lean * 0.73 - 3 + 17 * glance + 1.3 * sin(2.48 * t - 0.6),
+        -roll[1] * 0.81 + 14 * glance - 6,
+        -roll[2] * 0.75 - 1 + 17 * glance + 1.3 * sin(2.48 * t - 0.6),
       ],
     })
     key(paddle, t, { p: position, r: [-b / rad, 0, a / rad] })
     key(feather, t, { r: [0, turn, 0] })
-    for (const [i, offset] of wrists.entries()) {
+    // The hands can roll on their respective axes without sliding along the wood.
+    // Compute the cuff from the same transform used by the animated palm.
+    const angle = tau * phase
+    for (const [i, grip] of grips.entries()) {
+      const rotation = i
+        ? [0, -0.43 + 0.13 * sin(angle), -0.17 * cos(angle + 0.34)]
+        : [0, -0.74 + 0.11 * cos(angle), 0.15 - 0.25 * cos(angle + 0.91)]
+      if (!i) key('Handle', t, { r: [0, rotation[1] / rad, 0] })
+      key(grip.id, t, { r: rotation.map((r) => r / rad) })
       const side = i ? 1 : -1
       const shoulder = V(0.01, 0.257, 0.096 * side)
         .applyEuler(new Euler(...roll.map((r) => r * rad)))
         .add(V(...hips))
-      const wrist = V(...offset)
+      const wrist = V(...grip.wrist)
+        .applyEuler(new Euler(...rotation))
+        .add(V(...grip.pivot))
         .applyEuler(new Euler(-b, 0, a))
         .add(V(...position))
+
       arms[i].push(sleeve(shoulder, wrist, side))
     }
   }

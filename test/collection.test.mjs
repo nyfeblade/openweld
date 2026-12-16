@@ -8,7 +8,9 @@ import { stages, batches } from '../site/flight/sequence.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { examples } from '../src/examples.js'
-import { blank, applyOps, geometry, validate } from '../src/engine.js'
+import { Matrix4, Object3D, Vector3 } from 'three'
+import { motionPlayer } from '../src/cache.js'
+import { blank, applyOps, geometry, validate, sample, transform } from '../src/engine.js'
 import { cameraAt, defaultShot } from '../src/director.js'
 import { toPCM, renderTrack } from '../src/studio/synth.js'
 import { compile } from '../src/studio/plan.js'
@@ -124,6 +126,54 @@ test('films have an editable score, camera cuts, valid cues and no digital clipp
     assert.ok(report.rmsDB > -24)
   }
 })
+// Check the sampled clip, including the interpolated roll between canoe keys.
+function checkCrossing(doc) {
+  const clip = doc.clips[0]
+  const nodes = Object.fromEntries(doc.nodes.map((n) => [n.id, n]))
+  const obj = new Object3D()
+  const matrix = (id, frame) => {
+    const m = new Matrix4()
+    while (id) {
+      const node = nodes[id]
+      transform(obj, sample(node, clip, frame))
+      obj.updateMatrix()
+      m.premultiply(obj.matrix)
+      id = node.parent
+    }
+    return m
+  }
+  const floor = nodes.Floorboards.geo.vertices
+  const point = new Vector3()
+  const cuffs = ['Sleeve0', 'Sleeve1'].map((id) => {
+    const g = geometry(nodes[id].geo)
+    const player = motionPlayer(nodes[id], g)
+    return (frame) => {
+      player.apply(clip, frame)
+      // The last sweep vertex is the centre of the cuff.
+      const pos = g.attributes.position
+      return new Vector3().fromBufferAttribute(pos, pos.count - 1).applyMatrix4(matrix(id, frame))
+    }
+  })
+  for (let f = 0; f <= clip.end; f++) {
+    const boards = matrix('Floorboards', f)
+    const lake = matrix('Lake', f).invert()
+    for (let i = 0; i < floor.length; i += 3) {
+      point.fromArray(floor, i).applyMatrix4(boards).applyMatrix4(lake)
+      assert.ok(point.z > 0, 'flooded canoe at frame ' + f)
+    }
+    for (const [i, cuff] of cuffs.entries()) {
+      const hand = new Vector3().setFromMatrixPosition(matrix('Fingers' + i, f))
+      const reach = hand.distanceTo(cuff(f))
+      assert.ok(reach > 0.025 && reach < 0.045, 'wrist separated from grip at frame ' + f)
+      if (!i) {
+        const brim = hand.applyMatrix4(matrix('Gaze', f).invert())
+        const outside = Math.max(0, Math.hypot(brim.x, brim.z) - 0.156)
+        assert.ok(Math.hypot(outside, brim.y - 0.076) > 0.06, 'grip against hat at frame ' + f)
+      }
+    }
+  }
+}
+
 test('hosted film scores cover the full cut and keep effects independently editable', () => {
   for (const [name, make, fx] of [
     ['vanta', cameraFilm, 'iris'],
@@ -159,6 +209,7 @@ test('hosted film scores cover the full cut and keep effects independently edita
       assert.ok(Math.abs(sampled.yaw - shot.yaw) < 1e-6, name + ' cut at beat ' + beat)
       assert.ok(Math.abs(sampled.field - shot.field) < 1e-6, name + ' field at beat ' + beat)
     }
+    if (name === 'stillwater') checkCrossing(doc)
     if (name === 'vanta') {
       assert.equal(plan.seconds, 20)
       assert.equal(doc.production.shots.filter((shot) => shot.cut).length, 9)
