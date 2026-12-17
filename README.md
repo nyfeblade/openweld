@@ -2,7 +2,7 @@
 
 [**Launch studio**](https://nyfeblade.github.io/openweld/studio/) · [Try the agent demo](https://nyfeblade.github.io/openweld/flight/) · [Download](https://nyfeblade.github.io/openweld/OpenWeld-App.zip) · [Connect an agent](Guide.md#mcp-for-autonomous-agents) · [Guide](Guide.md)
 
-OpenWeld is an open-source studio for **agent-native 3D modeling, CAD, animation and sound**. You and your agent edit the same JSON project through the browser, command line or Model Context Protocol (MCP).
+OpenWeld is an open-source studio for **agent-native 3D modeling, CAD, animation and sound**. You and your AI agent edit the same JSON project. Work in the browser while your agent inspects geometry, adjusts keyframes and renders previews through the command line or [Model Context Protocol (MCP)](Guide.md#mcp-for-autonomous-agents).
 
 [Take the Vanta 35 apart](https://nyfeblade.github.io/openweld/) in the browser, then [open the camera project](https://nyfeblade.github.io/openweld/vanta/) to change the focus pull or retime the shutter sound.
 
@@ -40,13 +40,17 @@ Choose **Liftoff** in the clip menu. The patch appends it after the four origina
 
 </details>
 
-## Make your own edit
+## 3D modeling and animation with an AI agent
 
 Open **OpenWeld.html** from the download to work offline. To connect a local agent, start the editor with `node agent.mjs serve Workspace/scene.json --open` and follow the [MCP setup](Guide.md#mcp-for-autonomous-agents) or [Claude Code instructions](#connect-claude-code). A connected model can inspect a scene, apply edits, check poses at specific frames and export the result.
 
 To try this prompt, download the [flight project](https://nyfeblade.github.io/openweld/flight/3/Orbit.openweld.json) and use its path in place of `Workspace/scene.json` for both the server and your MCP client.
 
 > Give Orbit a softer landing. Keep the jets, colors and existing clips. Make a new clip called SoftLanding. Show me the last second from the side and check whether either foot goes through the floor.
+
+For a [parametric CAD example](Guide.md#cad-parts-and-drawings), connect the agent to a separate blank project.
+
+> Make a 96 × 56 × 6 mm plate with 6 mm corner radii. Center a collar 36 mm in diameter and 12 mm tall on top. Give both parts a shared 24 mm through-hole. Check that the collar sits flush, then export the assembly as STEP and the plate profile as DXF.
 
 The local launcher checks for [signed updates](Guide.md#updates) in the background. Disable them in **Software updates** or with `node agent.mjs update off`.
 
@@ -182,6 +186,7 @@ New connections use the server name `openweld` and tools such as `openweld_read`
 | `openweld_realism` | Plan, build, inspect and refine a realistic asset. Returns findings and rendered views. |
 | `openweld_read`, `openweld_guide` | Read the current scene revision, selected nodes and command reference. |
 | `openweld_create`, `openweld_apply`, `openweld_undo` | Start a scene, submit a batch of edits, or swap the current and previous disk revisions. |
+| `openweld_cad` | Create or resize parts from dimensioned profiles and inspect their placement and volume. |
 | `openweld_texture` | Embed local PNG, JPEG or WebP images from the scene's textures folder. |
 | `openweld_check`, `openweld_preview` | Measure geometry and transforms, then render a still or a contact sheet. |
 | `openweld_sound` | Design effects, compose music, measure the mix and preview an audio excerpt. |
