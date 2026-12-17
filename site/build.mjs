@@ -8,7 +8,7 @@ import { gameFile } from '../src/lab/game.js'
 import { cameraFilm as vanta } from './vanta.js'
 import { changelog } from './changelog/render.js'
 import { releaseHistory } from './changelog/releases.js'
-import { rescore, reelProject } from './soundtracks.js'
+import { rescore, reelProject, carbonProject } from './soundtracks.js'
 import { stillwater } from './films/stillwater.js'
 import { aurelia } from './films/aurelia.js'
 import { meridian } from './films/meridian.js'
@@ -94,7 +94,7 @@ function studioPage(slug, tag = '') {
   return editor.replaceAll('__STUDIO__', prefix).replace('<!--SCENE-->', () => tag)
 }
 writeFileSync(join(out, 'studio/index.html'), studioPage('studio'))
-function embed(slug, scene, filename, studio = false) {
+function embed(slug, scene, filename, studio = false, movie = '') {
   validate(scene)
   const json = JSON.stringify(scene)
   const packed = Buffer.from(gzipSync(strToU8(json))).toString('base64')
@@ -105,11 +105,11 @@ function embed(slug, scene, filename, studio = false) {
     packed +
     '</script>'
   mkdirSync(join(out, slug))
-  const picture =
-    slug === 'reel'
-      ? '<script type="application/octet-stream" id="bundledPicture" data-project="Showreel" data-movie="../media/reel.mp4"></script>'
-      : ''
-  const page = studioPage(slug, tag + picture)
+  const picture = movie
+    ? `<script type="application/octet-stream" id="bundledPicture" data-project="${escapeText(scene.name)}" data-movie="${movie}"></script>`
+    : ''
+  const startLab = slug === 'carbon/edit' ? '<script defer src="../open-lab.js"></script>' : ''
+  const page = studioPage(slug, tag + picture + startLab)
   writeFileSync(join(out, slug, 'index.html'), page)
   writeFileSync(join(out, slug, filename + '.openweld.json'), json + '\n')
 }
@@ -152,7 +152,15 @@ writeFileSync(
 for (const [slug, make] of Object.entries({ stillwater, vanta, aurelia, meridian, pelagic })) {
   embed(slug, rescore(slug, make()), slug, true)
 }
-embed('reel', reelProject(), 'reel', true)
+embed('reel', reelProject(), 'reel', true, '../media/reel.mp4')
+const carbonDir = join(out, 'carbon')
+mkdirSync(carbonDir)
+embed('carbon/edit', carbonProject(), 'carbon', true, '../../media/carbon.mp4')
+copyFileSync('site/carbon/open-lab.js', join(carbonDir, 'open-lab.js'))
+let carbon = readFileSync('site/carbon/index.html', 'utf8')
+for (let i = 0; i < 5; i++) {
+  if (!statSync('site/media/carbon/' + i + '.flac').size) throw Error('Missing Carbon stem ' + i)
+}
 copyFileSync('site/films/Pelagic-LICENSE', join(out, 'pelagic/LICENSE.txt'))
 writeFileSync(join(out, 'OpenWeld-App.zip'), zip)
 cpSync('site/media', join(out, 'media'), { recursive: true })
@@ -220,6 +228,8 @@ let html = readFileSync('site/index.html', 'utf8')
 const bundle = await build({
   entryPoints: [
     'site/main.js',
+    'site/carbon/carbon.css',
+    'site/carbon/carbon.js',
     'site/style.css',
     'site/flight/flight.js',
     'site/flight/flight.css',
@@ -248,7 +258,9 @@ for (const [file, info] of Object.entries(bundle.metafile.outputs)) {
         throw Error('Invalid stylesheet asset ' + url + ' in ' + file)
     }
   }
-  if (info.entryPoint?.startsWith('site/flight/'))
+  if (info.entryPoint?.startsWith('site/carbon/'))
+    carbon = carbon.replace('./' + basename(info.entryPoint), '../' + basename(file))
+  else if (info.entryPoint?.startsWith('site/flight/'))
     demo = demo.replace('./' + basename(info.entryPoint), '../' + basename(file))
   else if (info.entryPoint?.startsWith('site/changelog/'))
     history = history.replace('./' + basename(info.entryPoint), '../' + basename(file))
@@ -259,10 +271,12 @@ mkdirSync(logDir)
 writeFileSync(join(logDir, 'index.html'), history)
 writeFileSync(join(out, 'index.html'), html)
 writeFileSync(join(flight, 'index.html'), demo)
+writeFileSync(join(carbonDir, 'index.html'), carbon)
 // Check nested Pages links, including links between release notes and homepage sections.
 const pages = new Map([
   [out, html],
   [flight, demo],
+  [carbonDir, carbon],
   [logDir, history],
 ])
 for (const [dir, page] of pages) {

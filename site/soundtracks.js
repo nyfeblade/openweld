@@ -1,6 +1,7 @@
 // The signed editor can play the Sound sessions as stereo recordings.
 // Keep any Foley effects on a separate, editable track.
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { track, cue } from '../src/studio/plan.js'
 import { render, session } from '../src/studio/foleyLab/engine.js'
 import { place } from '../src/studio/foleyLab/track.js'
@@ -62,4 +63,17 @@ export function reelProject() {
   const doc = session(foley.reel())
   doc.name = 'Showreel'
   return rescore('reel', doc)
+}
+
+// Carbon's picture is fixed. Rebuild its editable print from the Foley Lab
+// design without adding the score track used by the other films.
+export function carbonProject() {
+  const packed = readFileSync(new URL('./carbon/carbon.foley.json.gz', import.meta.url))
+  const design = JSON.parse(gunzipSync(packed).toString('utf8'))
+  const { doc, issues, audio } = render(design)
+  if (issues.length) throw Error(JSON.stringify(issues))
+  doc.name = design.title
+  Object.assign(doc.production, { tracks: [], master: 0, glue: 0, saturation: 0 })
+  place(doc.production, design, audio, 0, null, 0)
+  return doc
 }

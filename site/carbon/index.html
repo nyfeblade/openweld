@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Carbon — OpenWeld Foley Lab</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+    <meta
+      name="description"
+      content="Hear a manual typewriter on a rainy night. Isolate the keys, carriage, bell and weather in a 24-second film mixed with OpenWeld Foley Lab."
+    />
+    <meta name="theme-color" content="#141513" />
+    <link rel="icon" href="../media/favicon.svg" />
+    <link rel="canonical" href="https://nyfeblade.github.io/openweld/carbon/" />
+    <meta property="og:title" content="Carbon — OpenWeld Foley Lab" />
+    <meta property="og:description" content="Explore five sound groups in a short film with no music." />
+    <meta property="og:image" content="https://nyfeblade.github.io/openweld/media/carbon.jpg" />
+    <link rel="stylesheet" href="./carbon.css" />
+    <script type="module" src="./carbon.js"></script>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <a class="logo" href="../#showcase" aria-label="Back to OpenWeld projects"
+          ><svg
+            width="27"
+            height="26"
+            viewBox="0 0 27 26"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+          >
+            <path d="M2 10v6M7.65 5v16M13.3 1v24M19 7v12M24.6 10v6" /></svg
+          >OpenWeld <span>Foley Lab</span></a
+        ><small>Sound study &nbsp; / &nbsp; 01</small>
+      </header>
+      <div class="spread">
+        <h1>Carbon</h1>
+        <p>A manual typewriter on a rainy night.</p>
+      </div>
+      <div class="layout">
+        <main>
+          <div class="movie">
+            <video
+              controls
+              playsinline
+              preload="metadata"
+              src="../media/carbon.mp4"
+              poster="../media/carbon.jpg"
+              aria-label="A typewriter at night. It types The room was never silent."
+            ></video>
+            <button id="screen" aria-label="Play or pause">
+              <div id="circle">
+                <svg width="30" height="31" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4 2 22 12 4 22Z" />
+                </svg>
+              </div>
+            </button>
+          </div>
+          <div class="controls">
+            <button id="run" aria-label="Play"></button><time id="current">00:00</time
+            ><input type="range" id="scrub" aria-label="Film position" max="24" step=".001" value="0" /><time
+              >00:24</time
+            ><button id="full" aria-label="Full screen">
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              >
+                <path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5" />
+              </svg>
+            </button>
+          </div>
+          <div id="cues" class="strip"></div>
+        </main>
+        <aside>
+          <div class="sect"><span class="mono">Sound layers</span><button id="reset">Reset mix</button></div>
+          <div id="mixer"></div>
+          <p id="hint" role="status">Loading five sound groups…</p>
+          <noscript>Enable JavaScript to mix individual sounds.</noscript>
+        </aside>
+      </div>
+      <footer>
+        <span>16 layers &nbsp; / &nbsp; 48 kHz stereo &nbsp; / &nbsp; No music</span>
+        <a href="../media/carbon.mp4" download="Carbon.mp4">Download film</a>
+        <a href="./edit/carbon.openweld.json" download="Carbon.openweld.json">Project file</a>
+        <a href="./edit/">Open in Foley Lab ↗</a>
+      </footer>
+      <details>
+        <summary>Production &amp; sound credits</summary>
+        <p>
+          The typewriter animation was rendered in Three.js. OpenWeld Foley Lab combined 12 layers of edited
+          recordings with four procedural layers for key travel, escapement, desk resonance and ratchet teeth.
+          The editable sound project uses the film as a picture reference.
+        </p>
+        <p>
+          Field recordings from Freesound, released under
+          <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. The mechanical sounds come
+          from <a href="https://freesound.org/people/supersupernator/sounds/519622/">supersupernator</a>,
+          <a href="https://freesound.org/people/Spring_Tide/sounds/259498/">Spring_Tide</a> and
+          <a href="https://freesound.org/people/escritor1/sounds/455043/">escritor1</a>.
+          <a href="https://freesound.org/people/SignatureSoundsOrg/sounds/869849/">SignatureSoundsOrg</a>
+          recorded the rain and
+          <a href="https://freesound.org/people/Bansemer/sounds/648668/">Bansemer</a> recorded the distant
+          thunder.
+        </p>
+      </details>
+    </div>
+  </body>
+</html>

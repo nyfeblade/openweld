@@ -60,7 +60,7 @@ new ResizeObserver(arrows).observe(gallery)
 choices('filter', (type) => {
   stopPreview?.()
   $('#vanta').hidden = !['all', 'film'].includes(type)
-  for (const card of all('.project')) card.hidden = type !== 'all' && card.dataset.type !== type
+  for (const card of all('.project')) card.hidden = type !== 'all' && !card.dataset.type.split(' ').includes(type)
   gallery.scrollLeft = 0
   arrows()
 })
